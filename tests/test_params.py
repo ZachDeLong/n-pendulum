@@ -1,0 +1,48 @@
+import jax
+import jax.numpy as jnp
+import pytest
+
+from npend.params import SimConfig, nominal, sample
+
+
+def test_nominal_three_link_mid():
+    cfg, p, hw = nominal(3, "mid")
+    assert cfg == SimConfig(n=3, substeps=4, control_dt=1e-3)
+    assert jnp.allclose(p.m, jnp.array([0.08, 0.075, 0.02]))
+    assert jnp.allclose(p.c, jnp.array([0.24375, 0.2083333, 0.10]), atol=1e-6)
+    assert jnp.allclose(p.J, jnp.array([6.469e-4, 3.906e-4, 6.667e-5]), rtol=1e-3)
+    assert jnp.isclose(hw.f_max, 58.75) and jnp.isclose(hw.track_half, 0.75)
+    assert jnp.isclose(hw.enc_res, 2 * jnp.pi / 65536)
+    assert int(hw.delay_steps) == 8 and int(hw.jitter_steps) == 1
+
+
+def test_grade_timing():
+    assert nominal(3, "hobby")[0].substeps == 8 and int(nominal(3, "hobby")[2].delay_steps) == 16
+    assert nominal(3, "lab")[0].substeps == 2 and int(nominal(3, "lab")[2].delay_steps) == 2
+
+
+def test_last_link_has_no_tip_mass():
+    assert jnp.isclose(nominal(1, "mid")[1].m[0], 0.03)
+    assert jnp.isclose(nominal(1, "mid")[1].c[0], 0.15)
+
+
+def test_length_scale():
+    assert jnp.allclose(nominal(3, "mid", 0.5)[1].l, jnp.array([0.15, 0.125, 0.10]))
+
+
+def test_bad_arguments():
+    with pytest.raises(ValueError):
+        nominal(4, "mid")
+    with pytest.raises(ValueError):
+        nominal(3, "pro")
+
+
+def test_sample_stays_physical():  # Review Focus 4
+    _, p, hw = nominal(3, "hobby")
+    ps, hs = jax.vmap(lambda k: sample(k, p, hw, 0.10))(jax.random.split(jax.random.key(0), 1000))
+    for field in ps:
+        assert (field > 0).all()
+    assert (ps.c <= ps.l).all()
+    assert (jnp.abs(ps.m / p.m - 1) <= 0.10 + 1e-12).all() and ps.m.std() > 0
+    assert (ps.b_joint >= 0.5 * p.b_joint).all() and (ps.b_joint <= 2.0 * p.b_joint).all()
+    assert (jnp.abs(hs.enc_offset) <= 8.7e-4).all() and (hs.f_max == hw.f_max).all()

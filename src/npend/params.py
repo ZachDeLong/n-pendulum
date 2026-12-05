@@ -1,0 +1,151 @@
+"""Physical parameters, hardware grades and per-trial randomization."""
+
+import math
+from typing import NamedTuple
+
+import jax
+import jax.numpy as jnp
+from jax import Array
+
+PHYS_DT = 2.5e-4
+G = 9.81
+D_MAX = 64
+PUSH_STEPS = 80
+LINK_LENGTHS = (0.30, 0.25, 0.20)
+ROD_DENSITY = 0.1
+TIP_MASS = 0.05
+
+ENC_OFFSET_MAX = 8.7e-4
+
+# track length m, peak accel m/s^2, top speed m/s, cart mass kg, encoder bits,
+# control rate Hz, delay s, parameter uncertainty, motor lag s, cart resolution m, jitter s
+GRADES = {
+    "hobby": dict(track=1.0, accel=20.0, v_max=2.0, m_cart=0.5, bits=12, rate=500,
+                  delay=4e-3, uncertainty=0.10, motor_lag=5e-3, cart_res=2.5e-5, jitter=5e-4),
+    "mid": dict(track=1.5, accel=50.0, v_max=4.0, m_cart=1.0, bits=16, rate=1000,
+                delay=2e-3, uncertainty=0.05, motor_lag=2e-3, cart_res=1.5e-6, jitter=2.5e-4),
+    "lab": dict(track=2.0, accel=100.0, v_max=6.0, m_cart=2.0, bits=20, rate=2000,
+                delay=5e-4, uncertainty=0.02, motor_lag=1e-3, cart_res=1e-6, jitter=0.0),
+}
+
+
+class PhysParams(NamedTuple):
+    m_cart: Array    # ()
+    m: Array         # (n,) link mass, kg
+    l: Array         # (n,) joint-to-joint length, m
+    c: Array         # (n,) near joint to centre of mass, m
+    J: Array         # (n,) inertia about centre of mass, kg m^2
+    b_joint: Array   # (n,) viscous, N m s/rad
+    mu_joint: Array  # (n,) Coulomb, N m
+    b_cart: Array    # () viscous, N s/m
+    mu_cart: Array   # () Coulomb, N
+
+
+class HardwareParams(NamedTuple):
+    f_max: Array         # () N
+    v_max: Array         # () m/s
+    tau_motor: Array     # () s
+    track_half: Array    # () m
+    cart_res: Array      # () m per count
+    enc_res: Array       # () rad per count
+    enc_offset: Array    # (n,) rad
+    delay_steps: Array   # () int32, physics steps
+    jitter_steps: Array  # () int32, physics steps
+    push_rate: Array     # () pushes per second
+    push_scale: Array    # () fraction of reference load
+
+
+class SimConfig(NamedTuple):  # static, hashable
+    n: int
+    substeps: int  # physics steps per control tick
+    control_dt: float
+
+
+def _f(x) -> Array:
+    return jnp.asarray(x, dtype=jnp.float64)
+
+
+def link_from_rod(length: float, tip_mass: float) -> tuple[float, float, float]:
+    """Uniform rod of `length` at ROD_DENSITY plus a point mass at its far end.
+
+    Returns (m, c, J): total mass, near joint to centre of mass, inertia about it.
+    """
+    m_rod = ROD_DENSITY * length
+    m = m_rod + tip_mass
+    c = (m_rod * length / 2 + tip_mass * length) / m
+    J = (m_rod * length**2 / 12 + m_rod * (length / 2 - c) ** 2
+         + tip_mass * (length - c) ** 2)
+    return m, c, J
+
+
+def nominal(n: int, grade: str, length_scale: float = 1.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
+    if n not in (1, 2, 3):
+        raise ValueError(f"n must be 1, 2 or 3, got {n!r}")
+    if grade not in GRADES:
+        raise ValueError(f"unknown grade {grade!r}; expected one of {sorted(GRADES)}")
+    g = GRADES[grade]
+
+    ls, ms, cs, Js = [], [], [], []
+    for i in range(n):
+        length = LINK_LENGTHS[i] * length_scale
+        tip = TIP_MASS if i < n - 1 else 0.0
+        m, c, J = link_from_rod(length, tip)
+        ls.append(length)
+        ms.append(m)
+        cs.append(c)
+        Js.append(J)
+
+    p = PhysParams(
+        m_cart=_f(g["m_cart"]),
+        m=_f(ms),
+        l=_f(ls),
+        c=_f(cs),
+        J=_f(Js),
+        b_joint=jnp.full((n,), 1e-4, dtype=jnp.float64),
+        mu_joint=jnp.full((n,), 1e-3, dtype=jnp.float64),
+        b_cart=_f(1.0),
+        mu_cart=_f(0.5),
+    )
+    hw = HardwareParams(
+        f_max=_f(g["accel"] * (g["m_cart"] + sum(ms))),
+        v_max=_f(g["v_max"]),
+        tau_motor=_f(g["motor_lag"]),
+        track_half=_f(g["track"] / 2),
+        cart_res=_f(g["cart_res"]),
+        enc_res=_f(2 * math.pi / 2 ** g["bits"]),
+        enc_offset=jnp.zeros((n,), dtype=jnp.float64),
+        delay_steps=jnp.asarray(round(g["delay"] / PHYS_DT), dtype=jnp.int32),
+        jitter_steps=jnp.asarray(round(g["jitter"] / PHYS_DT), dtype=jnp.int32),
+        push_rate=_f(0.5),
+        push_scale=_f(0.05),
+    )
+    control_dt = 1 / g["rate"]
+    cfg = SimConfig(n=n, substeps=round(control_dt / PHYS_DT), control_dt=control_dt)
+    return cfg, p, hw
+
+
+def sample(key: Array, p: PhysParams, hw: HardwareParams, frac: float) -> tuple[PhysParams, HardwareParams]:
+    """Per-trial randomization; pure, works under jit and vmap."""
+    k = jax.random.split(key, 10)
+
+    def scale(kk, x):
+        return x * jax.random.uniform(kk, jnp.shape(x), jnp.float64, 1 - frac, 1 + frac)
+
+    def fric(kk, x):
+        return x * jax.random.uniform(kk, jnp.shape(x), jnp.float64, 0.5, 2.0)
+
+    l = scale(k[2], p.l)
+    ps = PhysParams(
+        m_cart=scale(k[0], p.m_cart),
+        m=scale(k[1], p.m),
+        l=l,
+        c=jnp.minimum(scale(k[3], p.c), l),
+        J=scale(k[4], p.J),
+        b_joint=fric(k[5], p.b_joint),
+        mu_joint=fric(k[6], p.mu_joint),
+        b_cart=fric(k[7], p.b_cart),
+        mu_cart=fric(k[9], p.mu_cart),
+    )
+    off = jax.random.uniform(k[8], jnp.shape(hw.enc_offset), jnp.float64,
+                             -ENC_OFFSET_MAX, ENC_OFFSET_MAX)
+    return ps, hw._replace(enc_offset=off)
