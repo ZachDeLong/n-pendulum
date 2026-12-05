@@ -4,6 +4,7 @@ Imports numpy and casadi only (no jax, no other npend module at import time besi
 planner model), so it is safe inside worker processes that must not touch the GPU.
 """
 
+import dataclasses
 import math
 import time
 from dataclasses import dataclass
@@ -12,9 +13,10 @@ from typing import NamedTuple
 import casadi as ca
 import numpy as np
 
-from npend.planner.model import PlanModel, xdot_fn
+from npend.planner.model import SIM_EPS_CART, SIM_EPS_JOINT, PlanModel, xdot_fn
 
 H_TARGET = 0.02        # s between knots
+POLISH_H = 0.01        # s between knots in the polish solve
 W_RATE = 1e-3          # s^2, weight on the force rate
 VIOLATION_TOL = 1e-6
 
@@ -248,3 +250,19 @@ def solve(model: PlanModel, q0, qT, T: float, guess: Knots, scales: Limits = MAR
     return Attempt(ok=ok, status=status, violation=float(viol), cost=cost, iters=iters,
                    seconds=time.perf_counter() - t_start,
                    knots=Knots(t=t, x=xs, f=us * f_max, xd=xd), scales=solved)
+
+
+def polish(model: PlanModel, attempt: Attempt, time_limit: float = 60.0) -> Attempt:
+    """Re-solve a successful attempt with the simulator's friction widths at h = POLISH_H.
+
+    Same endpoints (the first and last knot positions), duration and limits, nothing free,
+    warm-started from the attempt's knots.  The wide widths of the search solve smooth Coulomb
+    friction enough that the plan drifts in the simulator; this narrows them.
+    """
+    if not attempt.ok:
+        raise ValueError(f"cannot polish a failed attempt (status {attempt.status!r})")
+    k = attempt.knots
+    n1 = model.n + 1
+    narrow = dataclasses.replace(model, eps_joint=SIM_EPS_JOINT, eps_cart=SIM_EPS_CART)
+    return solve(narrow, k.x[0, :n1], k.x[-1, :n1], float(k.t[-1]), k, scales=attempt.scales,
+                 time_limit=time_limit, h=POLISH_H)

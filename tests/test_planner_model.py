@@ -9,7 +9,8 @@ import pytest
 import npend  # noqa: F401  (enables float64)
 from npend.dynamics import COULOMB_EPS_CART, COULOMB_EPS_JOINT, equilibrium, xdot
 from npend.params import nominal
-from npend.planner.model import PLAN_EPS_CART, PLAN_EPS_JOINT, from_nominal, xdot_fn
+from npend.planner.model import (PLAN_EPS_CART, PLAN_EPS_JOINT, SIM_EPS_CART, SIM_EPS_JOINT,
+                                 from_nominal, xdot_fn)
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -39,6 +40,10 @@ def test_width_argument_matters_only_at_low_speed():
     fast = jnp.array([0.0, 0.3, 2.0, 1.0, 9.0, -9.0]); slow = fast.at[3:].set(jnp.array([0.02, 0.2, -0.2]))
     assert jnp.allclose(xdot(p, fast, 1.0, tau), xdot(p, fast, 1.0, tau, PLAN_EPS_JOINT, PLAN_EPS_CART), atol=1e-6)
     assert not jnp.allclose(xdot(p, slow, 1.0, tau), xdot(p, slow, 1.0, tau, PLAN_EPS_JOINT, PLAN_EPS_CART), atol=1e-3)
+
+
+def test_sim_widths_match_the_simulator():
+    assert (SIM_EPS_JOINT, SIM_EPS_CART) == (COULOMB_EPS_JOINT, COULOMB_EPS_CART)
 
 
 def test_plan_model_is_plain_and_picklable():

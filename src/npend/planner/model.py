@@ -11,6 +11,8 @@ import casadi as ca
 G = 9.81  # m/s^2; same value as npend.params.G (not imported, see module docstring)
 PLAN_EPS_JOINT = 0.5   # rad/s
 PLAN_EPS_CART = 0.05   # m/s
+SIM_EPS_JOINT = 1e-2   # rad/s; the simulator's widths (npend.dynamics.COULOMB_EPS_*), for polish
+SIM_EPS_CART = 1e-3    # m/s
 
 
 @dataclass(frozen=True)

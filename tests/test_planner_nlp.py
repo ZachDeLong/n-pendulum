@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from npend.planner.model import from_nominal
-from npend.planner.nlp import MARGIN, Limits, endpoints, linear_guess, solve
+from npend.planner.nlp import MARGIN, Limits, endpoints, linear_guess, polish, solve
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -42,6 +42,14 @@ def test_failure_is_data_not_an_exception():                       # Review Focu
     bad = dataclasses.replace(bad, x=bad.x * np.nan)
     b = solve(m, q0, qT, 2.0, bad)
     assert not b.ok and b.status == "Invalid_Guess"
+
+
+def test_polish_keeps_the_problem_and_narrows_friction():
+    m, a = swing_up(); p = polish(m, a)
+    assert p.ok and p.scales == a.scales and len(p.knots.t) == 201 and p.knots.t[-1] == pytest.approx(2.0)
+    assert np.allclose(p.knots.x[[0, -1]], a.knots.x[[0, -1]], atol=1e-8)
+    assert np.abs(p.knots.x[::2, :2] - a.knots.x[:, :2]).max() < 0.5   # the same motion, not a different one
+    with pytest.raises(ValueError): polish(m, swing_up("hobby", T=0.3)[1])
 
 
 def test_freed_force_limit_finds_what_is_needed():
