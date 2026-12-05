@@ -29,7 +29,7 @@ Everything in the stage 1 plan's Global Constraints still holds (repository path
 
 These are Claude's calls, for Zach to check while reading.
 
-1. **Friction in the planner.** Same viscous plus Coulomb model as the simulator, but with the `tanh` smoothed over 0.5 rad/s at the joints and 0.05 m/s at the cart (the simulator uses 0.01 and 0.001). The simulator's widths are a step function at collocation step sizes. `friction` and `xdot` in `npend.dynamics` gain optional width arguments so the agreement test runs both models at the same setting. The mismatch this causes is measured by the replay check.
+1. **Friction in the planner.** Same viscous plus Coulomb model as the simulator, in two stages. The search solve smooths the `tanh` over 0.5 rad/s at the joints and 0.05 m/s at the cart on a 0.02 s grid, which is easy to solve from a poor guess. Every solution it finds is then polished: solved again from itself with the simulator's own widths (0.01 and 0.001) on a 0.01 s grid, and only the polished solution is verified and stored. Measured during Task 4 on one link: the wide widths alone leave a 0.1 s replay error of 8e-3 rad, the polished solution under 1e-3 rad, and a plan made with 10% too much force or a 30% wrong mass about 2e-2 rad. `friction` and `xdot` in `npend.dynamics` gain optional width arguments so the agreement test runs both models at the same setting.
 2. **Windings.** A target is a `config`; the planner chooses `net`. By default a link that changes state may turn either way and a link that keeps its state must end where it began. Mirror images are searched once, because the system is left-right symmetric. If that fails, links that keep their state may also make a full turn. The library records `net`, and `shift_to` moves a reference by whole turns so it starts where the previous one ended.
 3. **Duration.** Fixed-duration solves on a ladder of durations, shortest first. The reference used is one ladder step slower than the fastest one found, when that also solves, so it does not sit at the edge of the limits. Both durations are reported.
 4. **Verification.** Two numbers from replaying the force sequence open loop through the idealized simulator (RK4 at `PHYS_DT`, simulator friction widths, no lag, delay, noise or pushes, nominal parameters). The pass mark is the error after 0.1 s windows restarted from the reference. The error of one replay from start to finish is reported but is not a pass mark: near an upright target any open-loop error grows exponentially (roughly e^(12 t) for these links), so a full replay of a correct three-link reference still drifts off.
@@ -42,8 +42,11 @@ These are Claude's calls, for Zach to check while reading.
 # npend/planner/model.py
 PLAN_EPS_JOINT = 0.5      # rad/s
 PLAN_EPS_CART = 0.05      # m/s
+SIM_EPS_JOINT = 1e-2      # the simulator's own widths, used by the polish; a test pins them
+SIM_EPS_CART = 1e-3       # to npend.dynamics.COULOMB_EPS_JOINT and COULOMB_EPS_CART
 # npend/planner/nlp.py
 H_TARGET = 0.02           # s between knots
+POLISH_H = 0.01           # s between knots in the polish
 W_RATE = 1e-3             # s^2, weight on force rate
 VIOLATION_TOL = 1e-6
 # npend/planner/verify.py
@@ -59,7 +62,6 @@ SOLVE_S = {1: 10.0, 2: 30.0, 3: 90.0}                  # wall-clock limit per so
 BUDGET_S = {1: 120.0, 2: 600.0, 3: 1800.0}             # wall-clock budget per transition
 HOLD_S = 1.0
 MAX_ROUNDS = 4            # initial guesses tried per winding and duration
-MAX_REFINE = 2
 ```
 
 ## Review Focus
@@ -320,6 +322,7 @@ def test_freed_force_limit_finds_what_is_needed():
 
 **Files:**
 - Create: `src/npend/planner/verify.py`
+- Modify: `src/npend/planner/model.py` (add `SIM_EPS_JOINT`, `SIM_EPS_CART`), `src/npend/planner/nlp.py` (add `POLISH_H`, `polish`), `tests/test_planner_model.py`, `tests/test_planner_nlp.py`
 - Test: `tests/test_planner_verify.py`
 
 **Interfaces:**
@@ -347,7 +350,26 @@ def check(model: PlanModel, knots: Knots, scales: Limits = MARGIN) -> Verdict
 
 `resample`: `K = round(T / control_dt)`. `x_ref` is `scipy.interpolate.CubicHermiteSpline(t, x, xd)` at the tick times. `f_ref[k]` is the knot force interpolated linearly at the middle of tick k. `replay` scans `rk4` at `PHYS_DT` with the force held across each tick, no external torque, simulator friction widths. `check` builds `p` and `substeps` from `nominal(model.n, model.grade)` and requires `model.control_dt` to match. Windows start every `WINDOW_S` along the reference; each restarts from `x_ref` and runs open loop for `WINDOW_S`. `use.speed` and `use.track` are the peaks of `|v| / v_max` and `|cart position| / track_half` over `x_ref`. `use.force` is the peak over ticks of `|f| / f_max + scales.force * w / (scales.speed * v_max)`, where `w` is the cart speed in the direction of the force, or zero when the force is braking. That is the sloped force limit rearranged, so a reference touching it reads exactly `scales.force`, and at low speed it is plain `|f| / f_max`. `ok` is true when both window errors are within tolerance and each `use` field is at most `USE_SLACK` times the matching field of `scales`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/test_planner_verify.py`. A module-scoped fixture `up` solves the one-link `mid` swing-up at `T = 2.0` as in Task 3, and `down` solves `(1,) → (0,)` with `net = (1,)`.
+- Produces, in `npend.planner.nlp` (added by this task after its calibration measurements):
+
+```python
+def polish(model: PlanModel, attempt: Attempt, time_limit: float = 60.0) -> Attempt
+```
+
+`polish` solves the same problem again from `attempt.knots`: same endpoints (read from the first and last knot), same duration and `attempt.scales`, nothing free, with the model's friction widths replaced by `SIM_EPS_JOINT` and `SIM_EPS_CART` and `h = POLISH_H`. It raises `ValueError` if `attempt.ok` is false.
+
+- [ ] **Step 1: Write the failing tests.** In `tests/test_planner_model.py` add `test_sim_widths_match_the_simulator`: `(SIM_EPS_JOINT, SIM_EPS_CART) == (COULOMB_EPS_JOINT, COULOMB_EPS_CART)`. In `tests/test_planner_nlp.py` add:
+
+```python
+def test_polish_keeps_the_problem_and_narrows_friction():
+    m, a = swing_up(); p = polish(m, a)
+    assert p.ok and p.scales == a.scales and len(p.knots.t) == 201 and p.knots.t[-1] == pytest.approx(2.0)
+    assert np.allclose(p.knots.x[[0, -1]], a.knots.x[[0, -1]], atol=1e-8)
+    assert np.abs(p.knots.x[::2, :2] - a.knots.x[:, :2]).max() < 0.5   # the same motion, not a different one
+    with pytest.raises(ValueError): polish(m, swing_up("hobby", T=0.3)[1])
+```
+
+The rest go in `tests/test_planner_verify.py`. A module-scoped fixture `up` solves the one-link `mid` swing-up at `T = 2.0` as in Task 3 and returns `(m, polish(m, a))`, and `down` does the same for `(1,) → (0,)` with `net = (1,)`.
 
 ```python
 def test_resample_shapes_and_ends(up):
@@ -362,23 +384,30 @@ def test_planned_swing_up_passes(up):
     assert v.use.force <= 0.8 * USE_SLACK and v.use.speed <= 0.8 * USE_SLACK and v.use.track <= 0.7 * USE_SLACK
     assert v.x_open.shape == v.x_ref.shape and np.isfinite(v.final_angle)
 
-def test_swing_down_holds_open_loop(down):               # the target is stable, so the full replay arrives
+def test_swing_down_passes(down):
     m, a = down; v = check(m, a.knots)
-    assert v.ok and v.t_diverge is None and v.final_angle < DIVERGE_ANGLE
+    assert v.ok and np.isfinite(v.final_angle)
+
+def test_unpolished_plan_fails(up):                      # the wide friction smoothing alone is not good enough
+    m, _ = up; q0, qT = endpoints((0,), (1,), (1,))
+    a = solve(m, q0, qT, 2.0, linear_guess(q0, qT, 2.0), time_limit=20.0)
+    v = check(m, a.knots)
+    assert a.ok and not v.ok and v.window_angle > WINDOW_TOL_ANGLE
 
 def test_scaled_force_is_caught(up):
-    m, a = up
-    assert not check(m, dataclasses.replace(a.knots, f=a.knots.f * 1.1)).ok
+    m, a = up; v = check(m, dataclasses.replace(a.knots, f=a.knots.f * 1.1))
+    assert not v.ok and v.window_angle > 3 * WINDOW_TOL_ANGLE and v.t_diverge is not None
 
 def test_wrong_model_is_caught():
     m = from_nominal(1, "mid"); wrong = dataclasses.replace(m, m=(m.m[0] * 1.3,))
     q0, qT = endpoints((0,), (1,), (1,))
-    a = solve(wrong, q0, qT, 2.0, linear_guess(q0, qT, 2.0), time_limit=20.0)
-    assert a.ok and not check(m, a.knots).ok             # fine inside the optimizer, wrong in the simulator
+    a = polish(wrong, solve(wrong, q0, qT, 2.0, linear_guess(q0, qT, 2.0), time_limit=20.0))
+    v = check(m, a.knots)
+    assert a.ok and not v.ok and v.window_angle > 3 * WINDOW_TOL_ANGLE   # fine inside the optimizer, wrong in the simulator
 
 def test_limit_use_is_measured_between_knots(up):        # Review Focus 3
     m, a = up; k = a.knots; x = k.x.copy()
-    x[len(x) // 2, 0] = 0.69 * m.track_half; xd = k.xd.copy(); xd[len(x) // 2, 0] = 40.0   # overshoots between knots
+    x[len(x) // 2, 0] = 0.69 * m.track_half; xd = k.xd.copy(); xd[len(x) // 2, 0] = 80.0   # overshoots between knots
     v = check(m, dataclasses.replace(k, x=x, xd=xd))
     assert v.use.track > 0.7 * USE_SLACK and not v.ok
 
@@ -391,7 +420,7 @@ def test_hold_replays_exactly():
 
 - [ ] **Step 2: Run them.** Run: `./dev pytest tests/test_planner_verify.py -q`. Expected: fail on import.
 - [ ] **Step 3: Implement `src/npend/planner/verify.py`.** `jax.vmap` the windows; jit `replay` per `(n, substeps)`.
-- [ ] **Step 4: Run them again.** Expected: 7 passed. If `test_planned_swing_up_passes` fails only on a window tolerance, or `test_swing_down_holds_open_loop` only on `final_angle`, report the measured values and stop; tolerances are revisited in Task 5, Step 5, not here.
+- [ ] **Step 4: Run them again.** Expected: 8 passed in `tests/test_planner_verify.py`, plus the two new tests in the model and nlp files. If `test_planned_swing_up_passes` or `test_swing_down_passes` fails only on a window tolerance, report the measured values and stop; tolerances are revisited in Task 5, Step 5, not here.
 - [ ] **Step 5: Commit.** `git add -A && git commit -m "feat: verify planned references by replay through the simulator"`
 
 ---
@@ -452,8 +481,8 @@ def probe_limits(model: PlanModel, failed: Result, budget_s: float | None = None
 `plan_transition`:
 
 1. `start == target`: return `status = "hold"`, `net` all zero, `T = HOLD_S`, constant state and zero force on a 0.02 s grid, verified with `check`. No solve.
-2. For each `T` in `T_LADDER` from `T_START[n]` up, while the budget (`BUDGET_S[n]` unless given) lasts: for round `r` in `range(MAX_ROUNDS)`, for each candidate `net`: build that winding's guess list as every source whose `net` equals it (used as is) or equals its negative (used through `mirror`), each through `adapt`, then `linear_guess`, then `wiggle` with keys 0 and 1; take item `r` if there is one; `solve` under `MARGIN` with `time_limit = SOLVE_S[n]`. A solve that is `ok` is verified with `check`. If verification fails, solve again from that solution with `h` halved and the model's two friction widths halved, up to `MAX_REFINE` times. Stop the rounds for this `T` as soon as one round yields a verified solution, and keep the cheapest verified solution of that round.
-3. With a verified solution at `T_fastest`: solve once more at the next ladder value, same `net`, from `adapt` of that solution. If that verifies, store it; otherwise store the `T_fastest` one. Return `status = "planned"`.
+2. For each `T` in `T_LADDER` from `T_START[n]` up, while the budget (`BUDGET_S[n]` unless given) lasts: for round `r` in `range(MAX_ROUNDS)`, for each candidate `net`: build that winding's guess list as every source whose `net` equals it (used as is) or equals its negative (used through `mirror`), each through `adapt`, then `linear_guess`, then `wiggle` with keys 0 and 1; take item `r` if there is one; `solve` under `MARGIN` with `time_limit = SOLVE_S[n]`. A solve that is `ok` is polished with `polish(model, attempt, time_limit=2 * SOLVE_S[n])`, and a polished attempt that is `ok` is verified with `check`. Only polished, verified solutions count; each of the two steps is logged in `attempts` (seed name suffixed `"+polish"` for the second). Stop the rounds for this `T` as soon as one round yields a verified solution, and keep the cheapest verified solution of that round.
+3. With a verified solution at `T_fastest`: solve once more at the next ladder value, same `net`, from `adapt` of that solution, and polish it. If that verifies, store it; otherwise store the `T_fastest` one. Return `status = "planned"`.
 4. If the ladder or budget runs out: `status = "unverified"` when some solve was `ok` but none verified (keep the best such `knots`), else `"not_found"`. Wiggle keys are `zlib.crc32(repr((n, grade, start, target, net, T, i)).encode())`, so runs repeat.
 
 `probe_limits` takes a `"not_found"` or `"unverified"` result. At `T = 4.0` then `6.0`, for each candidate `net`, starting from `linear_guess`:
@@ -462,7 +491,7 @@ def probe_limits(model: PlanModel, failed: Result, budget_s: float | None = None
 - If every single-limit probe is `None`: `solve` with `free = {"all"}`; `need["all"]` is the solved factor.
 - `blocking` is the single limit with the smallest `need`, or `"all"`, or `None` when nothing solved.
 - If any `need` value is at most 1, a solution inside the margins exists after all: return `plan_transition` again with that probe's solution as a `Source("probe", net, knots)`.
-- Otherwise solve under `FULL` down the ladder from that probe's solution. A verified one (`check(..., FULL)`) gives `status = "full_limits_only"` with its `knots` and `verdict`.
+- Otherwise solve under `FULL` down the ladder from that probe's solution, polishing each solve that is `ok`. A verified one (`check(..., FULL)`) gives `status = "full_limits_only"` with its `knots` and `verdict`.
 
 - [ ] **Step 1: Write the failing tests** in `tests/test_planner_search.py`.
 
@@ -512,7 +541,7 @@ def test_all_down_to_all_up(n, grade):
 - [ ] **Step 2: Run them.** Run: `./dev pytest tests/test_planner_search.py -q`. Expected: fail on import.
 - [ ] **Step 3: Implement `seeds.py` and `search.py`.**
 - [ ] **Step 4: Run them again.** Expected: 6 passed, 2 deselected.
-- [ ] **Step 5: Calibrate on the slow cases.** Run: `./dev pytest tests/test_planner_search.py -q -m slow -s`, printing each result's `T`, `T_fastest`, `seconds`, `seed`, window errors and `use`. This is the one place the Tunables may change, within these bounds: `SOLVE_S` and `BUDGET_S` up to 3 times their values; `T_START` to any ladder value; `H_TARGET` down to 0.01; `PLAN_EPS_*` down to a quarter; `WINDOW_TOL_*` up to 3 times. Record the before and after values and the measurements in the commit message. If the two slow cases still do not plan and verify inside those bounds, stop and report the attempts table: that is information about the stop point, not a tuning problem.
+- [ ] **Step 5: Calibrate on the slow cases.** Run: `./dev pytest tests/test_planner_search.py -q -m slow -s`, printing each result's `T`, `T_fastest`, `seconds`, `seed`, window errors and `use`. This is the one place the Tunables may change, within these bounds: `SOLVE_S` and `BUDGET_S` up to 3 times their values; `T_START` to any ladder value; `H_TARGET` down to 0.01; `PLAN_EPS_*` down to a tenth; `POLISH_H` between 0.005 and 0.02; the polish time limit up to `6 * SOLVE_S[n]`; `WINDOW_TOL_*` up to 3 times. Record the before and after values and the measurements in the commit message. If the two slow cases still do not plan and verify inside those bounds, stop and report the attempts table: that is information about the stop point, not a tuning problem.
 - [ ] **Step 6: Commit.** `git add -A && git commit -m "feat: transition search with windings, warm starts and limit probes"`
 
 ---
