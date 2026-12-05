@@ -40,9 +40,9 @@ Starts every link upright with 0.01 rad added to each angle, applies no force an
 
 ### Supported `length_scale`
 
-The joint friction's Coulomb term is smoothed with `tanh(speed / 0.01 rad/s)`, so at rest it acts like a viscous damper of slope `mu_joint / 0.01`. That slope is fixed while link inertia shrinks roughly as length cubed, so short links make the velocity dynamics stiff, and RK4 at the fixed 0.25 ms step goes wrong: the state stays finite, but at scale 0.25 the angle error after 3 s reaches about 0.08 rad, comparable to the 5 degree success band. `validate` requires `PHYS_DT * stiffness <= 2.5` (RK4's real-axis stability limit is 2.785) at the stiffest sample `sample` can draw: friction doubled, masses and inertias at 1 minus the grade's uncertainty.
+The joint friction's Coulomb term is smoothed with `tanh(speed / 0.01 rad/s)`, so at rest it acts like a viscous damper of slope `mu_joint / 0.01`. That slope is fixed while link inertia shrinks roughly as length cubed, so short links make the velocity dynamics stiff, and RK4 at the fixed 0.25 ms step goes wrong: the state stays finite, but at scale 0.25 the angle error after 3 s reaches about 0.08 rad, comparable to the 5 degree success band. `validate` requires `PHYS_DT * stiffness <= 2.5` (RK4's real-axis stability limit is 2.785) at a near-worst sample: friction doubled, masses and inertias at 1 minus the grade's uncertainty. This is not the absolute worst case, because `sample` also varies link length and centre of mass. With those at their minimum too, a `hobby` three-link sample at scale 0.5 reaches 2.67, over the 2.5 check but still under 2.785.
 
-Measured `PHYS_DT * stiffness` at that worst sample, three links:
+Measured `PHYS_DT * stiffness` at that near-worst sample, three links:
 
 | grade | 1.0 | 0.75 | 0.6 | 0.5 | 0.35 | 0.25 |
 |---|---|---|---|---|---|---|
@@ -50,7 +50,7 @@ Measured `PHYS_DT * stiffness` at that worst sample, three links:
 | mid | 0.34 | 0.73 | 1.33 | 2.19 | 5.86 | 15.12 |
 | lab | 0.33 | 0.71 | 1.29 | 2.12 | 5.68 | 14.66 |
 
-Supported: `length_scale >= 0.5` for two and three links, in every grade; `>= 0.35` for one link. Smaller scales raise `ValueError`.
+Supported: `length_scale >= 0.5` for two and three links, in every grade; `>= 0.35` for one link. Smaller scales raise `ValueError`. Scale 0.5 on `hobby` has little margin, so treat results there with care.
 
 ## Known limits of the model
 

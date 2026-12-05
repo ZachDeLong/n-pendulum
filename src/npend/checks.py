@@ -13,8 +13,9 @@ STIFFNESS_LIMIT = 2.5
 
 
 def worst_case(p: PhysParams, frac: float) -> PhysParams:
-    """The stiffest per-trial sample `sample` can draw, for the stiffness check:
-    every friction coefficient doubled, cart mass, link masses and inertias at 1 - frac."""
+    """A near-worst per-trial sample for the stiffness check: every friction
+    coefficient doubled, cart mass, link masses and inertias at 1 - frac.
+    Not the absolute worst: `sample` also varies `l` and `c`, which this leaves nominal."""
     return p._replace(
         m_cart=p.m_cart * (1 - frac), m=p.m * (1 - frac), J=p.J * (1 - frac),
         b_joint=p.b_joint * 2, mu_joint=p.mu_joint * 2,
