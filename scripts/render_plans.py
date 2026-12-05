@@ -1,0 +1,109 @@
+"""Render planned transitions from the reference libraries to MP4.
+
+    python scripts/render_plans.py --n 3 --grade lab            # the default three videos
+    python scripts/render_plans.py --n 2 --grade mid --only 00_11 01_10
+    python scripts/render_plans.py --n 1 --grade hobby --all
+
+Without --all or --only it renders, per group, all-down to all-up, all-up to all-down, and the
+planned transition with the longest T.  Each video shows the reference (solid) and the full
+open-loop replay of its force through the simulator (ghost).  File names look like
+n3_lab_000_111.mp4, under --out (default out/plans).
+"""
+
+import os
+
+# Before anything imports JAX: rendering stays off the GPU.
+os.environ["JAX_PLATFORMS"] = "cpu"
+
+import argparse  # noqa: E402
+
+from npend.params import nominal  # noqa: E402
+from npend.planner.library import Library, load, transition_id  # noqa: E402
+from npend.planner.model import from_nominal  # noqa: E402
+from npend.planner.verify import check  # noqa: E402
+from npend.render import render_mp4  # noqa: E402
+
+ROOT = "data/references"
+
+
+def render_reference(lib: Library, start, target, path: str) -> None:
+    """Render one stored reference to `path`: the reference, with the open-loop replay as the ghost.
+
+    Raises KeyError, naming the status, for a transition that has no stored knots.
+    """
+    start, target = tuple(int(v) for v in start), tuple(int(v) for v in target)
+    result = lib.results.get((start, target))
+    tid = transition_id(start, target)
+    if result is None:
+        raise KeyError(f"no result for {tid} in n={lib.n} {lib.grade}")
+    if result.knots is None:
+        raise KeyError(f"{tid} has status {result.status}, no stored motion to render")
+    verdict = check(from_nominal(lib.n, lib.grade), result.knots)
+    cfg, p, hw = nominal(lib.n, lib.grade)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    render_mp4(p, verdict.x_ref, path, cfg.control_dt, hw.track_half, ghost=verdict.x_open)
+
+
+def _parse_id(text: str, n: int):
+    try:
+        a, b = text.split("_")
+        start, target = tuple(int(c) for c in a), tuple(int(c) for c in b)
+    except ValueError:
+        raise SystemExit(f"bad transition id {text!r}; expected e.g. 00_11") from None
+    if len(start) != n or len(target) != n or not set(start + target) <= {0, 1}:
+        raise SystemExit(f"transition id {text!r} does not fit n={n}")
+    return start, target
+
+
+def _default_picks(lib: Library):
+    """(start, target) pairs to render, and notes about skipped picks."""
+    down, up = (0,) * lib.n, (1,) * lib.n
+    planned = [(k, r) for k, r in sorted(lib.results.items()) if r.status == "planned"]
+    longest = max(planned, key=lambda kr: kr[1].T)[0] if planned else None
+    picks, notes = [], []
+    for label, key in (("all-down to all-up", (down, up)), ("all-up to all-down", (up, down)),
+                       ("longest planned", longest)):
+        r = None if key is None else lib.results.get(key)
+        if key is None:
+            notes.append(f"skipped {label}: no planned transition")
+        elif r is None or r.status != "planned":
+            notes.append(f"skipped {label} {transition_id(*key)}: status "
+                         f"{'missing' if r is None else r.status}")
+        elif key in picks:
+            notes.append(f"skipped {label} {transition_id(*key)}: already picked")
+        else:
+            picks.append(key)
+    return picks, notes
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--n", type=int, required=True, choices=[1, 2, 3])
+    ap.add_argument("--grade", required=True, choices=["lab", "mid", "hobby"])
+    ap.add_argument("--only", nargs="+", default=None, help="transition ids, e.g. 00_11")
+    ap.add_argument("--all", action="store_true", help="every transition with a stored motion")
+    ap.add_argument("--out", default="out/plans")
+    args = ap.parse_args()
+
+    lib = load(args.n, args.grade, ROOT)
+    notes = []
+    if args.only is not None:
+        picks = [_parse_id(t, args.n) for t in args.only]
+    elif args.all:
+        picks = [k for k, r in sorted(lib.results.items()) if r.knots is not None]
+    else:
+        picks, notes = _default_picks(lib)
+    for note in notes:
+        print(note)
+    for start, target in picks:
+        path = os.path.join(args.out, f"n{lib.n}_{lib.grade}_{transition_id(start, target)}.mp4")
+        try:
+            render_reference(lib, start, target, path)
+        except KeyError as e:
+            print(f"skipped {transition_id(start, target)}: {e.args[0]}")
+            continue
+        print(f"wrote {path} ({lib.results[start, target].T:.1f} s)")
+
+
+if __name__ == "__main__":
+    main()

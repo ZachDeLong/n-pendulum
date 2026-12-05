@@ -2,7 +2,7 @@
 
 A JAX simulator of an n-link pendulum on a cart (n = 1 to 3), with a hardware realism layer: friction, motor force limits and lag, command delay, quantized encoders and random pushes. It runs batched rollouts on the GPU and can render a rollout to video.
 
-This repository currently covers stage 1 (simulator and hardware realism layer). The design for the whole controller is in [docs/superpowers/specs/2026-12-04-pendulum-controller-design.md](docs/superpowers/specs/2026-12-04-pendulum-controller-design.md).
+The repository covers stage 1 (simulator and hardware realism layer) and stage 2 (a trajectory planner with reference libraries for every transition between the up and down configurations of the links). The design for the whole controller is in [docs/superpowers/specs/2026-12-04-pendulum-controller-design.md](docs/superpowers/specs/2026-12-04-pendulum-controller-design.md).
 
 ## Setup and the `./dev` convention
 
@@ -52,12 +52,53 @@ Measured `PHYS_DT * stiffness` at that near-worst sample, three links:
 
 Supported: `length_scale >= 0.5` for two and three links, in every grade; `>= 0.35` for one link. Smaller scales raise `ValueError`. Scale 0.5 on `hobby` has little margin, so treat results there with care.
 
+## Trajectory planner
+
+The planner finds, for each pair of configurations of the links (every link up or down, `2^n x 2^n` pairs), a force trajectory that swings the pendulum from one to the other within the grade's limits. It produces one reference library per link count and grade, `data/references/n{n}_{grade}.npz`, and a feasibility table, `data/references/feasibility.md` (with `feasibility.json`). Both are committed.
+
+Commands (run with `./dev`):
+
+    ./dev python scripts/plan_all.py --n 1 2                 # plan; resumable, run files in out/plan_runs
+    ./dev python scripts/plan_all.py --n 3 --workers 12      # three links take hours
+    ./dev python scripts/plan_all.py --n 2 --grades mid --only 00_11 01_10 --redo
+    ./dev python scripts/render_plans.py --n 2 --grade mid   # all-down to all-up, back, and the longest plan
+    ./dev python scripts/render_plans.py --n 3 --grade lab --all
+    ./dev python scripts/render_plans.py --n 1 --grade hobby --only 0_1 --out out/plans
+
+Videos go in `out/plans/` (git-ignored), named like `n3_lab_000_111.mp4`. The solid drawing is the reference; the ghost is the full open-loop replay of its force through the simulator.
+
+Plans keep the force within 0.8, the top speed within 0.8 and the track half-length within 0.7 of each grade's limits. Every reference is found with a wider friction smoothing than the simulator, then polished at the simulator's own friction widths on a 0.01 s grid, and verified by replaying short 0.1 s windows from the reference through the simulator. Only polished, verified references are stored.
+
+A transition is `(start, target, net)`: `start` and `target` are tuples with one entry per link (0 down, 1 up), and `net[i]` is the number of half-turns link `i` makes on the way. Statuses:
+
+- `planned`: a polished, verified reference within the margins.
+- `hold`: start equals target; the reference holds the equilibrium for 1 s.
+- `full_limits_only`: found and verified only with the full limits, not the margins. Not used unless asked for.
+- `unverified`: the optimizer found a motion that the simulator's replay does not confirm.
+- `not_found`: no motion found. The table lists the smallest relaxation of each limit found to work, an upper bound.
+- `error`: the worker crashed or died; planned again on the next run.
+
+Loading a reference and chaining two:
+
+    from npend.planner.library import load, shift_to
+    lib = load(2, "mid")                          # data/references/n2_mid.npz
+    a = lib.reference((0, 0), (1, 1))             # Reference: x (K+1, 2n+2), f (K,), control_dt
+    b = lib.reference((1, 1), (0, 1))
+    b = shift_to(b, a.x[-1][:3])                  # add whole turns to the angles so b starts where a ends
+
+`Library.reference` raises `KeyError` for a transition without a usable reference (`allow_full_limits=True` also accepts `full_limits_only`). `mirror_reference` gives the same motion swung the other way.
+
+Three-link run time: (filled in after the run)
+
 ## Known limits of the model
 
 - Coulomb friction is smoothed with `tanh`, so there is no true stiction: a cart pushed with a force below `mu_cart` creeps instead of staying put.
 - A push on a link is a pure torque on that link's absolute angle, with no reaction on the cart.
 - The speed-dependent force limit is applied to the command before the motor lag, so the applied force can briefly exceed the limit (by a few percent of `f_max`). Above `v_max` the motor stops pushing but does not brake, so swinging links can carry the cart past `v_max`.
 - Link flex, belt stretch, backlash and cable drag are not modelled.
+- Planner: "not found" is not proof that a transition is impossible. IPOPT is a local solver; failed transitions report the smallest relaxation of each limit that was found to work, which is an upper bound.
+- Planner: references are searched with a wider friction smoothing than the simulator and then polished at the simulator's widths.
+- Planner: an open-loop replay of a reference that ends upright drifts off, and that is expected; verification uses 0.1 s windows restarted from the reference.
 
 ## Conventions
 
