@@ -4,8 +4,11 @@ q = [x, theta_1 ... theta_n]; theta_i is the absolute angle of link i from uprig
 Equation of motion: M(q) qdd + bias(q, qd) = [f_cart, 0, ...] + friction(qd) + tau_ext.
 """
 
+import itertools
+
 import jax
 import jax.numpy as jnp
+import numpy as np
 from jax import Array
 
 from npend.params import G, PhysParams
@@ -98,6 +101,29 @@ def rk4(p: PhysParams, x: Array, f_cart: Array, tau_ext: Array, dt: float) -> Ar
 def equilibrium(config: tuple[int, ...]) -> Array:
     """(n+1,) configuration at rest: cart at 0, link i up (theta = 0) if config[i] else down (pi)."""
     return jnp.concatenate([jnp.zeros(1), jnp.pi * (1.0 - jnp.asarray(config, dtype=jnp.float64))])
+
+
+@jax.jit
+def _rest_damping(p: PhysParams, q: Array) -> Array:
+    """d qdd / d qd at rest in configuration q, Coulomb tanh slopes included."""
+    n1 = q.shape[0]
+    tau0 = jnp.zeros(n1)
+    return jax.jacfwd(lambda qd: xdot(p, jnp.concatenate([q, qd]), 0.0, tau0)[n1:])(tau0)
+
+
+def stiffness(p: PhysParams) -> float:
+    """Largest |eigenvalue| of d qdd / d qd at rest, over all 2^n equilibria (host-side).
+
+    The smoothed Coulomb terms have slope mu / COULOMB_EPS at zero speed, so short, light
+    links make the velocity dynamics stiff.  RK4 is stable on the negative real axis for
+    PHYS_DT * stiffness up to about 2.785.
+    """
+    n = p.m.shape[0]
+    worst = 0.0
+    for config in itertools.product((0, 1), repeat=n):
+        D = np.asarray(_rest_damping(p, equilibrium(config)))
+        worst = max(worst, float(np.abs(np.linalg.eigvals(D)).max()))
+    return worst
 
 
 def linearize(p: PhysParams, config: tuple[int, ...]) -> tuple[Array, Array]:

@@ -78,12 +78,33 @@ def link_from_rod(length: float, tip_mass: float) -> tuple[float, float, float]:
     return m, c, J
 
 
-def nominal(n: int, grade: str, length_scale: float = 1.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
-    if n not in (1, 2, 3):
-        raise ValueError(f"n must be 1, 2 or 3, got {n!r}")
+def _grade(grade: str) -> dict:
     if grade not in GRADES:
         raise ValueError(f"unknown grade {grade!r}; expected one of {sorted(GRADES)}")
-    g = GRADES[grade]
+    return GRADES[grade]
+
+
+def uncertainty(grade: str) -> float:
+    """Per-trial parameter uncertainty of a grade: the `frac` to pass to `sample`."""
+    return _grade(grade)["uncertainty"]
+
+
+def _phys_steps(seconds: float, what: str) -> int:
+    """`seconds` as a whole number of physics steps; raise if it is not one."""
+    k = round(seconds / PHYS_DT)
+    if abs(k * PHYS_DT - seconds) > 1e-9 * max(abs(seconds), PHYS_DT):
+        raise ValueError(f"{what} {seconds} s is not a whole number of physics steps "
+                         f"(PHYS_DT = {PHYS_DT} s)")
+    return k
+
+
+def nominal(n: int, grade: str, length_scale: float = 1.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
+    """Nominal parameters of a grade, checked with `checks.validate` before return."""
+    if n not in (1, 2, 3):
+        raise ValueError(f"n must be 1, 2 or 3, got {n!r}")
+    g = _grade(grade)
+    substeps = _phys_steps(1 / g["rate"], "control period")
+    delay_steps = _phys_steps(g["delay"], "delay")
 
     ls, ms, cs, Js = [], [], [], []
     for i in range(n):
@@ -114,13 +135,15 @@ def nominal(n: int, grade: str, length_scale: float = 1.0) -> tuple[SimConfig, P
         cart_res=_f(g["cart_res"]),
         enc_res=_f(2 * math.pi / 2 ** g["bits"]),
         enc_offset=jnp.zeros((n,), dtype=jnp.float64),
-        delay_steps=jnp.asarray(round(g["delay"] / PHYS_DT), dtype=jnp.int32),
+        delay_steps=jnp.asarray(delay_steps, dtype=jnp.int32),
         jitter_steps=jnp.asarray(round(g["jitter"] / PHYS_DT), dtype=jnp.int32),
         push_rate=_f(0.5),
         push_scale=_f(0.05),
     )
-    control_dt = 1 / g["rate"]
-    cfg = SimConfig(n=n, substeps=round(control_dt / PHYS_DT), control_dt=control_dt)
+    cfg = SimConfig(n=n, substeps=substeps, control_dt=substeps * PHYS_DT)
+
+    from npend import checks  # lazy: checks imports dynamics, which imports this module
+    checks.validate(cfg, p, hw, g["uncertainty"])
     return cfg, p, hw
 
 

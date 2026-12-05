@@ -2,7 +2,7 @@ import jax
 import jax.numpy as jnp
 import pytest
 
-from npend.params import SimConfig, nominal, sample
+from npend.params import GRADES, PHYS_DT, SimConfig, nominal, sample, uncertainty
 
 
 def test_nominal_three_link_mid():
@@ -35,14 +35,36 @@ def test_bad_arguments():
         nominal(4, "mid")
     with pytest.raises(ValueError):
         nominal(3, "pro")
+    with pytest.raises(ValueError):
+        uncertainty("pro")
+
+
+def test_uncertainty():
+    assert [uncertainty(g) for g in ("hobby", "mid", "lab")] == [0.10, 0.05, 0.02]
+
+
+@pytest.mark.parametrize("grade", sorted(GRADES))
+def test_control_period_is_whole_physics_steps(grade):
+    cfg, _, _ = nominal(1, grade)
+    assert cfg.control_dt == cfg.substeps * PHYS_DT
+
+
+@pytest.mark.parametrize("change", [dict(rate=3000), dict(delay=2.1e-3)])
+def test_timing_off_the_physics_grid_is_rejected(monkeypatch, change):
+    monkeypatch.setitem(GRADES, "odd", dict(GRADES["mid"], **change))
+    with pytest.raises(ValueError, match="physics step"):
+        nominal(1, "odd")
 
 
 def test_sample_stays_physical():  # Review Focus 4
-    _, p, hw = nominal(3, "hobby")
-    ps, hs = jax.vmap(lambda k: sample(k, p, hw, 0.10))(jax.random.split(jax.random.key(0), 1000))
+    _, p, hw = nominal(3, "hobby"); frac = uncertainty("hobby")
+    ps, hs = jax.vmap(lambda k: sample(k, p, hw, frac))(jax.random.split(jax.random.key(0), 1000))
     for field in ps:
         assert (field > 0).all()
     assert (ps.c <= ps.l).all()
-    assert (jnp.abs(ps.m / p.m - 1) <= 0.10 + 1e-12).all() and ps.m.std() > 0
+    assert (jnp.abs(ps.m / p.m - 1) <= frac + 1e-12).all() and ps.m.std() > 0
     assert (ps.b_joint >= 0.5 * p.b_joint).all() and (ps.b_joint <= 2.0 * p.b_joint).all()
     assert (jnp.abs(hs.enc_offset) <= 8.7e-4).all() and (hs.f_max == hw.f_max).all()
+    for name in hw._fields:
+        if name != "enc_offset":
+            assert (getattr(hs, name) == getattr(hw, name)).all(), name
