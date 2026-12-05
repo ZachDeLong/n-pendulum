@@ -67,7 +67,7 @@ Commands (run with `./dev`):
 
 Videos go in `out/plans/` (git-ignored), named like `n3_lab_000_111.mp4`. The solid drawing is the reference; the ghost is the full open-loop replay of its force through the simulator.
 
-Plans keep the force within 0.8, the top speed within 0.8 and the track half-length within 0.7 of each grade's limits. Every reference is found with a wider friction smoothing than the simulator, then polished at the simulator's own friction widths on a 0.01 s grid, and verified by replaying short 0.1 s windows from the reference through the simulator. Only polished, verified references are stored.
+Plans keep the force within 0.8, the top speed within 0.8 and the track half-length within 0.7 of each grade's limits. Every reference is found with a wider friction smoothing than the simulator, then polished at the simulator's own friction widths on a 0.01 s grid, and verified by replaying short 0.1 s windows from the reference through the simulator. References with status `planned` have been polished and verified; other statuses may keep a motion that failed verification or was never polished (a `hold` is a linear guess), and only `planned` and `hold` are usable by default.
 
 A transition is `(start, target, net)`: `start` and `target` are tuples with one entry per link (0 down, 1 up), and `net[i]` is the number of half-turns link `i` makes on the way. Statuses:
 
@@ -88,7 +88,19 @@ Loading a reference and chaining two:
 
 `Library.reference` raises `KeyError` for a transition without a usable reference (`allow_full_limits=True` also accepts `full_limits_only`). `mirror_reference` gives the same motion swung the other way.
 
-Three-link run time: (filled in after the run)
+Run time: one and two links take a few minutes in total. Three links took 7, 9 and 15 minutes for lab, mid and hobby on 12 worker processes of a Ryzen 7 9700X, about half an hour in all.
+
+### Result
+
+The planner used these grade limits (cart acceleration and top speed): hobby 20 m/s^2 and 2 m/s, mid 30 m/s^2 and 3 m/s, lab 50 m/s^2 and 5 m/s. Every transition for one, two and three links is planned on all three grades: 2, 12 and 56 transitions per grade, plus 2, 4 and 8 holds. Durations of the planned references (from `data/references/feasibility.md`):
+
+| links | lab | mid | hobby |
+|---|---|---|---|
+| 1 | 1.5 s | 1.5 s | 1.5 to 2.0 s |
+| 2 | 2.0 s | 2.0 to 2.5 s | 1.5 to 3.0 s |
+| 3 | 2.0 to 2.5 s | 2.0 to 5.0 s | 2.0 to 4.0 s |
+
+This passes the first stop point of the design spec: every three-link transition on the lab grade is planned or a hold.
 
 ## Known limits of the model
 

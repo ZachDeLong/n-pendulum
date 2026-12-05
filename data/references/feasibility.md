@@ -1,6 +1,6 @@
 # Feasibility of planned transitions
 
-Plans keep force within 0.8, top speed within 0.8 and track half-length within 0.7 of each grade's limits. "Not found" comes from a local solver and is not proof that no motion exists. three-link lab has not been planned
+Plans keep force within 0.8, top speed within 0.8 and track half-length within 0.7 of each grade's limits. "Not found" comes from a local solver and is not proof that no motion exists. Every three-link transition on lab is planned or a hold.
 
 ## n = 1, hobby
 
@@ -61,3 +61,48 @@ planned 12, hold 4
 | 01 | 2.0 s | hold | 2.0 s | 2.0 s |
 | 10 | 2.0 s | 2.0 s | hold | 2.0 s |
 | 11 | 2.0 s | 2.0 s | 2.0 s | hold |
+
+## n = 3, hobby
+
+planned 56, hold 8
+
+| start \ target | 000 | 001 | 010 | 011 | 100 | 101 | 110 | 111 |
+|---|---|---|---|---|---|---|---|---|
+| 000 | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 3.0 s | 3.0 s | 3.0 s |
+| 001 | 2.0 s | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 3.0 s | 2.5 s |
+| 010 | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s | 2.5 s | 3.0 s | 2.5 s |
+| 011 | 2.5 s | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s |
+| 100 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | hold | 2.5 s | 4.0 s | 3.0 s |
+| 101 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | hold | 3.0 s | 3.0 s |
+| 110 | 2.5 s | 2.5 s | 2.5 s | 3.0 s | 3.0 s | 2.5 s | hold | 2.5 s |
+| 111 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 3.0 s | 2.5 s | 4.0 s | hold |
+
+## n = 3, mid
+
+planned 56, hold 8
+
+| start \ target | 000 | 001 | 010 | 011 | 100 | 101 | 110 | 111 |
+|---|---|---|---|---|---|---|---|---|
+| 000 | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s |
+| 001 | 2.5 s | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s |
+| 010 | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s |
+| 011 | 2.5 s | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s |
+| 100 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s | 2.5 s |
+| 101 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s |
+| 110 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 3.0 s | 2.0 s | hold | 5.0 s |
+| 111 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | hold |
+
+## n = 3, lab
+
+planned 56, hold 8
+
+| start \ target | 000 | 001 | 010 | 011 | 100 | 101 | 110 | 111 |
+|---|---|---|---|---|---|---|---|---|
+| 000 | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.0 s | 2.5 s |
+| 001 | 2.5 s | hold | 2.0 s | 2.5 s | 2.5 s | 2.0 s | 2.5 s | 2.5 s |
+| 010 | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s |
+| 011 | 2.5 s | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s | 2.5 s | 2.5 s |
+| 100 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s | 2.5 s |
+| 101 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | hold | 2.5 s | 2.5 s |
+| 110 | 2.5 s | 2.5 s | 2.5 s | 2.5 s | 2.0 s | 2.5 s | hold | 2.5 s |
+| 111 | 2.5 s | 2.5 s | 2.0 s | 2.5 s | 2.5 s | 2.5 s | 2.5 s | hold |

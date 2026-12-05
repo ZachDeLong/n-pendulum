@@ -102,7 +102,8 @@ def main():
         except KeyError as e:
             print(f"skipped {transition_id(start, target)}: {e.args[0]}")
             continue
-        print(f"wrote {path} ({lib.results[start, target].T:.1f} s)")
+        r = lib.results[start, target]
+        print(f"wrote {path} ({r.T:.1f} s, status {r.status})")
 
 
 if __name__ == "__main__":
