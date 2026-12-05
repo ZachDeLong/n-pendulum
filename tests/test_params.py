@@ -11,7 +11,7 @@ def test_nominal_three_link_mid():
     assert jnp.allclose(p.m, jnp.array([0.08, 0.075, 0.02]))
     assert jnp.allclose(p.c, jnp.array([0.24375, 0.2083333, 0.10]), atol=1e-6)
     assert jnp.allclose(p.J, jnp.array([6.469e-4, 3.906e-4, 6.667e-5]), rtol=1e-3)
-    assert jnp.isclose(hw.f_max, 58.75) and jnp.isclose(hw.track_half, 0.75)
+    assert jnp.isclose(hw.f_max, 35.25) and jnp.isclose(hw.track_half, 0.75)
     assert jnp.isclose(hw.enc_res, 2 * jnp.pi / 65536)
     assert int(hw.delay_steps) == 8 and int(hw.jitter_steps) == 1
 
@@ -68,3 +68,9 @@ def test_sample_stays_physical():  # Review Focus 4
     for name in hw._fields:
         if name != "enc_offset":
             assert (getattr(hs, name) == getattr(hw, name)).all(), name
+
+def test_grade_drive_limits():
+    assert (GRADES["hobby"]["accel"], GRADES["hobby"]["v_max"]) == (20.0, 2.0)
+    assert (GRADES["mid"]["accel"], GRADES["mid"]["v_max"]) == (30.0, 3.0)
+    assert (GRADES["lab"]["accel"], GRADES["lab"]["v_max"]) == (50.0, 5.0)
+    assert jnp.isclose(nominal(3, "lab")[2].f_max, 108.75)

@@ -38,6 +38,8 @@ def validate(cfg: SimConfig, p: PhysParams, hw: HardwareParams, frac: float) -> 
     delay, jitter = int(hw.delay_steps), int(hw.jitter_steps)
     if delay < 0:
         raise ValueError(f"delay_steps must be >= 0, got {delay}")
+    if jitter < 0:
+        raise ValueError(f"jitter_steps must be >= 0, got {jitter}")
     if delay + jitter > D_MAX - 1:
         raise ValueError(
             f"delay_steps + jitter_steps = {delay} + {jitter} exceeds the delay line "

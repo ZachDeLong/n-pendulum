@@ -56,3 +56,8 @@ def test_negative_delay_is_rejected():
     cfg, p, hw = nominal(3, "mid")
     with pytest.raises(ValueError, match="delay"):
         validate(cfg, p, hw._replace(delay_steps=jnp.int32(-1)), uncertainty("mid"))
+
+def test_negative_jitter_is_rejected():
+    cfg, p, hw = nominal(3, "mid")
+    with pytest.raises(ValueError, match="jitter"):
+        validate(cfg, p, hw._replace(jitter_steps=jnp.int32(-1)), uncertainty("mid"))

@@ -144,6 +144,8 @@ def sample(key: Array, p: PhysParams, hw: HardwareParams, frac: float) -> tuple[
 | cart resolution, m | 2.5e-5 | 1.5e-6 | 1e-6 |
 | jitter, s | 5e-4 | 2.5e-4 | 0 |
 
+Mid and Lab drive limits were changed in stage 2; `src/npend/params.py` is current.
+
 Rules for `nominal`: link i is a uniform rod of `LINK_LENGTHS[i] * length_scale` at `ROD_DENSITY` kg/m, with a point mass `TIP_MASS` at its far end unless it is the last link. `f_max = peak acceleration × (m_cart + Σ m)`. `track_half` is half the track length. `enc_res = 2π / 2^bits`. `delay_steps`, `jitter_steps` and `substeps` are the times divided by `PHYS_DT`. Defaults for every grade: `b_joint = 1e-4`, `mu_joint = 1e-3`, `b_cart = 1.0`, `mu_cart = 0.5`, `enc_offset = 0`, `push_rate = 0.5`, `push_scale = 0.05`. `n` outside 1 to 3 or an unknown grade raises `ValueError`.
 
 Rules for `sample`: `m_cart`, `m`, `l`, `c`, `J` are each multiplied elementwise by a uniform draw in `[1 − frac, 1 + frac]`, then `c` is clipped to at most `l`. Every friction value is multiplied by a uniform draw in `[0.5, 2.0]`. `enc_offset` is uniform in ±8.7e-4 rad. Nothing else changes.
@@ -499,8 +501,8 @@ class Trajectory(NamedTuple):
 
 # policy(pstate, y, tick) -> (pstate, cmd).  y is the reading at the start of the tick.
 def reset(cfg, key, config: tuple[int, ...], cart_x: float = 0.0) -> PlantState
-def rollout(cfg, p, hw, s0: PlantState, policy, pstate0, n_ticks: int) -> Trajectory
-def batch_rollout(cfg, p_b, hw_b, s0_b, policy, pstate0, n_ticks: int) -> Trajectory  # leading batch axis on p_b, hw_b, s0_b and on the result
+def rollout(cfg, p, hw, s0: PlantState, policy, pstate0, n_ticks: int) -> tuple[Trajectory, PlantState, PolicyState]
+def batch_rollout(cfg, p_b, hw_b, s0_b, policy, pstate0, n_ticks: int, batched_pstate: bool = False) -> tuple[Trajectory, PlantState, PolicyState]  # leading batch axis on p_b, hw_b, s0_b and on the result
 ```
 
 `ZERO_POLICY = lambda ps, y, t: (ps, 0.0)` is exported for tests and scripts.
@@ -510,7 +512,7 @@ def batch_rollout(cfg, p_b, hw_b, s0_b, policy, pstate0, n_ticks: int) -> Trajec
 ```python
 def test_hangs_still_at_rest():
     cfg, p, hw = nominal(3, "mid"); hw = hw._replace(push_rate=jnp.array(0.0))
-    tr = rollout(cfg, p, hw, reset(cfg, jax.random.key(0), (0, 0, 0)), ZERO_POLICY, None, 2000)
+    tr, _, _ = rollout(cfg, p, hw, reset(cfg, jax.random.key(0), (0, 0, 0)), ZERO_POLICY, None, 2000)
     assert jnp.abs(tr.x - tr.x[0]).max() < 1e-9 and not tr.failed.any()
     assert tr.x.shape == (2001, 8) and tr.y.shape == (2001, 4) and tr.cmd.shape == (2000,)
 
@@ -523,14 +525,14 @@ def test_policy_sees_only_encoders():
 
 def test_one_link_runs():                             # Review Focus 3
     cfg, p, hw = nominal(1, "hobby")
-    tr = rollout(cfg, p, hw, reset(cfg, jax.random.key(0), (1,)), ZERO_POLICY, None, 500)
+    tr, _, _ = rollout(cfg, p, hw, reset(cfg, jax.random.key(0), (1,)), ZERO_POLICY, None, 500)
     assert tr.x.shape == (501, 4) and jnp.isfinite(tr.x).all()
 
 def test_batch_rollout_randomized():
     cfg, p, hw = nominal(3, "mid"); keys = jax.random.split(jax.random.key(0), 256)
     p_b, hw_b = jax.vmap(lambda k: sample(k, p, hw, 0.05))(keys)
     s0_b = jax.vmap(lambda k: reset(cfg, k, (1, 1, 1)))(keys)
-    tr = jax.jit(lambda: batch_rollout(cfg, p_b, hw_b, s0_b, ZERO_POLICY, None, 500))()
+    tr, _, _ = jax.jit(lambda: batch_rollout(cfg, p_b, hw_b, s0_b, ZERO_POLICY, None, 500))()
     assert tr.x.shape == (256, 501, 8) and tr.x[:, -1].std(axis=0).max() > 0
 ```
 

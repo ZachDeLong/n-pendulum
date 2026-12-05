@@ -22,9 +22,9 @@ ENC_OFFSET_MAX = 8.7e-4
 GRADES = {
     "hobby": dict(track=1.0, accel=20.0, v_max=2.0, m_cart=0.5, bits=12, rate=500,
                   delay=4e-3, uncertainty=0.10, motor_lag=5e-3, cart_res=2.5e-5, jitter=5e-4),
-    "mid": dict(track=1.5, accel=50.0, v_max=4.0, m_cart=1.0, bits=16, rate=1000,
+    "mid": dict(track=1.5, accel=30.0, v_max=3.0, m_cart=1.0, bits=16, rate=1000,
                 delay=2e-3, uncertainty=0.05, motor_lag=2e-3, cart_res=1.5e-6, jitter=2.5e-4),
-    "lab": dict(track=2.0, accel=100.0, v_max=6.0, m_cart=2.0, bits=20, rate=2000,
+    "lab": dict(track=2.0, accel=50.0, v_max=5.0, m_cart=2.0, bits=20, rate=2000,
                 delay=5e-4, uncertainty=0.02, motor_lag=1e-3, cart_res=1e-6, jitter=0.0),
 }
 

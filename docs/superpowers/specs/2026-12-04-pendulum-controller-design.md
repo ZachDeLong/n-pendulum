@@ -93,15 +93,15 @@ Three named grades, so the map reads as "what do I need to buy". The numbers are
 |---|---|---|---|
 | Drive | belt and hobby servo | belt and industrial servo | linear motor |
 | Track length | 1.0 m | 1.5 m | 2.0 m |
-| Peak cart acceleration (pendulum attached) | 20 m/s² | 50 m/s² | 100 m/s² |
-| Cart top speed | 2 m/s | 4 m/s | 6 m/s |
+| Peak cart acceleration (pendulum attached) | 20 m/s² | 30 m/s² | 50 m/s² |
+| Cart top speed | 2 m/s | 3 m/s | 5 m/s |
 | Moving mass of the cart | 0.5 kg | 1 kg | 2 kg |
 | Encoder resolution | 12 bit | 16 bit | 20 bit |
 | Control rate | 500 Hz | 1 kHz | 2 kHz |
 | Total delay (not counting motor lag) | 4 ms | 2 ms | 0.5 ms |
 | Parameter uncertainty | ±10% | ±5% | ±2% |
 
-Top speed and peak acceleration decide whether the multi-link transitions can be planned at all, so the builder should check these two against real parts before stage 2.
+Top speed and peak acceleration were checked against real parts on 2026-12-05 and lowered for Mid and Lab; see the vault note `Research/Cart-pendulum drive limits.md`.
 
 Nominal geometry **(call)**: one design, with links of 0.30, 0.25 and 0.20 m from the cart outward, in light aluminium tube. The one- and two-link systems use the first one or two of these. Every trial randomizes around this design by the grade's parameter uncertainty, and link length is one of the swept parameters, because shorter links fall faster and are harder to control.
 

@@ -8,8 +8,8 @@ from npend.realism import force_limits, observe
 def test_force_limits():
     _, _, hw = nominal(3, "mid"); F = hw.f_max
     assert force_limits(hw, 0.0) == (-F, F)
-    assert jnp.allclose(jnp.array(force_limits(hw, 2.0)), jnp.array([-F, F / 2]))
-    assert jnp.allclose(jnp.array(force_limits(hw, -2.0)), jnp.array([-F / 2, F]))
+    assert jnp.allclose(jnp.array(force_limits(hw, 2.0)), jnp.array([-F, F / 3]))
+    assert jnp.allclose(jnp.array(force_limits(hw, -2.0)), jnp.array([-F / 3, F]))
     assert force_limits(hw, 5.0)[1] == 0 and force_limits(hw, -5.0)[0] == 0
 
 
