@@ -1,4 +1,6 @@
 import dataclasses
+import os
+import signal
 
 import pytest
 
@@ -33,6 +35,21 @@ def test_worker_crash_is_one_error(tmp_path, monkeypatch): # Review Focus 4
     lib = plan_group(1, "hobby", workers=1, run_dir=str(tmp_path / "run"), root=str(tmp_path / "ref"))
     assert lib.results[(0,), (1,)].status == "error" and "boom" in lib.results[(0,), (1,)].message
     assert lib.results[(1,), (0,)].status == "planned"
+    assert not (tmp_path / "run" / "n1_hobby" / "0_1.pkl").exists()
+
+
+def _killed_on_0_1(job):          # a task for spawned workers, which monkeypatching cannot reach
+    if job[2:4] == ((0,), (1,)):
+        os.kill(os.getpid(), signal.SIGKILL)               # as the out-of-memory killer would
+    return batch._work(job)
+
+
+def test_dead_worker_is_one_error(tmp_path):
+    lib = plan_group(1, "hobby", workers=2, run_dir=str(tmp_path / "run"), root=str(tmp_path / "ref"),
+                     _task=_killed_on_0_1)
+    dead = lib.results[(0,), (1,)]
+    assert dead.status == "error" and "worker died" in dead.message
+    assert sorted(r.status for k, r in lib.results.items() if k != ((0,), (1,))) == ["hold", "hold", "planned"]
     assert not (tmp_path / "run" / "n1_hobby" / "0_1.pkl").exists()
 
 

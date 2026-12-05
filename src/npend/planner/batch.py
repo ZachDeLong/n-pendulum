@@ -8,7 +8,8 @@ as soon as it returns, so an interrupted run continues where it stopped.  `plan_
 group in order and writes the feasibility table.
 
 Worker processes are spawned with JAX_PLATFORMS=cpu and OMP_NUM_THREADS=1 in their environment:
-`plan_transition` verifies in JAX, and workers must not touch the GPU.
+`plan_transition` verifies in JAX, and workers must not touch the GPU.  A worker that dies without
+answering turns its transition into an "error" result; the rest of the group carries on.
 
 Imports `search` and `library`, and so runs JAX.
 """
@@ -18,8 +19,10 @@ import itertools
 import json
 import math
 import multiprocessing
+import multiprocessing.connection
 import os
 import pickle
+import signal
 import time
 from collections.abc import Callable, Sequence
 
@@ -59,10 +62,10 @@ def _worker_env():
                 os.environ[k] = v
 
 
-def _error(start, target, exc: BaseException, seconds: float) -> Result:
+def _error(start, target, message: str, seconds: float) -> Result:
     return Result(start=start, target=target, status="error", net=None, T=None, T_fastest=None,
                   knots=None, verdict=None, need={}, blocking=None, seed=None, attempts=(),
-                  seconds=seconds, message=f"{type(exc).__name__}: {exc}")
+                  seconds=seconds, message=message)
 
 
 def _work(job) -> tuple[int, Result, bool]:
@@ -75,8 +78,115 @@ def _work(job) -> tuple[int, Result, bool]:
         else:
             r = plan_transition(model, start, target, sources=payload, extended=pass_no == 2)
     except Exception as exc:
-        return pass_no, _error(start, target, exc, time.perf_counter() - t0), False
+        return pass_no, _error(start, target, f"{type(exc).__name__}: {exc}",
+                               time.perf_counter() - t0), False
     return pass_no, r, True
+
+
+def _serve(conn, task: Callable, max_tasks: int) -> None:
+    """A worker process: run up to `max_tasks` jobs received on `conn`, sending back each output."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)     # Ctrl-C is the parent's to handle
+    for _ in range(max_tasks):
+        try:
+            job = conn.recv()
+        except EOFError:                              # the parent closed the pipe: no more work
+            return
+        conn.send(task(job))
+
+
+class _Workers:
+    """Spawned worker processes, each given one job at a time over its own pipe.
+
+    Because every running job belongs to a known process, a process that dies without
+    answering (segfault, out-of-memory kill, `os._exit`) is pinned on its job, which becomes
+    an "error" result; the others carry on.  No timeout is involved, so a slow job is never
+    taken for a dead one.  A worker exits after TASKS_PER_WORKER jobs and is replaced when
+    needed.  Use as a context manager: leaving it stops every worker.
+    """
+
+    def __init__(self, size: int, task: Callable):
+        self.size, self.task = size, task
+        self.ctx = multiprocessing.get_context("spawn")
+        self.idle: list = []          # (process, conn, jobs done)
+        self.busy: dict = {}          # conn -> (process, jobs done, job, start time)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        procs = []
+        for p, conn, _ in self.idle:
+            conn.close()              # an idle worker reads EOF and returns
+            procs.append(p)
+        for conn, (p, *_) in self.busy.items():
+            conn.close()
+            p.terminate()             # a busy one (interrupted run) is stopped
+            procs.append(p)
+        for p in procs:
+            p.join(5)
+            if p.is_alive():
+                p.kill()
+                p.join()
+        self.idle, self.busy = [], {}
+
+    def _spawn(self):
+        mine, theirs = self.ctx.Pipe()
+        p = self.ctx.Process(target=_serve, args=(theirs, self.task, TASKS_PER_WORKER), daemon=True)
+        p.start()
+        theirs.close()
+        return p, mine, 0
+
+    def _start(self, job) -> None:
+        """Hand `job` to an idle worker, or to a new one if none is idle (or alive)."""
+        while self.idle:
+            p, conn, done = self.idle.pop()
+            try:
+                conn.send(job)
+            except OSError:               # it died while idle: drop it
+                conn.close()
+                p.join()
+                continue
+            self.busy[conn] = (p, done, job, time.perf_counter())
+            return
+        p, conn, done = self._spawn()
+        try:
+            conn.send(job)
+        except OSError:                   # it died at once; `run` reports the job as a death
+            pass
+        self.busy[conn] = (p, done, job, time.perf_counter())
+
+    def run(self, jobs: Sequence):
+        """Yield the task's output for every job, in the order they finish."""
+        queue = list(jobs)[::-1]
+        while queue or self.busy:
+            while queue and len(self.busy) < self.size:
+                self._start(queue.pop())
+            multiprocessing.connection.wait(list(self.busy) + [p.sentinel for p, *_ in self.busy.values()])
+            for conn in list(self.busy):
+                p, done, job, t0 = self.busy[conn]
+                alive = p.is_alive()      # read first: a worker that answered and then exited has answered
+                out = None
+                if conn.poll():
+                    try:
+                        out = conn.recv()
+                    except (EOFError, OSError):   # died before or while answering
+                        pass
+                elif alive:
+                    continue                      # still working
+                del self.busy[conn]
+                if out is not None:
+                    if done + 1 >= TASKS_PER_WORKER:      # it exits by itself after its last job
+                        conn.close()
+                        p.join()
+                    else:
+                        self.idle.append((p, conn, done + 1))
+                    yield out
+                    continue
+                conn.close()
+                p.join()
+                pass_no, _, start, target, _ = job
+                yield pass_no, _error(start, target, f"worker died without returning (exit code "
+                                      f"{p.exitcode})", time.perf_counter() - t0), False
 
 
 def _read(path: str) -> tuple[int, Result]:
@@ -127,11 +237,13 @@ def _line(n: int, grade: str, pass_no: int, r: Result) -> str:
 
 
 def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
-               root: str = "data/references", only: Sequence[str] | None = None) -> Library:
+               root: str = "data/references", only: Sequence[str] | None = None,
+               *, _task: Callable = _work) -> Library:
     """Plan every transition of `n` links on `grade` (or the ids in `only`); see the module docstring.
 
     Saves and returns every result the group's run directory holds, plus this call's errors.
-    `workers=1` runs in the calling process with no pool.
+    `workers=1` runs in the calling process with no pool.  `_task` runs one job; it must be a
+    module-level function so spawned workers can import it (tests pass one that crashes).
     """
     if grade not in GRADE_ORDER:
         raise ValueError(f"unknown grade {grade!r}; known: {GRADE_ORDER}")
@@ -195,15 +307,12 @@ def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
         pool = None
         if workers > 1 and pending:
             stack.enter_context(_worker_env())      # held while the pool lives: it respawns workers
-            ctx = multiprocessing.get_context("spawn")
-            pool = stack.enter_context(ctx.Pool(min(workers, len(pending)),
-                                                maxtasksperchild=TASKS_PER_WORKER))
+            pool = stack.enter_context(_Workers(min(workers, len(pending)), _task))
         for pass_no in range(1, LAST_PASS + 1):
             todo = jobs(pass_no)
             if not todo:
                 continue
-            outputs = (map(_work, todo) if pool is None
-                       else pool.imap_unordered(_work, todo, chunksize=1))
+            outputs = map(_task, todo) if pool is None else pool.run(todo)
             for done, r, ok in outputs:
                 key = (r.start, r.target)
                 if ok:
