@@ -67,7 +67,8 @@ def bias(p: PhysParams, q: Array, qd: Array) -> Array:
     return jnp.concatenate([-jnp.sum(a * jnp.sin(th) * thd ** 2)[None], links])
 
 
-def friction(p: PhysParams, qd: Array) -> Array:
+def friction(p: PhysParams, qd: Array, eps_joint: float = COULOMB_EPS_JOINT,
+             eps_cart: float = COULOMB_EPS_CART) -> Array:
     """(n+1,) generalized friction force; opposes motion.
 
     Joint i acts on the relative angular velocity; the generalized force on theta_i is
@@ -75,17 +76,18 @@ def friction(p: PhysParams, qd: Array) -> Array:
     """
     thd = qd[1:]
     phid = thd - jnp.concatenate([jnp.zeros(1), thd[:-1]])
-    tau = -(p.b_joint * phid + p.mu_joint * jnp.tanh(phid / COULOMB_EPS_JOINT))
+    tau = -(p.b_joint * phid + p.mu_joint * jnp.tanh(phid / eps_joint))
     f_links = tau - jnp.concatenate([tau[1:], jnp.zeros(1)])
-    f_cart = -(p.b_cart * qd[0] + p.mu_cart * jnp.tanh(qd[0] / COULOMB_EPS_CART))
+    f_cart = -(p.b_cart * qd[0] + p.mu_cart * jnp.tanh(qd[0] / eps_cart))
     return jnp.concatenate([f_cart[None], f_links])
 
 
-def xdot(p: PhysParams, x: Array, f_cart: Array, tau_ext: Array) -> Array:
+def xdot(p: PhysParams, x: Array, f_cart: Array, tau_ext: Array,
+         eps_joint: float = COULOMB_EPS_JOINT, eps_cart: float = COULOMB_EPS_CART) -> Array:
     """State derivative."""
     n1 = x.shape[0] // 2
     q, qd = x[:n1], x[n1:]
-    rhs = tau_ext.at[0].add(f_cart) + friction(p, qd) - bias(p, q, qd)
+    rhs = tau_ext.at[0].add(f_cart) + friction(p, qd, eps_joint, eps_cart) - bias(p, q, qd)
     qdd = jnp.linalg.solve(mass_matrix(p, q), rhs)
     return jnp.concatenate([qd, qdd])
 

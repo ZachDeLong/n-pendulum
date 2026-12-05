@@ -7,6 +7,8 @@ dependencies = [
     "jax[cuda13]",
     "matplotlib",
     "imageio-ffmpeg",
+    "casadi",
+    "scipy",
 ]
 
 [dependency-groups]
@@ -21,3 +23,5 @@ packages = ["src/npend"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = ["slow: long-running planner searches, run with -m slow"]
