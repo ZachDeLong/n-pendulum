@@ -3,13 +3,10 @@
 import argparse
 
 import jax
-import jax.numpy as jnp
 
 import npend  # noqa: F401  (enables float64)
-from npend.dynamics import equilibrium
-from npend.env import ZERO_POLICY, rollout
+from npend.env import ZERO_POLICY, reset, rollout
 from npend.params import nominal
-from npend.realism import plant_init
 from npend.render import render_mp4
 
 
@@ -23,10 +20,9 @@ def main():
     out = a.out or f"out/freeswing_n{a.n}.mp4"
 
     cfg, p, hw = nominal(a.n, a.grade)
-    q0 = equilibrium((1,) * a.n).at[1:].add(0.01)
-    s0 = plant_init(cfg, jnp.concatenate([q0, jnp.zeros(a.n + 1)]), jax.random.key(0))
+    s0 = reset(cfg, jax.random.key(0), (1,) * a.n, angle_offset=0.01)
     n_ticks = round(a.seconds / float(cfg.control_dt))
-    tr = rollout(cfg, p, hw, s0, ZERO_POLICY, None, n_ticks)
+    tr, _, _ = rollout(cfg, p, hw, s0, ZERO_POLICY, None, n_ticks)
     render_mp4(p, tr.x, out, float(cfg.control_dt), float(hw.track_half))
     print(f"wrote {out}")
 
