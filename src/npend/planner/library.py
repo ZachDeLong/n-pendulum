@@ -50,15 +50,16 @@ class Library:
         start, target = tuple(int(v) for v in start), tuple(int(v) for v in target)
         r = self.results.get((start, target))
         if r is None:
-            raise KeyError(f"no result for {_tid(start, target)} in n={self.n} {self.grade}")
+            raise KeyError(f"no result for {transition_id(start, target)} in n={self.n} {self.grade}")
         ok = r.status in USABLE or (allow_full_limits and r.status == "full_limits_only")
         if not ok or r.knots is None:
-            raise KeyError(f"{_tid(start, target)} has status {r.status}, no reference")
+            raise KeyError(f"{transition_id(start, target)} has status {r.status}, no reference")
         x, f = resample(r.knots, self.control_dt)
         return Reference(start, target, tuple(r.net), x, f, self.control_dt)
 
 
-def _tid(start, target) -> str:
+def transition_id(start, target) -> str:
+    """"0_1", "00_11", "011_101": start and target configurations, one digit per link."""
     return "".join(str(int(v)) for v in start) + "_" + "".join(str(int(v)) for v in target)
 
 
@@ -74,7 +75,8 @@ def _num_back(v) -> float:
     return math.nan if v is None else float(v)
 
 
-def _meta(r: Result) -> dict:
+def result_meta(r: Result) -> dict:
+    """The JSON-ready fields of a result, everything but the knot arrays, as `save` stores them."""
     m = {
         "start": list(r.start), "target": list(r.target), "status": r.status,
         "net": None if r.net is None else list(r.net),
@@ -99,8 +101,8 @@ def save(results: Iterable[Result], n: int, grade: str, control_dt: float,
     arrays: dict[str, np.ndarray] = {}
     metas = {}
     for r in results:
-        tid = _tid(r.start, r.target)
-        metas[tid] = _meta(r)
+        tid = transition_id(r.start, r.target)
+        metas[tid] = result_meta(r)
         if r.knots is not None:
             arrays[f"{tid}/t"] = np.asarray(r.knots.t, dtype=float)
             arrays[f"{tid}/x"] = np.asarray(r.knots.x, dtype=float)
@@ -199,7 +201,7 @@ def _cell(r: Result) -> str:
 
 def _need_line(r: Result) -> str:
     need = ", ".join(f"{k} " + ("none" if v is None else f"×{v:.2f}") for k, v in r.need.items())
-    text = f"- {_tid(r.start, r.target)}: {r.status}"
+    text = f"- {transition_id(r.start, r.target)}: {r.status}"
     if r.blocking:
         text += f", blocking {r.blocking}"
     if need:
@@ -250,10 +252,10 @@ def stop_point(libraries: Sequence[Library]) -> tuple[bool, str]:
     for s, g in itertools.product(configs, configs):
         r = lab.results.get((s, g))
         if r is None:
-            failed.append(f"{_tid(s, g)} (not planned)")
+            failed.append(f"{transition_id(s, g)} (not planned)")
         elif r.status not in USABLE:
             detail = r.status if r.blocking is None else f"{r.status}, blocked by {r.blocking}"
-            failed.append(f"{_tid(s, g)} ({detail})")
+            failed.append(f"{transition_id(s, g)} ({detail})")
     if not failed:
         return True, "Every three-link transition on lab is planned or a hold."
     return False, (f"{len(failed)} three-link lab transitions are not planned: "

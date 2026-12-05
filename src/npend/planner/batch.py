@@ -1,0 +1,264 @@
+"""Planning every transition of a link count and grade: in parallel, resumable, seeded by earlier runs.
+
+`plan_group` runs three passes over the 2^n x 2^n transitions of one (n, grade): `plan_transition`
+with the lower link count's and the previous grade's solutions as initial guesses; then the
+failures again with extended windings and the opposite transition's solution reversed; then
+`probe_limits` on what still fails.  Each result is pickled with its pass number under `run_dir`
+as soon as it returns, so an interrupted run continues where it stopped.  `plan_all` runs every
+group in order and writes the feasibility table.
+
+Worker processes are spawned with JAX_PLATFORMS=cpu and OMP_NUM_THREADS=1 in their environment:
+`plan_transition` verifies in JAX, and workers must not touch the GPU.
+
+Imports `search` and `library`, and so runs JAX.
+"""
+
+import contextlib
+import itertools
+import json
+import math
+import multiprocessing
+import os
+import pickle
+import time
+from collections.abc import Callable, Sequence
+
+from npend.planner.library import (STATUS_ORDER, Library, feasibility_markdown, load, result_meta,
+                                   save, transition_id)
+from npend.planner.model import PlanModel, from_nominal
+from npend.planner.search import Result, plan_transition, probe_limits
+from npend.planner.seeds import Source, pad_link, reverse
+
+GRADE_ORDER = ("lab", "mid", "hobby")     # most capable first, so its solutions seed the others
+FINISHED = ("planned", "hold", "full_limits_only")   # never planned again, whatever pass produced it
+USABLE = ("planned", "hold")
+LAST_PASS = 3
+TASKS_PER_WORKER = 4      # a worker is replaced after this many transitions, to bound its memory
+WORKER_ENV = {"JAX_PLATFORMS": "cpu", "OMP_NUM_THREADS": "1"}
+
+Key = tuple[tuple[int, ...], tuple[int, ...]]
+
+
+def group_dir(run_dir: str, n: int, grade: str) -> str:
+    """Where one group's run files live."""
+    return os.path.join(run_dir, f"n{n}_{grade}")
+
+
+@contextlib.contextmanager
+def _worker_env():
+    """WORKER_ENV set in os.environ, so that spawned processes inherit it; restored on exit."""
+    old = {k: os.environ.get(k) for k in WORKER_ENV}
+    os.environ.update(WORKER_ENV)
+    try:
+        yield
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def _error(start, target, exc: BaseException, seconds: float) -> Result:
+    return Result(start=start, target=target, status="error", net=None, T=None, T_fastest=None,
+                  knots=None, verdict=None, need={}, blocking=None, seed=None, attempts=(),
+                  seconds=seconds, message=f"{type(exc).__name__}: {exc}")
+
+
+def _work(job) -> tuple[int, Result, bool]:
+    """One transition of one pass: (pass, result, ok).  An exception becomes an "error" result."""
+    pass_no, model, start, target, payload = job
+    t0 = time.perf_counter()
+    try:
+        if pass_no == LAST_PASS:
+            r = probe_limits(model, payload)
+        else:
+            r = plan_transition(model, start, target, sources=payload, extended=pass_no == 2)
+    except Exception as exc:
+        return pass_no, _error(start, target, exc, time.perf_counter() - t0), False
+    return pass_no, r, True
+
+
+def _read(path: str) -> tuple[int, Result]:
+    # Run files are written only by `_write` in this module, on this machine; never load others.
+    with open(path, "rb") as fh:
+        pass_no, r = pickle.load(fh)
+    return int(pass_no), r
+
+
+def _write(path: str, pass_no: int, r: Result) -> None:
+    """Pickle (pass, result) to `path`, replacing it whole so an interruption never leaves half a file."""
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as fh:
+        pickle.dump((pass_no, r), fh)
+    os.replace(tmp, path)
+
+
+def _load_or_none(n: int, grade: str, root: str) -> Library | None:
+    try:
+        return load(n, grade, root)
+    except FileNotFoundError:
+        return None
+
+
+def _base_sources(key: Key, lower: Library | None, other: Library | None) -> list[Source]:
+    """Pass 1 sources: the lower link count's solution with a last link added, the previous grade's."""
+    start, target = key
+    out = []
+    if lower is not None:
+        r = lower.results.get((start[:-1], target[:-1]))
+        if r is not None and r.status in USABLE and r.knots is not None:
+            a0 = math.pi * (1 - start[-1])
+            for k in ((1, -1) if start[-1] != target[-1] else (0,)):
+                out.append(Source("lower_n", tuple(r.net) + (k,),
+                                  pad_link(r.knots, a0, a0 + k * math.pi)))
+    if other is not None:
+        r = other.results.get(key)
+        if r is not None and r.status == "planned" and r.knots is not None:
+            out.append(Source("other_grade", tuple(r.net), r.knots))
+    return out
+
+
+def _line(n: int, grade: str, pass_no: int, r: Result) -> str:
+    T = "" if r.T is None else f", T {r.T:.1f} s"
+    text = (f"n={n} {grade} {transition_id(r.start, r.target)} pass {pass_no}: "
+            f"{r.status}{T}, {r.seconds:.1f} s")
+    return text + (f" ({r.message})" if r.status == "error" else "")
+
+
+def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
+               root: str = "data/references", only: Sequence[str] | None = None) -> Library:
+    """Plan every transition of `n` links on `grade` (or the ids in `only`); see the module docstring.
+
+    Saves and returns every result the group's run directory holds, plus this call's errors.
+    `workers=1` runs in the calling process with no pool.
+    """
+    if grade not in GRADE_ORDER:
+        raise ValueError(f"unknown grade {grade!r}; known: {GRADE_ORDER}")
+    model: PlanModel = from_nominal(n, grade)
+    configs = list(itertools.product((0, 1), repeat=n))
+    keys: list[Key] = list(itertools.product(configs, configs))
+    if only is not None:
+        wanted = set(only)
+        unknown = wanted - {transition_id(*k) for k in keys}
+        if unknown:
+            raise ValueError(f"unknown transition ids for n={n}: {sorted(unknown)}")
+        work = [k for k in keys if transition_id(*k) in wanted]
+    else:
+        work = keys
+
+    folder = group_dir(run_dir, n, grade)
+    os.makedirs(folder, exist_ok=True)
+
+    def path(key: Key) -> str:
+        return os.path.join(folder, transition_id(*key) + ".pkl")
+
+    state: dict[Key, tuple[int, Result]] = {k: _read(path(k)) for k in keys if os.path.exists(path(k))}
+    errors: dict[Key, Result] = {}
+
+    def due(key: Key, pass_no: int) -> bool:
+        """Whether `key` takes part in `pass_no`, given what is done so far."""
+        if key in errors:
+            return False
+        if key not in state:
+            return pass_no == 1
+        done, r = state[key]
+        return r.status not in FINISHED and done == pass_no - 1
+
+    pending = [k for k in work if any(due(k, p) for p in range(1, LAST_PASS + 1))]
+    lower = _load_or_none(n - 1, grade, root) if n > 1 and pending else None
+    i = GRADE_ORDER.index(grade)
+    other = _load_or_none(n, GRADE_ORDER[i - 1], root) if i > 0 and pending else None
+
+    def jobs(pass_no: int) -> list:
+        out = []
+        for key in work:
+            if not due(key, pass_no):
+                continue
+            start, target = key
+            if pass_no == LAST_PASS:
+                payload = state[key][1]                   # the failed result, for probe_limits
+            else:
+                sources = _base_sources(key, lower, other)
+                opposite = state.get((target, start))
+                if pass_no == 2 and opposite is not None and opposite[0] == 1 \
+                        and opposite[1].status == "planned":
+                    r = opposite[1]
+                    sources.append(Source("reverse", tuple(-v for v in r.net), reverse(r.knots)))
+                payload = tuple(sources)
+            out.append((pass_no, model, start, target, payload))
+        # The transitions that move the most links take longest: start them first.
+        out.sort(key=lambda job: -sum(s != g for s, g in zip(job[2], job[3])))
+        return out
+
+    with contextlib.ExitStack() as stack:
+        pool = None
+        if workers > 1 and pending:
+            stack.enter_context(_worker_env())      # held while the pool lives: it respawns workers
+            ctx = multiprocessing.get_context("spawn")
+            pool = stack.enter_context(ctx.Pool(min(workers, len(pending)),
+                                                maxtasksperchild=TASKS_PER_WORKER))
+        for pass_no in range(1, LAST_PASS + 1):
+            todo = jobs(pass_no)
+            if not todo:
+                continue
+            outputs = (map(_work, todo) if pool is None
+                       else pool.imap_unordered(_work, todo, chunksize=1))
+            for done, r, ok in outputs:
+                key = (r.start, r.target)
+                if ok:
+                    _write(path(key), done, r)
+                    state[key] = (done, r)
+                else:
+                    errors[key] = r
+                print(_line(n, grade, done, r), flush=True)
+
+    results = {k: r for k, (_, r) in state.items()}
+    results.update(errors)
+    results = dict(sorted(results.items()))
+    save(results.values(), n, grade, model.control_dt, root=root)
+    return Library(n=n, grade=grade, control_dt=model.control_dt, results=results)
+
+
+def plan_all(ns: Sequence[int] = (1, 2, 3), grades: Sequence[str] = GRADE_ORDER,
+             workers: int | None = None, run_dir: str = "out/plan_runs",
+             root: str = "data/references", only: Sequence[str] | None = None,
+             on_group: Callable[[Library, float], None] | None = None) -> list[Library]:
+    """Every group, link counts ascending and grades in GRADE_ORDER; then the feasibility files.
+
+    `on_group(library, wall_seconds)` is called as each group finishes.  Writes
+    `feasibility.md` and `feasibility.json` under `root`.
+    """
+    unknown = set(grades) - set(GRADE_ORDER)
+    if unknown:
+        raise ValueError(f"unknown grades {sorted(unknown)}; known: {GRADE_ORDER}")
+    if workers is None:
+        workers = max(1, (os.cpu_count() or 1) - 4)
+    libraries = []
+    for n in sorted(set(ns)):
+        for grade in (g for g in GRADE_ORDER if g in grades):
+            t0 = time.perf_counter()
+            lib = plan_group(n, grade, workers, run_dir=run_dir, root=root, only=only)
+            libraries.append(lib)
+            if on_group is not None:
+                on_group(lib, time.perf_counter() - t0)
+
+    os.makedirs(root, exist_ok=True)
+    with open(os.path.join(root, "feasibility.md"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(feasibility_markdown(libraries))
+    table = [{"n": lib.n, "grade": lib.grade,
+              "results": {transition_id(*k): result_meta(r) for k, r in lib.results.items()}}
+             for lib in libraries]
+    with open(os.path.join(root, "feasibility.json"), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(table, fh, indent=1)
+        fh.write("\n")
+    return libraries
+
+
+def group_summary(lib: Library, seconds: float) -> str:
+    """One line per group: "n=3 lab: planned 54, hold 8, not_found 2, 41 min"."""
+    counts = {s: 0 for s in STATUS_ORDER}
+    for r in lib.results.values():
+        counts[r.status] = counts.get(r.status, 0) + 1
+    parts = [f"{s} {c}" for s, c in counts.items() if c]
+    return f"n={lib.n} {lib.grade}: " + ", ".join(parts + [f"{seconds / 60:.0f} min"])
