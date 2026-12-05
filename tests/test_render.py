@@ -1,11 +1,35 @@
+import subprocess
+import sys
+
 import imageio_ffmpeg
 import jax
+import jax.numpy as jnp
+import numpy as np
 import pytest
 
 import npend  # noqa: F401  (enables float64)
+from npend.dynamics import com_positions
 from npend.env import ZERO_POLICY, reset, rollout
 from npend.params import nominal
-from npend.render import render_mp4
+from npend.render import _points, render_mp4
+
+
+def test_importing_render_changes_no_global_matplotlib_state():
+    code = ("import matplotlib; before = dict(matplotlib.rcParams); import npend.render; "
+            "after = dict(matplotlib.rcParams); "
+            "assert before == after, {k: (before[k], after[k]) for k in before if before[k] != after[k]}")
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_drawn_joints_are_the_physics_joints():
+    # With the centre of mass at the far joint (c = l), com_positions gives the joints.
+    _, p, _ = nominal(3, "mid")
+    p = p._replace(c=p.l)
+    row = np.array([0.2, 0.3, -0.5, 2.0, 0.0, 0.0, 0.0, 0.0])
+    xs, ys = _points(row, np.asarray(p.l))
+    com = np.asarray(com_positions(p, jnp.asarray(row[:4])))
+    assert np.allclose(np.stack([xs[1:], ys[1:]], axis=1), com, rtol=0, atol=1e-12)
+    assert xs[0] == 0.2 and ys[0] == 0.0
 
 
 @pytest.fixture(scope="module")

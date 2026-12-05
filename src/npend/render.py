@@ -1,16 +1,12 @@
-"""Turn a state trajectory into an MP4: track with end stops, cart and links."""
+"""Turn a state trajectory into an MP4: track with end stops, cart and links.
+
+Importing this module changes no matplotlib state; `render_mp4` selects the Agg backend
+when called.
+"""
 
 import os
 
-import imageio_ffmpeg
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.animation import FFMpegWriter, FuncAnimation  # noqa: E402
-
-plt.rcParams["animation.ffmpeg_path"] = imageio_ffmpeg.get_ffmpeg_exe()
+import numpy as np
 
 CART_W, CART_H = 0.16, 0.08
 
@@ -26,6 +22,13 @@ def _points(x_row: np.ndarray, l: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def render_mp4(p, x, path: str, control_dt: float, track_half: float,
                fps: int = 60, ghost=None) -> None:
+    import imageio_ffmpeg
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.animation import FFMpegWriter, FuncAnimation
+
     x = np.asarray(x, dtype=float)
     l = np.asarray(p.l, dtype=float)
     control_dt, track_half = float(control_dt), float(track_half)
@@ -74,6 +77,7 @@ def render_mp4(p, x, path: str, control_dt: float, track_half: float,
     os.makedirs(parent, exist_ok=True)
     anim = FuncAnimation(fig, update, frames=n_frames, blit=False)
     try:
-        anim.save(path, writer=FFMpegWriter(fps=fps))
+        with matplotlib.rc_context({"animation.ffmpeg_path": imageio_ffmpeg.get_ffmpeg_exe()}):
+            anim.save(path, writer=FFMpegWriter(fps=fps))
     finally:
         plt.close(fig)
