@@ -14,11 +14,15 @@ import os
 # Before anything imports JAX: this process and the workers it spawns stay off the GPU.
 os.environ["JAX_PLATFORMS"] = "cpu"
 os.environ["OMP_NUM_THREADS"] = "1"
+_XLA_CAP = "--xla_cpu_multi_thread_eigen=false"   # one XLA compute thread per process (batch.XLA_CAP)
+if _XLA_CAP not in os.environ.get("XLA_FLAGS", "").split():
+    os.environ["XLA_FLAGS"] = (os.environ.get("XLA_FLAGS", "") + " " + _XLA_CAP).strip()
 
 import argparse  # noqa: E402
 import glob  # noqa: E402
 
-from npend.planner.batch import GRADE_ORDER, group_dir, group_summary, plan_all  # noqa: E402
+from npend.planner.batch import (GRADE_ORDER, group_dir, group_summary, plan_all,  # noqa: E402
+                                 stored_libraries)
 from npend.planner.library import stop_point  # noqa: E402
 
 RUN_DIR, ROOT = "out/plan_runs", "data/references"
@@ -42,10 +46,9 @@ def main():
                     for path in glob.glob(os.path.join(folder, name + ".pkl")):
                         os.remove(path)
 
-    libraries = plan_all(args.n, args.grades, workers=args.workers, run_dir=RUN_DIR, root=ROOT,
-                         only=args.only,
-                         on_group=lambda lib, s: print(group_summary(lib, s), flush=True))
-    print(stop_point(libraries)[1])
+    plan_all(args.n, args.grades, workers=args.workers, run_dir=RUN_DIR, root=ROOT, only=args.only,
+             on_group=lambda lib, s: print(group_summary(lib, s), flush=True))
+    print(stop_point(stored_libraries(ROOT))[1])     # every group planned so far, not only this call's
 
 
 if __name__ == "__main__":

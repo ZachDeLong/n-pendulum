@@ -1,11 +1,12 @@
 import dataclasses
+import json
 import os
 import signal
 
 import pytest
 
 from npend.planner import batch
-from npend.planner.batch import plan_group
+from npend.planner.batch import plan_all, plan_group
 from npend.planner.search import Result
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
@@ -51,6 +52,31 @@ def test_dead_worker_is_one_error(tmp_path):
     assert dead.status == "error" and "worker died" in dead.message
     assert sorted(r.status for k, r in lib.results.items() if k != ((0,), (1,))) == ["hold", "hold", "planned"]
     assert not (tmp_path / "run" / "n1_hobby" / "0_1.pkl").exists()
+
+
+def test_bad_run_file_is_planned_again(tmp_path, capsys):
+    args = dict(workers=1, run_dir=str(tmp_path / "run"), root=str(tmp_path / "ref"))
+    pkl = tmp_path / "run" / "n1_hobby" / "0_1.pkl"
+    plan_group(1, "hobby", **args)
+    pkl.write_bytes(b"")                                   # as a power loss could leave it
+    capsys.readouterr()
+    lib = plan_group(1, "hobby", **args)
+    out = capsys.readouterr().out
+    assert out.count("warning") == 1 and "0_1.pkl" in out
+    assert "n=1 hobby 0_1 pass 1: planned" in out and "1_0 pass" not in out
+    assert lib.results[(0,), (1,)].status == "planned" and batch._read(str(pkl))[1].status == "planned"
+
+
+def test_feasibility_covers_every_stored_library(tmp_path):
+    args = dict(workers=1, run_dir=str(tmp_path / "run"), root=str(tmp_path / "ref"))
+    plan_all(ns=[1], grades=["hobby"], **args)
+    libs = plan_all(ns=[1], grades=["mid"], **args)        # a later call, one other group
+    assert [(lib.n, lib.grade) for lib in libs] == [(1, "mid")]
+    md = (tmp_path / "ref" / "feasibility.md").read_text(encoding="utf-8")
+    assert "## n = 1, hobby" in md and "## n = 1, mid" in md
+    table = json.loads((tmp_path / "ref" / "feasibility.json").read_text(encoding="utf-8"))
+    assert sorted((t["n"], t["grade"]) for t in table) == [(1, "hobby"), (1, "mid")]
+    assert all(len(t["results"]) == 4 for t in table)
 
 
 def test_failure_runs_three_passes_and_resumes_after_its_pass(tmp_path, monkeypatch):

@@ -15,6 +15,7 @@ Imports `search` and `library`, and so runs JAX.
 """
 
 import contextlib
+import glob
 import itertools
 import json
 import math
@@ -22,6 +23,7 @@ import multiprocessing
 import multiprocessing.connection
 import os
 import pickle
+import re
 import signal
 import time
 from collections.abc import Callable, Sequence
@@ -38,6 +40,7 @@ USABLE = ("planned", "hold")
 LAST_PASS = 3
 TASKS_PER_WORKER = 4      # a worker is replaced after this many transitions, to bound its memory
 WORKER_ENV = {"JAX_PLATFORMS": "cpu", "OMP_NUM_THREADS": "1"}
+XLA_CAP = "--xla_cpu_multi_thread_eigen=false"      # one XLA compute thread per worker, added to XLA_FLAGS
 
 Key = tuple[tuple[int, ...], tuple[int, ...]]
 
@@ -49,9 +52,12 @@ def group_dir(run_dir: str, n: int, grade: str) -> str:
 
 @contextlib.contextmanager
 def _worker_env():
-    """WORKER_ENV set in os.environ, so that spawned processes inherit it; restored on exit."""
-    old = {k: os.environ.get(k) for k in WORKER_ENV}
+    """WORKER_ENV and XLA_CAP set in os.environ, so that spawned processes inherit them; restored on exit."""
+    old = {k: os.environ.get(k) for k in (*WORKER_ENV, "XLA_FLAGS")}
     os.environ.update(WORKER_ENV)
+    flags = old["XLA_FLAGS"] or ""
+    if XLA_CAP not in flags.split():
+        os.environ["XLA_FLAGS"] = f"{flags} {XLA_CAP}".strip()
     try:
         yield
     finally:
@@ -94,6 +100,14 @@ def _serve(conn, task: Callable, max_tasks: int) -> None:
         conn.send(task(job))
 
 
+def _stop(p, grace_s: float = 5.0) -> None:
+    """Join a worker that has finished or died, killing it if its exit stalls (atexit, threads)."""
+    p.join(grace_s)
+    if p.is_alive():
+        p.kill()
+        p.join()
+
+
 class _Workers:
     """Spawned worker processes, each given one job at a time over its own pipe.
 
@@ -123,10 +137,7 @@ class _Workers:
             p.terminate()             # a busy one (interrupted run) is stopped
             procs.append(p)
         for p in procs:
-            p.join(5)
-            if p.is_alive():
-                p.kill()
-                p.join()
+            _stop(p)
         self.idle, self.busy = [], {}
 
     def _spawn(self):
@@ -144,7 +155,7 @@ class _Workers:
                 conn.send(job)
             except OSError:               # it died while idle: drop it
                 conn.close()
-                p.join()
+                _stop(p)
                 continue
             self.busy[conn] = (p, done, job, time.perf_counter())
             return
@@ -175,15 +186,18 @@ class _Workers:
                     continue                      # still working
                 del self.busy[conn]
                 if out is not None:
-                    if done + 1 >= TASKS_PER_WORKER:      # it exits by itself after its last job
-                        conn.close()
-                        p.join()
-                    else:
+                    retire = done + 1 >= TASKS_PER_WORKER   # it exits by itself after its last job
+                    if not retire:
                         self.idle.append((p, conn, done + 1))
-                    yield out
+                    try:
+                        yield out                         # hand the finished result on first
+                    finally:
+                        if retire:
+                            conn.close()
+                            _stop(p)
                     continue
                 conn.close()
-                p.join()
+                _stop(p)
                 pass_no, _, start, target, _ = job
                 yield pass_no, _error(start, target, f"worker died without returning (exit code "
                                       f"{p.exitcode})", time.perf_counter() - t0), False
@@ -201,7 +215,23 @@ def _write(path: str, pass_no: int, r: Result) -> None:
     tmp = path + ".tmp"
     with open(tmp, "wb") as fh:
         pickle.dump((pass_no, r), fh)
+        fh.flush()
+        os.fsync(fh.fileno())         # on disk before the rename, so a power loss cannot leave it empty
     os.replace(tmp, path)
+
+
+def _read_runs(paths: dict) -> dict:
+    """{key: (pass, result)} for every run file that exists; an unreadable one counts as absent."""
+    state = {}
+    for key, path in paths.items():
+        if not os.path.exists(path):
+            continue
+        try:
+            state[key] = _read(path)
+        except Exception as exc:      # truncated or corrupt: plan the transition again from pass 1
+            print(f"warning: unreadable run file {path} ({type(exc).__name__}: {exc}); "
+                  "planning it again", flush=True)
+    return state
 
 
 def _load_or_none(n: int, grade: str, root: str) -> Library | None:
@@ -265,7 +295,7 @@ def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
     def path(key: Key) -> str:
         return os.path.join(folder, transition_id(*key) + ".pkl")
 
-    state: dict[Key, tuple[int, Result]] = {k: _read(path(k)) for k in keys if os.path.exists(path(k))}
+    state: dict[Key, tuple[int, Result]] = _read_runs({k: path(k) for k in keys})
     errors: dict[Key, Result] = {}
 
     def due(key: Key, pass_no: int) -> bool:
@@ -335,8 +365,9 @@ def plan_all(ns: Sequence[int] = (1, 2, 3), grades: Sequence[str] = GRADE_ORDER,
              on_group: Callable[[Library, float], None] | None = None) -> list[Library]:
     """Every group, link counts ascending and grades in GRADE_ORDER; then the feasibility files.
 
-    `on_group(library, wall_seconds)` is called as each group finishes.  Writes
-    `feasibility.md` and `feasibility.json` under `root`.
+    `on_group(library, wall_seconds)` is called as each group finishes.  Then writes
+    `feasibility.md` and `feasibility.json` under `root` from every library stored there,
+    including those of earlier calls.  Returns this call's libraries.
     """
     unknown = set(grades) - set(GRADE_ORDER)
     if unknown:
@@ -352,6 +383,24 @@ def plan_all(ns: Sequence[int] = (1, 2, 3), grades: Sequence[str] = GRADE_ORDER,
             if on_group is not None:
                 on_group(lib, time.perf_counter() - t0)
 
+    write_feasibility(root)
+    return libraries
+
+
+def stored_libraries(root: str = "data/references") -> list[Library]:
+    """Every `n{n}_{grade}.npz` library under `root`, whichever call planned it; by n, then grade."""
+    found = []
+    for path in glob.glob(os.path.join(root, "n*_*.npz")):
+        m = re.fullmatch(r"n(\d+)_(\w+)\.npz", os.path.basename(path))
+        if m:
+            found.append(load(int(m[1]), m[2], root))
+    order = {g: i for i, g in enumerate(GRADE_ORDER)}
+    return sorted(found, key=lambda lib: (lib.n, order.get(lib.grade, len(order)), lib.grade))
+
+
+def write_feasibility(root: str = "data/references") -> list[Library]:
+    """`feasibility.md` and `feasibility.json` under `root`, from every stored library; returns them."""
+    libraries = stored_libraries(root)
     os.makedirs(root, exist_ok=True)
     with open(os.path.join(root, "feasibility.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(feasibility_markdown(libraries))
