@@ -1,8 +1,7 @@
 """Rigid-body dynamics of an n-link pendulum on a cart.
 
 q = [x, theta_1 ... theta_n]; theta_i is the absolute angle of link i from upright.
-Equation of motion: M(q) qdd + bias(q, qd) = [f_cart, 0, ...] + tau_ext (friction is
-added elsewhere).
+Equation of motion: M(q) qdd + bias(q, qd) = [f_cart, 0, ...] + friction(qd) + tau_ext.
 """
 
 import jax
@@ -10,6 +9,9 @@ import jax.numpy as jnp
 from jax import Array
 
 from npend.params import G, PhysParams
+
+COULOMB_EPS_JOINT = 1e-2  # rad/s
+COULOMB_EPS_CART = 1e-3   # m/s
 
 
 def com_positions(p: PhysParams, q: Array) -> Array:
@@ -62,11 +64,25 @@ def bias(p: PhysParams, q: Array, qd: Array) -> Array:
     return jnp.concatenate([-jnp.sum(a * jnp.sin(th) * thd ** 2)[None], links])
 
 
+def friction(p: PhysParams, qd: Array) -> Array:
+    """(n+1,) generalized friction force; opposes motion.
+
+    Joint i acts on the relative angular velocity; the generalized force on theta_i is
+    tau_i - tau_{i+1} (there is no joint n+1).
+    """
+    thd = qd[1:]
+    phid = thd - jnp.concatenate([jnp.zeros(1), thd[:-1]])
+    tau = -(p.b_joint * phid + p.mu_joint * jnp.tanh(phid / COULOMB_EPS_JOINT))
+    f_links = tau - jnp.concatenate([tau[1:], jnp.zeros(1)])
+    f_cart = -(p.b_cart * qd[0] + p.mu_cart * jnp.tanh(qd[0] / COULOMB_EPS_CART))
+    return jnp.concatenate([f_cart[None], f_links])
+
+
 def xdot(p: PhysParams, x: Array, f_cart: Array, tau_ext: Array) -> Array:
-    """State derivative. Friction is not included."""
+    """State derivative."""
     n1 = x.shape[0] // 2
     q, qd = x[:n1], x[n1:]
-    rhs = tau_ext.at[0].add(f_cart) - bias(p, q, qd)
+    rhs = tau_ext.at[0].add(f_cart) + friction(p, qd) - bias(p, q, qd)
     qdd = jnp.linalg.solve(mass_matrix(p, q), rhs)
     return jnp.concatenate([qd, qdd])
 
@@ -77,3 +93,19 @@ def rk4(p: PhysParams, x: Array, f_cart: Array, tau_ext: Array, dt: float) -> Ar
     k3 = xdot(p, x + 0.5 * dt * k2, f_cart, tau_ext)
     k4 = xdot(p, x + dt * k3, f_cart, tau_ext)
     return x + dt / 6.0 * (k1 + 2 * k2 + 2 * k3 + k4)
+
+
+def equilibrium(config: tuple[int, ...]) -> Array:
+    """(n+1,) configuration at rest: cart at 0, link i up (theta = 0) if config[i] else down (pi)."""
+    return jnp.concatenate([jnp.zeros(1), jnp.pi * (1.0 - jnp.asarray(config, dtype=jnp.float64))])
+
+
+def linearize(p: PhysParams, config: tuple[int, ...]) -> tuple[Array, Array]:
+    """A = d xdot / d x and B = d xdot / d f_cart at the equilibrium, Coulomb terms excluded."""
+    p = p._replace(mu_joint=p.mu_joint * 0, mu_cart=p.mu_cart * 0)
+    n1 = len(config) + 1
+    x0 = jnp.concatenate([equilibrium(config), jnp.zeros(n1)])
+    tau0 = jnp.zeros(n1)
+    A = jax.jacfwd(lambda x: xdot(p, x, 0.0, tau0))(x0)
+    B = jax.jacfwd(lambda f: xdot(p, x0, f, tau0))(0.0)
+    return A, B
