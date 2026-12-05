@@ -1,4 +1,14 @@
-"""Realism layer between a controller and the dynamics: motor limits and encoders."""
+"""Realism layer between a controller and the dynamics.
+
+`force_limits` and `observe` model the motor's speed-dependent force limit and the
+quantized encoders.  `plant_step` advances the true system by one control tick of
+`cfg.substeps` physics steps: it replaces a non-finite command with zero and clips it to
++-f_max, delays it through a line of D_MAX physics steps (delay plus per-tick jitter,
+clipped to the line), clips it to the speed-dependent limit, passes it through a
+first-order motor lag, applies random pushes (one coordinate at a time, PUSH_STEPS
+physics steps each) and integrates with RK4.  A non-finite state or command, or the cart
+leaving the track, sets a sticky `failed` flag that freezes the state and zeroes the force.
+"""
 
 from typing import NamedTuple
 
@@ -25,13 +35,19 @@ def observe(hw, x) -> Array:
     """Quantized encoder readings [cart position, relative joint angles], shape (n+1,).
 
     Reads positions only (first n+1 entries of x); angles are never wrapped.
+    A resolution of zero means that reading is not quantized.
     """
-    n = (x.shape[-1] - 2) // 2
+    n = (x.shape[0] - 2) // 2
     q = x[: n + 1]
     phi = jnp.concatenate([q[1:2], q[2:] - q[1:-1]]) + hw.enc_offset
-    cart = jnp.round(q[0] / hw.cart_res) * hw.cart_res
-    joints = jnp.round(phi / hw.enc_res) * hw.enc_res
-    return jnp.concatenate([cart[None], joints])
+    return jnp.concatenate([_quantize(q[0], hw.cart_res)[None], _quantize(phi, hw.enc_res)])
+
+
+def _quantize(v: Array, res: Array) -> Array:
+    """Round v to a multiple of res; res == 0 returns v unchanged (no NaN on either path)."""
+    exact = res == 0
+    safe = jnp.where(exact, 1.0, res)
+    return jnp.where(exact, v, jnp.round(v / safe) * safe)
 
 
 class PlantState(NamedTuple):
@@ -45,6 +61,9 @@ class PlantState(NamedTuple):
 
 
 def plant_init(cfg: SimConfig, x0: Array, key: Array) -> PlantState:
+    """Plant at state x0 with an empty delay line (all zero commands), zero motor force,
+    no push in progress and no failure.  To continue a run, keep the PlantState that
+    `plant_step` or `rollout` returned instead."""
     return PlantState(
         x=jnp.asarray(x0, dtype=jnp.float64),
         f_applied=jnp.zeros((), dtype=jnp.float64),
@@ -63,9 +82,9 @@ def plant_step(cfg: SimConfig, p, hw, s: PlantState, cmd: Array) -> tuple[PlantS
     bad_cmd = ~jnp.isfinite(cmd)
     cmd = jnp.clip(jnp.where(bad_cmd, 0.0, cmd), -hw.f_max, hw.f_max)
 
-    key, k_jit, k_push = jax.random.split(s.key, 3)
-    jit = jax.random.randint(k_jit, (), -hw.jitter_steps, hw.jitter_steps + 1)
-    d = jnp.clip(hw.delay_steps + jit, 0, D_MAX - 1)
+    key, k_jitter, k_push = jax.random.split(s.key, 3)
+    jitter = jax.random.randint(k_jitter, (), -hw.jitter_steps, hw.jitter_steps + 1)
+    d = jnp.clip(hw.delay_steps + jitter, 0, D_MAX - 1)
 
     alpha = 1.0 - jnp.exp(-PHYS_DT / hw.tau_motor)
     ref = jnp.concatenate([hw.f_max[None], p.m * G * p.c])  # reference loads

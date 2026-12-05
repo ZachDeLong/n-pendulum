@@ -1,3 +1,4 @@
+import jax
 import jax.numpy as jnp
 
 from npend.params import nominal
@@ -31,6 +32,18 @@ def test_encoder_does_not_wrap():           # Review Focus 2
     _, _, hw = nominal(1, "mid")
     y = observe(hw, jnp.array([0.0, 7 * jnp.pi + 0.1, 0.0, 0.0]))
     assert jnp.isclose(y[1], 7 * jnp.pi + 0.1, atol=hw.enc_res)
+
+
+def test_zero_resolution_means_no_quantization():
+    _, _, hw = nominal(2, "mid")
+    x = jnp.array([0.1234567, 0.3, 0.5, 0.0, 0.0, 0.0])
+    quantized = observe(hw, x)
+    with jax.debug_nans(True):  # no NaN in any intermediate either
+        exact_cart = observe(hw._replace(cart_res=jnp.array(0.0)), x)
+        exact_joints = observe(hw._replace(enc_res=jnp.array(0.0)), x)
+    assert exact_cart[0] == x[0] and jnp.array_equal(exact_cart[1:], quantized[1:])
+    assert jnp.array_equal(exact_joints[1:], jnp.array([x[1], x[2] - x[1]]))
+    assert exact_joints[0] == quantized[0]
 
 
 def test_encoder_offset():
