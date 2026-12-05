@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/n-pendulum"
+exec uv run "$@"
