@@ -9,8 +9,9 @@ from npend.control.evaluate import (BAND, EFFECTS, HOLD_S, SETTLE_S, TrialStats,
                                     nearest_planned, run_trials, summarize, trial_params, trial_setup)
 from npend.control.tracker import init_state, make_policy
 from npend.env import reset, rollout_reduce
-from npend.params import LOW_JOINT_FRICTION, nominal, uncertainty
+from npend.params import DESIGN_B, LOW_JOINT_FRICTION, nominal, uncertainty
 from npend.planner.library import load
+from npend.planner.model import from_nominal
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -229,3 +230,39 @@ def test_three_link_rates_below_target_do_not_regress(start, target, floor):
     # (Task 5, re-measured in the final fix wave); with the original Tunables 0.600 and 0.190, below both floors.
     s = _low_friction_summary(3, "lab", start, target)
     assert s["rate"] >= floor, s
+
+
+def test_design_b_trials_use_its_own_plant_and_library():
+    cfg, p, hw, ref, d = trial_setup(3, "lab", (1, 1, 1), (0, 0, 0), realism="nominal", **DESIGN_B)
+    assert np.isclose(float(p.m[-1]), 0.32) and np.allclose(np.asarray(p.mu_joint), 3e-4)
+    want = load(3, "lab", "data/references_jf0.3_tip0.3", model=from_nominal(3, "lab", **DESIGN_B))
+    assert np.array_equal(ref.x, want.reference((1, 1, 1), (0, 0, 0)).x)
+
+
+# Task 7 (design B: joint friction 0.3, 0.3 kg tip on the last link; docs/reports/stage-3a/design-b.md).  Measured
+# with the committed Tunables, `full`, 200 trials, seed 1: 000 to 111 0.185, 111 to 000 0.965, 010 to 101 0.995
+# (seed 7: 0.170, 0.985, 0.995).  Floors are the seed-1 rate minus 0.05, rounded down to two decimals.
+_DESIGN_B = [((0, 0, 0), (1, 1, 1)), ((1, 1, 1), (0, 0, 0)), ((0, 1, 0), (1, 0, 1))]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("start, target", _DESIGN_B)
+def test_design_b_three_links_succeed_on_the_nominal_plant(start, target):
+    st = run_trials(3, "lab", start, target, trials=1, realism="nominal", **DESIGN_B)    # deterministic: one run
+    assert st.success.all(), summarize(st)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("start, target, floor", [(*_DESIGN_B[1], 0.91), (*_DESIGN_B[2], 0.94)])
+def test_design_b_full_rates_do_not_regress(start, target, floor):
+    s = summarize(run_trials(3, "lab", start, target, trials=200, seed=1, **DESIGN_B))
+    assert s["rate"] >= floor, s
+
+
+@pytest.mark.slow
+def test_design_b_swing_up_mostly_fails_under_full_realism():
+    # Pins a measured failure, not a goal: 000 to 111 on design B reaches 0.185 (seed 1) and 0.170 (seed 7) at
+    # `full` with the committed controller; nominal+spread alone gives 0.375 and nominal+pushes 0.540 (seed 1).
+    # If a controller is found that does better, update this test with the new measurement; do not delete it.
+    s = summarize(run_trials(3, "lab", *_DESIGN_B[0], trials=200, seed=1, **DESIGN_B))
+    assert s["rate"] < 0.5, s
