@@ -1,8 +1,38 @@
 # n-pendulum
 
-A JAX simulator of an n-link pendulum on a cart (n = 1 to 3), with a hardware realism layer: friction, motor force limits and lag, command delay, quantized encoders and random pushes. It runs batched rollouts on the GPU and can render a rollout to video.
+A simulation study of one question: can a controller move an n-link pendulum on a cart (n = 1 to 3) between any two of its equilibria, using only the cart's motion, on hardware you could actually build, and what hardware does that take? A physical rig follows only if the simulation says it is worthwhile. The full design is in [docs/superpowers/specs/2026-12-04-pendulum-controller-design.md](docs/superpowers/specs/2026-12-04-pendulum-controller-design.md).
 
-The repository covers stage 1 (simulator and hardware realism layer) and stage 2 (a trajectory planner with reference libraries for every transition between the up and down configurations of the links), and a classical tracker that follows those references from encoder readings (stage 3a). The design for the whole controller is in [docs/superpowers/specs/2026-12-04-pendulum-controller-design.md](docs/superpowers/specs/2026-12-04-pendulum-controller-design.md).
+## Where the project stands
+
+Everything here is simulation. Nothing has been built or measured on hardware.
+
+| Stage | What it is | State |
+|---|---|---|
+| 1 | Simulator in JAX with a hardware realism layer: friction, motor force limits and lag, command delay, quantized encoders with no velocity signal, random pushes, three hardware grades (`hobby`, `mid`, `lab`) | Done |
+| 2 | Trajectory planner (direct collocation, CasADi and IPOPT): a reference motion for every transition, verified by replay in the simulator | Done |
+| 3a | Classical tracker (time-varying LQR, Kalman filter, delay predictor) following those references from encoder readings, scored over randomized trials | Done |
+| 3b | Chained transitions and the full classical success map at 1,000 trials | Not started |
+| 4 to 6 | Learned controller, sensitivity sweeps, report | Not started |
+
+**What has been found so far**
+
+- **Planning is not the obstacle.** Every transition for one, two and three links (2, 12 and 56 per grade) has a planned motion within the force, speed and track limits on all three grades. See [Trajectory planner](#trajectory-planner).
+- **Three links can be swung up and held under closed-loop control**, on the `lab` grade with low-friction joints: 100% on the nominal plant, and 85 to 88% of 200 randomized trials under full realism for all-down to all-up (100% for all-up to all-down, 37% for down-up-down to up-down-up). See [Classical tracker](#classical-tracker).
+- **Joint friction relative to link weight is a first-order hardware requirement.** At the default joint friction (1e-3 N m, a starting value, on links of 20 to 80 g) this tracker cannot hold two or three links. The low-friction value used above (2e-5 N m) is an unverified estimate, and the result falls off quickly above it.
+- **A heavier last link is not a free fix.** With ordinary joints and a 0.3 kg weight on the last link ("design B"), the quiet hold is as good, but under full realism the swing-up drops to 17 to 18% while the transition that was worst before rises to 99.5%. Neither rig is simply better. See [Design B](#design-b-a-heavier-last-link).
+- **What breaks the tracker is model error.** For the three-link swing-up, pushes and encoder offsets alone cost nothing; a ±2% spread in masses and lengths alone costs about 10 to 30 points, and the `mid` and `hobby` grades (±5%, ±10%) fail it.
+
+**Read these numbers with their limits.** Success means the links end within 5° of the target and stay there for 10 s without the cart leaving the track; it does not yet require the cart to end at rest near the centre, which the design calls for, and in successful trials the cart wanders about 10 cm. "Full realism" randomizes link parameters, friction and encoder offsets and applies pushes; it does not randomize motor lag, delay or force scale. The tracker was tuned on the cases it is scored on. The simulator has no true stiction, link flex, belt stretch or backlash. A pass here is necessary evidence for a rig, not sufficient. Details and raw measurement lines are in the sections below and in [docs/reports/stage-3a/](docs/reports/stage-3a/); decisions made along the way without the owner are in [docs/reports/rulings.md](docs/reports/rulings.md).
+
+**Where things are**
+
+| Path | Contents |
+|---|---|
+| `src/npend/` | `params`, `dynamics`, `realism`, `env`, `render` (simulator); `planner/` (stage 2); `control/` (stage 3a) |
+| `scripts/` | `plan_all.py`, `render_plans.py` (planner); `tracker_ladder.py`, `demo_tracker.py` (tracker); `bench.py`, `demo_freeswing.py` |
+| `data/references*/` | Planned reference libraries and feasibility tables, one folder per hardware variant |
+| `docs/superpowers/` | The design spec and the plan each stage was built from |
+| `docs/reports/` | Measurement reports and the record of decisions |
 
 ## Setup and the `./dev` convention
 
