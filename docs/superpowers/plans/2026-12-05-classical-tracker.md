@@ -499,6 +499,29 @@ def test_two_links_hold_with_low_joint_friction():
 
 ---
 
+### Task 7: A heavier last link as a hardware variant (design B)
+
+Added on 2026-12-06 after the stage's final review, on Zach's go-ahead for the link-weight experiment. Background: `docs/reports/stage-3a/mass-study.md`. A hold-only study found that the hold's hunting depends on joint friction divided by link weight, and that ordinary joints with a weight at the end of the last link hold three links as well as the very low friction assumed so far. Design B is joint friction 0.3 (3e-4 N m) with a 0.3 kg point mass at the far end of the last link: it held within 0.7° in that study (2.4° with the friction doubled). This task plans references for it and measures the full transitions under realism.
+
+**Files:**
+- Modify: `src/npend/params.py`, `src/npend/planner/model.py`, `src/npend/planner/batch.py`, `src/npend/control/evaluate.py`, `scripts/plan_all.py`, `scripts/render_plans.py`, `scripts/tracker_ladder.py`, `scripts/demo_tracker.py`, `README.md`
+- Create: `data/references_jf0.3_tip0.3/` (outputs of the run), `docs/reports/stage-3a/design-b.md`
+- Test: `tests/test_params.py`, `tests/test_planner_model.py`, `tests/test_planner_batch.py`, `tests/test_control_evaluate.py`
+
+**Interfaces:**
+- Produces: a second variant parameter, `last_tip_mass` (kg, default 0.0), accepted everywhere `joint_friction` is: `nominal(n, grade, length_scale=1.0, joint_friction=1.0, last_tip_mass=0.0)`, `variant_suffix`, `variant_root`, `from_nominal`, `plan_group`, `plan_all`, `stored_libraries`, `write_feasibility`, `run_trials`, `trial_setup`, and the four scripts (`--last-tip-mass`). In `nominal`, the last link is `link_from_rod(length, last_tip_mass)` instead of `link_from_rod(length, 0.0)`; everything derived from the masses (the force limit, which is peak acceleration times total moving mass) follows. `variant_suffix(joint_friction, last_tip_mass)` appends `_tip{last_tip_mass:g}` after the friction part when the tip mass is not zero, so design B's root is `data/references_jf0.3_tip0.3`; a tip mass that `:g` does not print exactly, or a negative one, raises `ValueError`. Defaults leave every existing path, library and number unchanged. `DESIGN_B = dict(joint_friction=0.3, last_tip_mass=0.3)` in `npend/params.py`.
+
+- [ ] **Step 1: Write the failing tests.** `tests/test_params.py`: `nominal(3, "lab", **DESIGN_B)[1]` has `m[-1] == 0.32`, `c[-1]` and `J[-1]` equal to `link_from_rod(0.20, 0.3)`'s, `mu_joint == 3e-4`, and `f_max == 50 * (2.0 + 0.08 + 0.075 + 0.32)`; `nominal(3, "lab")` is unchanged; `variant_root(**DESIGN_B) == "data/references_jf0.3_tip0.3"`, `variant_root(last_tip_mass=0.3) == "data/references_tip0.3"`, `variant_root() == "data/references"`; a negative tip mass raises. `tests/test_planner_model.py`: `from_nominal(3, "lab", **DESIGN_B)` carries the same masses. `tests/test_planner_batch.py`: a one-link `hobby` group planned with `last_tip_mass=0.3` into a temporary root loads with that variant's model and refuses the default model with a `ValueError` naming a mass field. `tests/test_control_evaluate.py`: `trial_setup` (or `run_trials` with one trial) for the default variant is unchanged by the new argument at its default.
+- [ ] **Step 2: Run them, implement, run them and the fast suite.** Commit: `git add -A && git commit -m "feat: last-link tip mass as a hardware variant"`.
+- [ ] **Step 3: Plan design B, in the background.** Run: `./dev python -u scripts/plan_all.py --n 1 2 3 --joint-friction 0.3 --last-tip-mass 0.3 2>&1 | tee out/plan_design_b.log`. Record every group line and the stop-point sentence. If three-link `lab` transitions are not all planned, report which and their blocking limits; do not tune.
+- [ ] **Step 4: Measure.** With `scripts/tracker_ladder.py` (CPU, 200 trials, seeds 1 and 7), three links on `lab` for 000→111, 111→000 and 010→101: every realism level on seed 1, and `full` on seed 7. Then 000→111 at `full` on `mid` and `hobby`. Record every line, including the cart and link-hunt statistics. No Tunable changes: this measures the committed controller on a different rig.
+- [ ] **Step 5: Demonstrate.** `scripts/demo_tracker.py` for three links `lab` 000→111 and 010→101 at design B, seed 0. Record which succeeded.
+- [ ] **Step 6: Tests that pin what was measured.** Add slow tests: design B three links `lab` at `nominal` succeeds for the three transitions (one run each); and floors on seed 1 at `full`, set 5 percentage points below each measured rate (as the low-friction floors are). Do not assert 0.95 unless it was measured.
+- [ ] **Step 7: Write it up.** `docs/reports/stage-3a/design-b.md`: the design (link masses, total, force limit, dead zone per link), the planning result, the full ladder with raw lines, a side-by-side with the low-friction variant's figures from the README, and what is not established. Add a short "Design B" subsection to the README's tracker section with the headline rates, trial counts and seeds, stating that the tip mass and friction values are design choices from a simulation study, not measured hardware.
+- [ ] **Step 8: Fast suite, slow control tests, commit.** `git add -A && git commit -m "feat: design B (heavier last link) references and measured reliability"`.
+
+---
+
 ## After this plan
 
 Stage 3a is done when a three-link transition has been tracked and held under full realism on at least one grade, with the measured rates in the README and a video Zach can watch, or when the ladder shows which realism effect prevents it. Stage 3b follows: chained runs across windings, the full classical feasibility map at 1,000 trials per transition, and the sensitivity hooks the later stages need.
