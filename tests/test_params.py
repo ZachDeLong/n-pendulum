@@ -2,7 +2,8 @@ import jax
 import jax.numpy as jnp
 import pytest
 
-from npend.params import GRADES, PHYS_DT, SimConfig, nominal, sample, uncertainty
+from npend.params import (GRADES, LOW_JOINT_FRICTION, PHYS_DT, SimConfig, nominal, sample, uncertainty,
+                          variant_root)
 
 
 def test_nominal_three_link_mid():
@@ -74,3 +75,10 @@ def test_grade_drive_limits():
     assert (GRADES["mid"]["accel"], GRADES["mid"]["v_max"]) == (30.0, 3.0)
     assert (GRADES["lab"]["accel"], GRADES["lab"]["v_max"]) == (50.0, 5.0)
     assert jnp.isclose(nominal(3, "lab")[2].f_max, 108.75)
+
+
+def test_joint_friction_variant():
+    assert jnp.allclose(nominal(3, "mid", joint_friction=LOW_JOINT_FRICTION)[1].mu_joint, 2e-5)
+    assert jnp.allclose(nominal(3, "mid")[1].mu_joint, 1e-3) and LOW_JOINT_FRICTION == 0.02
+    assert variant_root() == "data/references" and variant_root(0.02) == "data/references_jf0.02"
+    with pytest.raises(ValueError): nominal(3, "mid", joint_friction=-1.0)

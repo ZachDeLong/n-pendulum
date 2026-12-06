@@ -22,6 +22,7 @@ from typing import NamedTuple
 import numpy as np
 
 from npend.dynamics import equilibrium
+from npend.params import MU_JOINT
 from npend.planner.model import PlanModel, from_nominal
 from npend.planner.nlp import H_TARGET, LIMIT_NAMES, MARGIN, Knots, Limits
 from npend.planner.search import Result, fingerprint, fingerprint_diff
@@ -260,13 +261,19 @@ def _sorted(libraries: Sequence[Library]) -> list[Library]:
     return sorted(libraries, key=lambda lib: (lib.n, order.get(lib.grade, len(order))))
 
 
-def feasibility_markdown(libraries: Sequence[Library]) -> str:
-    """The feasibility document: opening paragraph, then a section per library."""
+def feasibility_markdown(libraries: Sequence[Library], joint_friction: float = 1.0) -> str:
+    """The feasibility document: opening paragraph, then a section per library.
+
+    For a joint-friction variant other than the default, the paragraph opens by naming it.
+    """
     _, sentence = stop_point(libraries)
+    variant = "" if joint_friction == 1.0 else (
+        f"These tables are for the hardware variant with {joint_friction:g} times the default joint "
+        f"Coulomb friction ({MU_JOINT * joint_friction:g} N m per joint). ")
     out = [
         "# Feasibility of planned transitions",
         "",
-        f"Plans keep force within {MARGIN.force:g}, top speed within {MARGIN.speed:g} and track "
+        variant + f"Plans keep force within {MARGIN.force:g}, top speed within {MARGIN.speed:g} and track "
         f"half-length within {MARGIN.track:g} of each grade's limits. `planned` means consistent "
         f"with the idealized simulator at nominal parameters over {WINDOW_S:g} s open-loop windows, "
         "with no motor lag, delay, noise or parameter spread; it is not evidence that a controller "

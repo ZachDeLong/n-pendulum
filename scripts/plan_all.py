@@ -3,10 +3,12 @@
     python scripts/plan_all.py                       # everything: n = 1, 2, 3 on lab, mid, hobby
     python scripts/plan_all.py --n 3 --grades lab --workers 12
     python scripts/plan_all.py --n 2 --only 00_11 01_10 --redo
+    python scripts/plan_all.py --joint-friction 0.02         # the low-joint-friction variant
 
 Writes data/references/n{n}_{grade}.npz, feasibility.md and feasibility.json; run files go to
-out/plan_runs, so an interrupted run continues where it stopped.  --redo deletes the run files of
-the chosen groups (with --only, of those transitions) first.
+out/plan_runs, so an interrupted run continues where it stopped.  With --joint-friction other than
+1, both directories carry the variant's suffix (data/references_jf0.02, out/plan_runs_jf0.02).
+--redo deletes the run files of the chosen groups (with --only, of those transitions) first.
 """
 
 import os
@@ -21,11 +23,10 @@ if _XLA_CAP not in os.environ.get("XLA_FLAGS", "").split():
 import argparse  # noqa: E402
 import glob  # noqa: E402
 
-from npend.planner.batch import (GRADE_ORDER, group_dir, group_summary, plan_all,  # noqa: E402
-                                 stored_libraries)
+from npend.params import variant_root  # noqa: E402
+from npend.planner.batch import (GRADE_ORDER, default_run_dir, group_dir, group_summary,  # noqa: E402
+                                 plan_all, stored_libraries)
 from npend.planner.library import stop_point  # noqa: E402
-
-RUN_DIR, ROOT = "out/plan_runs", "data/references"
 
 
 def main():
@@ -35,20 +36,26 @@ def main():
     ap.add_argument("--workers", type=int, default=None, help="default: CPU count - 4")
     ap.add_argument("--only", nargs="+", default=None, help="transition ids, e.g. 00_11")
     ap.add_argument("--redo", action="store_true", help="delete the groups' run files first")
+    ap.add_argument("--joint-friction", type=float, default=1.0,
+                    help="joint Coulomb friction as a multiple of the default (default 1)")
     args = ap.parse_args()
+    jf = args.joint_friction
+    if jf < 0:
+        ap.error(f"--joint-friction must be >= 0, got {jf:g}")
+    run_dir, root = default_run_dir(jf), variant_root(jf)
 
     if args.redo:
         for n in args.n:
             for grade in args.grades:
-                folder = group_dir(RUN_DIR, n, grade)
+                folder = group_dir(run_dir, n, grade)
                 names = ["*"] if args.only is None else args.only
                 for name in names:
                     for path in glob.glob(os.path.join(folder, name + ".pkl")):
                         os.remove(path)
 
-    plan_all(args.n, args.grades, workers=args.workers, run_dir=RUN_DIR, root=ROOT, only=args.only,
-             on_group=lambda lib, s: print(group_summary(lib, s), flush=True))
-    print(stop_point(stored_libraries(ROOT))[1])     # every group planned so far, not only this call's
+    plan_all(args.n, args.grades, workers=args.workers, run_dir=run_dir, root=root, only=args.only,
+             on_group=lambda lib, s: print(group_summary(lib, s), flush=True), joint_friction=jf)
+    print(stop_point(stored_libraries(root, jf))[1])     # every group planned so far, not only this call's
 
 
 if __name__ == "__main__":

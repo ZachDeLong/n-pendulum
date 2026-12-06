@@ -3,11 +3,13 @@
     python scripts/render_plans.py --n 3 --grade lab            # the default three videos
     python scripts/render_plans.py --n 2 --grade mid --only 00_11 01_10
     python scripts/render_plans.py --n 1 --grade hobby --all
+    python scripts/render_plans.py --n 3 --grade lab --joint-friction 0.02
 
 Without --all or --only it renders, per group, all-down to all-up, all-up to all-down, and the
 planned transition with the longest T.  Each video shows the reference (solid) and the full
 open-loop replay of its force through the simulator (ghost).  File names look like
-n3_lab_000_111.mp4, under --out (default out/plans).
+n3_lab_000_111.mp4, under --out (default out/plans).  --joint-friction picks the hardware
+variant: its libraries (data/references_jf0.02 for 0.02) and, by default, out/plans_jf0.02.
 """
 
 import os
@@ -17,18 +19,17 @@ os.environ["JAX_PLATFORMS"] = "cpu"
 
 import argparse  # noqa: E402
 
-from npend.params import nominal  # noqa: E402
+from npend.params import nominal, variant_root, variant_suffix  # noqa: E402
 from npend.planner.library import Library, load, transition_id  # noqa: E402
 from npend.planner.model import from_nominal  # noqa: E402
 from npend.planner.verify import check  # noqa: E402
 from npend.render import render_mp4  # noqa: E402
 
-ROOT = "data/references"
 
-
-def render_reference(lib: Library, start, target, path: str) -> None:
+def render_reference(lib: Library, start, target, path: str, joint_friction: float = 1.0) -> None:
     """Render one stored reference to `path`: the reference, with the open-loop replay as the ghost.
 
+    The replay runs on the joint-friction variant `lib` was planned for (`joint_friction`).
     Raises KeyError, naming the status, for a transition that has no stored knots.
     """
     start, target = tuple(int(v) for v in start), tuple(int(v) for v in target)
@@ -38,8 +39,8 @@ def render_reference(lib: Library, start, target, path: str) -> None:
         raise KeyError(f"no result for {tid} in n={lib.n} {lib.grade}")
     if result.knots is None:
         raise KeyError(f"{tid} has status {result.status}, no stored motion to render")
-    verdict = check(from_nominal(lib.n, lib.grade), result.knots)
-    cfg, p, hw = nominal(lib.n, lib.grade)
+    verdict = check(from_nominal(lib.n, lib.grade, joint_friction=joint_friction), result.knots)
+    cfg, p, hw = nominal(lib.n, lib.grade, joint_friction=joint_friction)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     render_mp4(p, verdict.x_ref, path, cfg.control_dt, hw.track_half, ghost=verdict.x_open)
 
@@ -82,10 +83,16 @@ def main():
     ap.add_argument("--grade", required=True, choices=["lab", "mid", "hobby"])
     ap.add_argument("--only", nargs="+", default=None, help="transition ids, e.g. 00_11")
     ap.add_argument("--all", action="store_true", help="every transition with a stored motion")
-    ap.add_argument("--out", default="out/plans")
+    ap.add_argument("--out", default=None, help="default: out/plans plus the variant's suffix")
+    ap.add_argument("--joint-friction", type=float, default=1.0,
+                    help="joint Coulomb friction as a multiple of the default (default 1)")
     args = ap.parse_args()
+    jf = args.joint_friction
+    if jf < 0:
+        ap.error(f"--joint-friction must be >= 0, got {jf:g}")
+    out = "out/plans" + variant_suffix(jf) if args.out is None else args.out
 
-    lib = load(args.n, args.grade, ROOT)
+    lib = load(args.n, args.grade, variant_root(jf), model=from_nominal(args.n, args.grade, joint_friction=jf))
     notes = []
     if args.only is not None:
         picks = [_parse_id(t, args.n) for t in args.only]
@@ -96,9 +103,9 @@ def main():
     for note in notes:
         print(note)
     for start, target in picks:
-        path = os.path.join(args.out, f"n{lib.n}_{lib.grade}_{transition_id(start, target)}.mp4")
+        path = os.path.join(out, f"n{lib.n}_{lib.grade}_{transition_id(start, target)}.mp4")
         try:
-            render_reference(lib, start, target, path)
+            render_reference(lib, start, target, path, jf)
         except KeyError as e:
             print(f"skipped {transition_id(start, target)}: {e.args[0]}")
             continue

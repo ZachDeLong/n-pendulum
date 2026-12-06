@@ -7,7 +7,9 @@ failures again with extended windings and the opposite transition's solution rev
 fingerprint of the model and tunables (`search.fingerprint`) under `run_dir` as soon as it
 returns, so an interrupted run continues where it stopped; a run file with another fingerprint
 is ignored and its transition planned again.  `plan_all` runs every
-group in order and writes the feasibility table.
+group in order and writes the feasibility table.  Every function plans or loads one joint-friction
+variant of the hardware (`joint_friction`, default 1.0); a variant's libraries and run files live
+in their own directories (`params.variant_root`, `default_run_dir`).
 
 Worker processes are spawned with JAX_PLATFORMS=cpu and OMP_NUM_THREADS=1 in their environment:
 `plan_transition` verifies in JAX, and workers must not touch the GPU.  A worker that dies without
@@ -30,6 +32,7 @@ import signal
 import time
 from collections.abc import Callable, Sequence
 
+from npend.params import variant_root, variant_suffix
 from npend.planner.library import (STATUS_ORDER, USABLE, Library, feasibility_markdown, load,
                                    result_meta, save, transition_id)
 from npend.planner.model import PlanModel, from_nominal
@@ -254,10 +257,10 @@ def _read_runs(paths: dict, fp: dict, label: str) -> dict:
     return state
 
 
-def _load_or_none(n: int, grade: str, root: str) -> Library | None:
+def _load_or_none(n: int, grade: str, root: str, joint_friction: float) -> Library | None:
     """A library to seed from, or None if there is none or it is stale (seeds are only guesses)."""
     try:
-        return load(n, grade, root)
+        return load(n, grade, root, model=from_nominal(n, grade, joint_friction=joint_friction))
     except FileNotFoundError:
         return None
     except ValueError as exc:
@@ -290,18 +293,29 @@ def _line(n: int, grade: str, pass_no: int, r: Result) -> str:
     return text + (f" ({r.message})" if r.status == "error" else "")
 
 
-def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
-               root: str = "data/references", only: Sequence[str] | None = None,
-               *, _task: Callable = _work) -> Library:
+def default_run_dir(joint_friction: float = 1.0) -> str:
+    """Where a joint-friction variant's run files live by default: "out/plan_runs" plus the
+    variant's suffix."""
+    return "out/plan_runs" + variant_suffix(joint_friction)
+
+
+def plan_group(n: int, grade: str, workers: int, run_dir: str | None = None,
+               root: str | None = None, only: Sequence[str] | None = None,
+               joint_friction: float = 1.0, *, _task: Callable = _work) -> Library:
     """Plan every transition of `n` links on `grade` (or the ids in `only`); see the module docstring.
 
-    Saves and returns every result the group's run directory holds, plus this call's errors.
-    `workers=1` runs in the calling process with no pool.  `_task` runs one job; it must be a
-    module-level function so spawned workers can import it (tests pass one that crashes).
+    Plans for the hardware variant whose joint Coulomb friction is `joint_friction` times the
+    default (`params.nominal`); `run_dir` and `root` left at None become that variant's
+    `default_run_dir` and `params.variant_root`.  Saves and returns every result the group's run
+    directory holds, plus this call's errors.  `workers=1` runs in the calling process with no
+    pool.  `_task` runs one job; it must be a module-level function so spawned workers can import
+    it (tests pass one that crashes).
     """
     if grade not in GRADE_ORDER:
         raise ValueError(f"unknown grade {grade!r}; known: {GRADE_ORDER}")
-    model: PlanModel = from_nominal(n, grade)
+    run_dir = default_run_dir(joint_friction) if run_dir is None else run_dir
+    root = variant_root(joint_friction) if root is None else root
+    model: PlanModel = from_nominal(n, grade, joint_friction=joint_friction)
     configs = list(itertools.product((0, 1), repeat=n))
     keys: list[Key] = list(itertools.product(configs, configs))
     if only is not None:
@@ -333,9 +347,9 @@ def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
         return r.status not in FINISHED and done == pass_no - 1
 
     pending = [k for k in work if any(due(k, p) for p in range(1, LAST_PASS + 1))]
-    lower = _load_or_none(n - 1, grade, root) if n > 1 and pending else None
+    lower = _load_or_none(n - 1, grade, root, joint_friction) if n > 1 and pending else None
     i = GRADE_ORDER.index(grade)
-    other = _load_or_none(n, GRADE_ORDER[i - 1], root) if i > 0 and pending else None
+    other = _load_or_none(n, GRADE_ORDER[i - 1], root, joint_friction) if i > 0 and pending else None
 
     def jobs(pass_no: int) -> list:
         out = []
@@ -385,13 +399,15 @@ def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
 
 
 def plan_all(ns: Sequence[int] = (1, 2, 3), grades: Sequence[str] = GRADE_ORDER,
-             workers: int | None = None, run_dir: str = "out/plan_runs",
-             root: str = "data/references", only: Sequence[str] | None = None,
-             on_group: Callable[[Library, float], None] | None = None) -> list[Library]:
+             workers: int | None = None, run_dir: str | None = None,
+             root: str | None = None, only: Sequence[str] | None = None,
+             on_group: Callable[[Library, float], None] | None = None,
+             joint_friction: float = 1.0) -> list[Library]:
     """Every group, link counts ascending and grades in GRADE_ORDER; then the feasibility files.
 
-    `on_group(library, wall_seconds)` is called as each group finishes.  Then writes
-    `feasibility.md` and `feasibility.json` under `root` from every library stored there,
+    Plans the joint-friction variant `joint_friction`, with `run_dir` and `root` defaulting as in
+    `plan_group`.  `on_group(library, wall_seconds)` is called as each group finishes.  Then
+    writes `feasibility.md` and `feasibility.json` under `root` from every library stored there,
     including those of earlier calls.  Returns this call's libraries.
     """
     unknown = set(grades) - set(GRADE_ORDER)
@@ -399,36 +415,43 @@ def plan_all(ns: Sequence[int] = (1, 2, 3), grades: Sequence[str] = GRADE_ORDER,
         raise ValueError(f"unknown grades {sorted(unknown)}; known: {GRADE_ORDER}")
     if workers is None:
         workers = max(1, (os.cpu_count() or 1) - 4)
+    root = variant_root(joint_friction) if root is None else root
     libraries = []
     for n in sorted(set(ns)):
         for grade in (g for g in GRADE_ORDER if g in grades):
             t0 = time.perf_counter()
-            lib = plan_group(n, grade, workers, run_dir=run_dir, root=root, only=only)
+            lib = plan_group(n, grade, workers, run_dir=run_dir, root=root, only=only,
+                             joint_friction=joint_friction)
             libraries.append(lib)
             if on_group is not None:
                 on_group(lib, time.perf_counter() - t0)
 
-    write_feasibility(root)
+    write_feasibility(root, joint_friction)
     return libraries
 
 
-def stored_libraries(root: str = "data/references") -> list[Library]:
-    """Every `n{n}_{grade}.npz` library under `root`, whichever call planned it; by n, then grade."""
+def stored_libraries(root: str | None = None, joint_friction: float = 1.0) -> list[Library]:
+    """Every `n{n}_{grade}.npz` library under `root` (default `variant_root(joint_friction)`),
+    whichever call planned it, loaded for that joint-friction variant; by n, then grade."""
+    root = variant_root(joint_friction) if root is None else root
     found = []
     for path in glob.glob(os.path.join(root, "n*_*.npz")):
         m = re.fullmatch(r"n(\d+)_(\w+)\.npz", os.path.basename(path))
         if m:
-            found.append(load(int(m[1]), m[2], root))
+            n, grade = int(m[1]), m[2]
+            found.append(load(n, grade, root, model=from_nominal(n, grade, joint_friction=joint_friction)))
     order = {g: i for i, g in enumerate(GRADE_ORDER)}
     return sorted(found, key=lambda lib: (lib.n, order.get(lib.grade, len(order)), lib.grade))
 
 
-def write_feasibility(root: str = "data/references") -> list[Library]:
-    """`feasibility.md` and `feasibility.json` under `root`, from every stored library; returns them."""
-    libraries = stored_libraries(root)
+def write_feasibility(root: str | None = None, joint_friction: float = 1.0) -> list[Library]:
+    """`feasibility.md` and `feasibility.json` under `root` (default `variant_root(joint_friction)`),
+    from every library stored there for that joint-friction variant; returns them."""
+    root = variant_root(joint_friction) if root is None else root
+    libraries = stored_libraries(root, joint_friction)
     os.makedirs(root, exist_ok=True)
     with open(os.path.join(root, "feasibility.md"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(feasibility_markdown(libraries))
+        fh.write(feasibility_markdown(libraries, joint_friction))
     table = [{"n": lib.n, "grade": lib.grade,
               "results": {transition_id(*k): result_meta(r) for k, r in lib.results.items()}}
              for lib in libraries]

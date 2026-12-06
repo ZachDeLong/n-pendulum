@@ -8,6 +8,7 @@ import pytest
 
 from npend.planner import batch
 from npend.planner.batch import plan_all, plan_group
+from npend.planner.library import load
 from npend.planner.model import from_nominal
 from npend.planner.search import Result, fingerprint
 
@@ -128,6 +129,14 @@ def test_stale_run_files_are_planned_again(tmp_path, monkeypatch, capsys):     #
     assert sorted(calls) == [((0,), (1,)), ((1,), (0,))]
     assert out.count("warning") == 1 and "n=1 hobby: 2 run files" in out
     assert batch._read(str(folder / "0_1.pkl"))[2] == fp and batch._read(str(folder / "1_0.pkl"))[2] == fp
+
+
+def test_variant_group_is_planned_for_its_own_model(tmp_path):
+    args = dict(workers=1, run_dir=str(tmp_path / "run"), root=str(tmp_path / "ref"))
+    plan_group(1, "hobby", joint_friction=0.02, **args)
+    low = from_nominal(1, "hobby", joint_friction=0.02)
+    assert load(1, "hobby", str(tmp_path / "ref"), model=low).reference((0,), (1,)).f.shape[0] > 0
+    with pytest.raises(ValueError, match="mu_joint"): load(1, "hobby", str(tmp_path / "ref"))
 
 
 @pytest.mark.slow

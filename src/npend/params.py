@@ -17,6 +17,9 @@ TIP_MASS = 0.05
 
 ENC_OFFSET_MAX = 8.7e-4
 
+MU_JOINT = 1e-3            # N m, default joint Coulomb friction
+LOW_JOINT_FRICTION = 0.02  # joint_friction of the low-friction hardware variant (mu_joint 2e-5 N m)
+
 # track length m, peak accel m/s^2, top speed m/s, cart mass kg, encoder bits,
 # control rate Hz, delay s, parameter uncertainty, motor lag s, cart resolution m, jitter s
 GRADES = {
@@ -98,10 +101,28 @@ def _phys_steps(seconds: float, what: str) -> int:
     return k
 
 
-def nominal(n: int, grade: str, length_scale: float = 1.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
-    """Nominal parameters of a grade, checked with `checks.validate` before return."""
+def variant_suffix(joint_friction: float = 1.0) -> str:
+    """Path suffix of a joint-friction variant: "" for the default, else "_jf<joint_friction>"."""
+    return "" if joint_friction == 1.0 else f"_jf{joint_friction:g}"
+
+
+def variant_root(joint_friction: float = 1.0) -> str:
+    """Where the reference libraries of a joint-friction variant live: "data/references" for the
+    default, else "data/references_jf<joint_friction>"."""
+    return "data/references" + variant_suffix(joint_friction)
+
+
+def nominal(n: int, grade: str, length_scale: float = 1.0,
+            joint_friction: float = 1.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
+    """Nominal parameters of a grade, checked with `checks.validate` before return.
+
+    `joint_friction` scales the joint Coulomb friction `mu_joint` (default MU_JOINT); everything
+    else, joint viscous friction and cart friction included, is unchanged.
+    """
     if n not in (1, 2, 3):
         raise ValueError(f"n must be 1, 2 or 3, got {n!r}")
+    if not joint_friction >= 0:
+        raise ValueError(f"joint_friction must be >= 0, got {joint_friction!r}")
     g = _grade(grade)
     substeps = _phys_steps(1 / g["rate"], "control period")
     delay_steps = _phys_steps(g["delay"], "delay")
@@ -123,7 +144,7 @@ def nominal(n: int, grade: str, length_scale: float = 1.0) -> tuple[SimConfig, P
         c=_f(cs),
         J=_f(Js),
         b_joint=jnp.full((n,), 1e-4, dtype=jnp.float64),
-        mu_joint=jnp.full((n,), 1e-3, dtype=jnp.float64),
+        mu_joint=jnp.full((n,), MU_JOINT * joint_friction, dtype=jnp.float64),
         b_cart=_f(1.0),
         mu_cart=_f(0.5),
     )

@@ -53,6 +53,11 @@ def test_plan_model_is_plain_and_picklable():
     assert m.f_max == pytest.approx(108.75) and m.control_dt == 5e-4 and m.track_half == 1.0
 
 
+def test_from_nominal_joint_friction():
+    m = from_nominal(2, "lab", joint_friction=0.02)
+    assert m.mu_joint == pytest.approx((2e-5, 2e-5)) and from_nominal(2, "lab").mu_joint == pytest.approx((1e-3, 1e-3))
+
+
 @pytest.mark.parametrize("config", [c for n in (1, 2, 3) for c in itertools.product((0, 1), repeat=n)])
 def test_equilibria_are_fixed_points(config):
     n = len(config); fn = xdot_fn(from_nominal(n, "mid"))

@@ -38,11 +38,11 @@ class PlanModel:
     eps_cart: float = PLAN_EPS_CART
 
 
-def from_nominal(n: int, grade: str, length_scale: float = 1.0) -> PlanModel:
-    """Plain-float copy of the nominal parameters of a grade."""
+def from_nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float = 1.0) -> PlanModel:
+    """Plain-float copy of the nominal parameters of a grade (`joint_friction` as in `params.nominal`)."""
     from npend.params import nominal  # lazy: pulls in jax
 
-    cfg, p, hw = nominal(n, grade, length_scale)
+    cfg, p, hw = nominal(n, grade, length_scale, joint_friction)
 
     def tup(a):
         return tuple(float(v) for v in a)
