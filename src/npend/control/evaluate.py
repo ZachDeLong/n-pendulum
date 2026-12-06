@@ -4,9 +4,11 @@
 `env.rollout_reduce`: each trial tracks the reference, then holds its target for SETTLE_S +
 HOLD_S.  Nothing is stored per tick; a reducer keeps whether the plant ever failed, the worst
 link-angle error in the hold window (the last HOLD_S), the last tick a link was outside BAND,
-the peak cart excursion and the tick the plant failed in.  A trial succeeds when its plant never
-failed and its hold error is within BAND.  `summarize` turns the per-trial results into a few
-numbers.
+the peak cart excursion, the peak cart excursion in the hold window and the tick the plant failed
+in; the cart position and speed at the end of the trial come from the final state.  A trial
+succeeds when its plant never failed and its hold error is within BAND; the cart figures are
+reported, not judged (the spec's "cart at rest near the centre" is not yet part of the rule).
+`summarize` turns the per-trial results into a few numbers.
 
 Realism levels: "ideal", "nominal" and "full" (see `_conditions`), and five single-effect levels
 "nominal+<effect>" that add one part of "full" to "nominal" (see `trial_params`): "pushes",
@@ -49,6 +51,9 @@ class TrialStats(NamedTuple):     # one entry per trial
     track_use: np.ndarray         # peak |cart position| / track_half
     fail_s: np.ndarray            # s from the trial start to the end of the tick the plant failed in; inf if never
     ref_s: np.ndarray             # s, duration of the reference (the same for every trial)
+    hold_cart: np.ndarray         # m: peak |cart position| in the hold window (the success rule does not use it)
+    end_cart: np.ndarray          # m: cart position at the end of the trial (0 is the track centre)
+    end_cart_speed: np.ndarray    # m/s: cart speed at the end of the trial
 
 
 def _conditions(n: int, grade: str, joint_friction: float = 1.0, realism: str = "full"):
@@ -67,6 +72,18 @@ def _conditions(n: int, grade: str, joint_friction: float = 1.0, realism: str = 
         hw = hw._replace(delay_steps=jnp.zeros((), jnp.int32), tau_motor=jnp.asarray(1e-6, jnp.float64),
                          cart_res=jnp.zeros((), jnp.float64), enc_res=jnp.zeros((), jnp.float64))
     return cfg, p, hw
+
+
+def deterministic(grade: str, realism: str) -> bool:
+    """True when every trial of the realism level on this grade is the same run: no parameter or
+    offset draw, no pushes and no timing jitter ("ideal", "nominal", and "nominal+jitter" on a
+    grade without jitter).  Such a level is one measurement, whatever the trial count."""
+    if realism not in REALISM:
+        raise ValueError(f"unknown realism {realism!r}; expected one of {REALISM}")
+    if realism in ("full", "nominal+spread", "nominal+friction", "nominal+offsets"):
+        return False
+    _, _, hw = _conditions(1, grade, realism=realism)
+    return float(hw.push_rate) == 0.0 and int(hw.jitter_steps) == 0
 
 
 def trial_params(realism: str, key, p, hw, frac: float):
@@ -90,7 +107,8 @@ def trial_params(realism: str, key, p, hw, frac: float):
 @functools.cache
 def _batched(n: int, grade: str, joint_friction: float, realism: str, K: int):
     """Jitted fn(z_ref, u_ff, K_fb, L, target, keys, s0) -> (failed, hold_err, last_out, track_use,
-    fail_tick), one entry per trial; one per (n, grade, joint_friction, realism, K)."""
+    fail_tick, hold_cart, end_cart, end_cart_speed), one entry per trial; one per (n, grade,
+    joint_friction, realism, K)."""
     cfg, p, hw = _conditions(n, grade, joint_friction, realism)
     dt = cfg.control_dt
     S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
@@ -105,18 +123,20 @@ def _batched(n: int, grade: str, joint_friction: float, realism: str, K: int):
             p_i, hw_i = trial_params(realism, key, p, hw, frac)
 
             def reduce(acc, t, s, ps, cmd):
-                failed, hold, last_out, peak, fail_t = acc
+                failed, hold, last_out, peak, fail_t, hold_cart = acc
                 err = jnp.abs(s.x[1:n + 1] - target).max()
+                in_hold = t >= K + S
                 return (failed | s.failed,
-                        jnp.where(t >= K + S, jnp.maximum(hold, err), hold),
+                        jnp.where(in_hold, jnp.maximum(hold, err), hold),
                         jnp.where((t >= K) & (err > BAND), t, last_out),
                         jnp.maximum(peak, jnp.abs(s.x[0]) / hw_i.track_half),
-                        jnp.where(s.failed & ~failed, t, fail_t))
+                        jnp.where(s.failed & ~failed, t, fail_t),
+                        jnp.where(in_hold, jnp.maximum(hold_cart, jnp.abs(s.x[0])), hold_cart))
 
             acc0 = (jnp.zeros((), bool), jnp.zeros(()), jnp.full((), -1, jnp.int32), jnp.zeros(()),
-                    jnp.full((), -1, jnp.int32))
-            acc, _, _ = rollout_reduce(cfg, p_i, hw_i, s0_i, policy, init_state(d), K + S + H, acc0, reduce)
-            return acc
+                    jnp.full((), -1, jnp.int32), jnp.zeros(()))
+            acc, s_end, _ = rollout_reduce(cfg, p_i, hw_i, s0_i, policy, init_state(d), K + S + H, acc0, reduce)
+            return acc + (s_end.x[0], s_end.x[n + 1])
 
         return jax.vmap(one)(keys, s0)
 
@@ -163,14 +183,15 @@ def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: in
     s0 = jax.vmap(lambda k: reset(cfg, k, start))(keys)
     target_angles = jnp.asarray(ref.x[-1, 1:n + 1], dtype=jnp.float64)
     out = fn(d.z_ref, d.u_ff, d.K_fb, d.L, target_angles, keys, s0)
-    failed, hold, last_out, peak, fail_t = (np.asarray(a) for a in out)
+    failed, hold, last_out, peak, fail_t, hold_cart, end_cart, end_v = (np.asarray(a) for a in out)
 
     last_tick = K + tail - 1
     settle = np.where(last_out < K, 0.0, (last_out - K + 1) * dt)
     settle = np.where(failed | (last_out == last_tick), np.inf, settle)
     fail_s = np.where(failed, (fail_t + 1) * dt, np.inf)
     return TrialStats(success=~failed & (hold <= BAND), failed=failed, hold_err=hold,
-                      settle_s=settle, track_use=peak, fail_s=fail_s, ref_s=np.full(failed.shape, K * dt))
+                      settle_s=settle, track_use=peak, fail_s=fail_s, ref_s=np.full(failed.shape, K * dt),
+                      hold_cart=hold_cart, end_cart=end_cart, end_cart_speed=end_v)
 
 
 def summarize(stats: TrialStats) -> dict:
@@ -178,11 +199,24 @@ def summarize(stats: TrialStats) -> dict:
     failed_track (plant failed), failed_band (did not fail, hold error over BAND), worst_hold_deg
     (largest hold error of trials that did not fail, degrees; nan if none), max_track_use, and
     when the plant failures happened: fail_ref (during the reference), fail_settle (within
-    SETTLE_S after it), fail_hold (later)."""
+    SETTLE_S after it), fail_hold (later).
+
+    Over the successful trials only (nan if none), what the success rule does not judge: the
+    link hunt, hold_err_median_deg and hold_err_p90_deg (90th percentile); the cart wander,
+    hold_cart_median_m and hold_cart_max_m (peak |cart position| in the hold window); and the cart
+    at the end of the trial, end_cart_median_m / end_cart_max_m (|position|) and
+    end_speed_median_mps / end_speed_max_mps (|speed|)."""
     ok, alive = stats.success, ~stats.failed
     eps = 1e-9                                       # s: the boundaries are whole ticks
     in_ref = stats.failed & (stats.fail_s <= stats.ref_s + eps)
     in_settle = stats.failed & ~in_ref & (stats.fail_s <= stats.ref_s + SETTLE_S + eps)
+
+    def over_ok(values, how):
+        return float(how(np.asarray(values)[ok])) if ok.any() else math.nan
+
+    median, top, p90 = np.median, np.max, lambda a: np.quantile(a, 0.9)
+    hold_deg = np.degrees(stats.hold_err)
+    end_x, end_v = np.abs(stats.end_cart), np.abs(stats.end_cart_speed)
     return dict(
         rate=float(ok.mean()),
         n=int(ok.size),
@@ -194,4 +228,12 @@ def summarize(stats: TrialStats) -> dict:
         fail_ref=int(in_ref.sum()),
         fail_settle=int(in_settle.sum()),
         fail_hold=int((stats.failed & ~in_ref & ~in_settle).sum()),
+        hold_err_median_deg=over_ok(hold_deg, median),
+        hold_err_p90_deg=over_ok(hold_deg, p90),
+        hold_cart_median_m=over_ok(stats.hold_cart, median),
+        hold_cart_max_m=over_ok(stats.hold_cart, top),
+        end_cart_median_m=over_ok(end_x, median),
+        end_cart_max_m=over_ok(end_x, top),
+        end_speed_median_mps=over_ok(end_v, median),
+        end_speed_max_mps=over_ok(end_v, top),
     )

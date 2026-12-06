@@ -20,6 +20,14 @@ def test_delay_ticks():
     assert [delay_ticks(*nominal(3, g)[::2]) for g in ("hobby", "mid", "lab")] == [2, 2, 1]
 
 
+def test_delay_ticks_refuses_a_part_tick():
+    cfg, _, hw = nominal(1, "mid")                       # 4 physics steps per tick
+    assert delay_ticks(cfg, hw._replace(delay_steps=jnp.int32(12))) == 3
+    for steps in (3, 5, 6):                              # 6 / 4 would round to 2 (or 1) ticks
+        with pytest.raises(ValueError, match="whole number of control ticks"):
+            delay_ticks(cfg, hw._replace(delay_steps=jnp.int32(steps)))
+
+
 @pytest.mark.parametrize("grade", ["hobby", "mid", "lab"])
 @pytest.mark.parametrize("n", [1, 2, 3])
 def test_tick_matches_plant(n, grade):               # also Review Focus 2: commands beyond the limit are in the sequence

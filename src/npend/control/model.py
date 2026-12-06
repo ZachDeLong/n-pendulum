@@ -17,8 +17,13 @@ from npend.realism import force_limits
 
 
 def delay_ticks(cfg, hw) -> int:
-    """Command delay in whole control ticks: round(delay_steps / substeps)."""
-    return int(round(int(hw.delay_steps) / cfg.substeps))
+    """Command delay in whole control ticks: delay_steps / substeps.  Raises ValueError when the
+    delay is not a whole number of ticks (the predictor and `tick` model whole ticks only)."""
+    steps = int(hw.delay_steps)
+    if steps % cfg.substeps:
+        raise ValueError(f"delay of {steps} physics steps is not a whole number of control ticks "
+                         f"({cfg.substeps} physics steps per tick)")
+    return steps // cfg.substeps
 
 
 def _tick(cfg, p, hw, z, u, limited: bool) -> Array:

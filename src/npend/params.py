@@ -18,7 +18,12 @@ TIP_MASS = 0.05
 ENC_OFFSET_MAX = 8.7e-4
 
 MU_JOINT = 1e-3            # N m, default joint Coulomb friction
-LOW_JOINT_FRICTION = 0.02  # joint_friction of the low-friction hardware variant (mu_joint 2e-5 N m)
+# joint_friction of the low-friction hardware variant: mu_joint = 0.02 * MU_JOINT = 2e-5 N m.  Neither
+# value is measured: 2e-5 N m is an unverified estimate (Claude's, from the standard bearing-friction
+# formula) for a joint on small open ball bearings with a contactless encoder; seals, slip rings or
+# encoder cabling on joints 2 and 3 would raise it.  Tracker results are steep in it (three links, lab,
+# full realism, seed 0: 0.875 / 0.455 / 0.135 success at 0.02 / 0.05 / 0.1; README "Classical tracker").
+LOW_JOINT_FRICTION = 0.02
 
 # track length m, peak accel m/s^2, top speed m/s, cart mass kg, encoder bits,
 # control rate Hz, delay s, parameter uncertainty, motor lag s, cart resolution m, jitter s

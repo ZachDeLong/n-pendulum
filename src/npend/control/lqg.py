@@ -14,9 +14,14 @@ Q_CART_RATE = 2.0      # m/s
 Q_ANGLE_RATE = 1.0     # rad/s
 Q_FORCE = 1e3          # fraction of f_max (so the applied-force state is almost free)
 R_FORCE = 0.05         # fraction of f_max
-# Task 5 tuning (three links, lab, full realism): Q_CART 0.05 -> 0.2, Q_CART_RATE 0.5 -> 2.0 and
-# R_FORCE 0.3 -> 0.05 give the links priority over the cart and soften the feedback where the
-# time-varying gains spike; see the Task 5 report for the candidates tried.
+# Task 5 tuning (three links, lab, joint friction 0.02, full realism, seed 0, 200 trials): Q_CART
+# 0.05 -> 0.2, Q_CART_RATE 0.5 -> 2.0 and R_FORCE 0.3 -> 0.05 (the best of 13 candidates in the
+# Task 5 report) took 000->111 from 0.600 to 0.875 and 010->101 from 0.190 to 0.325.  Measured
+# with the committed values: the largest feedback a 0.01 rad link error asks for along these
+# references is 0.79 and 0.95 of f_max (3.66 and 4.15 with the original ones); why the change helps
+# is not established.  What it cost (final fix wave, 000->111, 64 trials, seed 7): the cart's peak
+# excursion in the hold window of successful trials went from median 0.036 m, max 0.063 m to median
+# 0.104 m, max 0.204 m.  The success rule does not look at the cart.
 # process noise per tick, as standard deviations, scaled by sqrt(control_dt / 1e-3)
 W_POS = 1e-6           # m and rad
 W_CART_RATE = 0.01     # m/s

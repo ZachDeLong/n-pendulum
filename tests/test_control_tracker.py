@@ -2,9 +2,12 @@ import functools
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 import npend  # noqa: F401  (enables float64)
+from npend.control.lqg import cost, noise, steady
+from npend.control.model import linearize_tick, measure_matrix, tick
 from npend.control.tracker import design, init_state, make_policy
 from npend.env import reset, rollout, rollout_reduce
 from npend.params import LOW_JOINT_FRICTION, G, nominal, variant_root
@@ -45,6 +48,27 @@ def test_design_tables():
     assert d.z_ref.shape == (K + 1, 5) and d.u_ff.shape == (K + 1,) and d.K_fb.shape == (K + 1, 5) and d.L.shape == (K + 1, 5, 2)
     assert jnp.allclose(d.z_ref[:, :4], ref.x) and d.u_ff[K] == 0 and d.z_ref[K, 4] == 0
     assert jnp.abs(d.K_fb[K - 1] - d.K_fb[K]).max() < 0.05 * jnp.abs(d.K_fb[K]).max()   # Review Focus 1: no jump at the hand-over
+    # the feedforward takes the model's applied force from fa[k] to fa[k+1] in one tick wherever it is not clipped
+    cfg, p, hw = nominal(1, "mid"); hw = quiet(hw)
+    nxt = jax.vmap(lambda z, u: tick(cfg, p, hw, z, u))(d.z_ref[:K], d.u_ff[:K])
+    free = np.asarray(jnp.abs(d.u_ff[:K]) < hw.f_max)
+    assert free.sum() > 0.9 * K and np.abs(np.asarray(nxt[:, -1] - d.z_ref[1:, -1]))[free].max() < 1e-12
+    # row K is the steady design at the target
+    A_T, B_T = (np.asarray(M) for M in linearize_tick(cfg, p, hw, d.z_ref[K], 0.0))
+    Q, R = cost(1, float(hw.f_max))
+    W, V = noise(1, float(hw.f_max), cfg.control_dt, float(hw.cart_res), float(hw.enc_res))
+    K_T, L_T, _ = steady(A_T, B_T, np.asarray(measure_matrix(1)), Q, R, W, V)
+    assert np.allclose(d.K_fb[K], K_T, rtol=1e-12, atol=0) and np.allclose(d.L[K], L_T, rtol=1e-12, atol=0)
+
+
+def test_policy_refuses_a_design_for_another_delay():
+    cfg, p, hw = nominal(1, "mid"); ref = load(1, "mid").reference((0,), (1,))
+    d = design(1, "mid", ref)                                         # delay 2 ticks
+    make_policy(1, "mid", d)
+    with pytest.raises(ValueError, match="delay"):
+        make_policy(1, "mid", d, hw=hw._replace(delay_steps=jnp.int32(0)))
+    with pytest.raises(ValueError, match="delay"):
+        make_policy(1, "mid", d._replace(delay=1))
 
 
 @pytest.mark.parametrize("start, target", [((0,), (1,)), ((1,), (0,))])

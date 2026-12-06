@@ -1,10 +1,14 @@
+import functools
+
 import jax
 import numpy as np
 import pytest
 
 import npend  # noqa: F401  (enables float64)
-from npend.control.evaluate import (EFFECTS, SETTLE_S, TrialStats, _conditions, nearest_planned, run_trials,
-                                    summarize, trial_params)
+from npend.control.evaluate import (BAND, EFFECTS, HOLD_S, SETTLE_S, TrialStats, _conditions, deterministic,
+                                    nearest_planned, run_trials, summarize, trial_params, trial_setup)
+from npend.control.tracker import init_state, make_policy
+from npend.env import reset, rollout_reduce
 from npend.params import LOW_JOINT_FRICTION, nominal, uncertainty
 from npend.planner.library import load
 
@@ -29,40 +33,98 @@ def test_weak_feedback_is_scored_as_failure():
 
 
 def test_frozen_failure_is_not_a_success():              # Review Focus 4
-    shove = lambda d: d._replace(u_ff=d.u_ff.at[-1].set(1e9), K_fb=d.K_fb.at[-1].set(0.0))   # full force once holding
-    st = run_trials(1, "mid", (1,), (0,), trials=16, realism="nominal", d_edit=shove)
-    assert st.failed.all() and not st.success.any()
+    # Once holding, a small constant push (0.8 N against 0.5 N of cart Coulomb friction) walks the cart off the
+    # track at about 0.3 m/s while the link hangs within a degree of the target: the plant fails inside the hold
+    # window and the frozen state stays inside the band, so only the `~failed` gate makes this a failure.
+    walk = lambda d: d._replace(u_ff=d.u_ff.at[-1].set(0.8), K_fb=d.K_fb.at[-1].set(0.0))
+    st = run_trials(1, "mid", (1,), (0,), trials=1, realism="nominal", d_edit=walk)
+    assert st.failed.all() and (st.fail_s > st.ref_s + SETTLE_S).all() and (st.hold_err <= BAND).all()
+    assert not st.success.any()
 
 
 def test_failure_time_is_recorded():
     shove = lambda d: d._replace(u_ff=d.u_ff.at[-1].set(1e9), K_fb=d.K_fb.at[-1].set(0.0))   # full force once holding
-    st = run_trials(1, "mid", (1,), (0,), trials=16, realism="nominal", d_edit=shove)
+    st = run_trials(1, "mid", (1,), (0,), trials=1, realism="nominal", d_edit=shove)   # deterministic: one run
     assert ((st.fail_s > st.ref_s) & (st.fail_s <= st.ref_s + SETTLE_S)).all()
     s = summarize(st)
-    assert (s["fail_ref"], s["fail_settle"], s["fail_hold"]) == (0, 16, 0)
-    ok = run_trials(1, "mid", (1,), (0,), trials=16, realism="nominal")
+    assert (s["fail_ref"], s["fail_settle"], s["fail_hold"]) == (0, 1, 0)
+    ok = run_trials(1, "mid", (1,), (0,), trials=1, realism="nominal")
     assert np.isinf(ok.fail_s).all() and summarize(ok)["failed_track"] == 0
+
+
+def _stats(success, failed, hold_err, fail_s=None, **cart):
+    k = len(success)
+    cart = {f: np.asarray(cart.get(f, np.zeros(k)), dtype=float) for f in ("hold_cart", "end_cart", "end_cart_speed")}
+    return TrialStats(success=np.asarray(success), failed=np.asarray(failed), hold_err=np.asarray(hold_err, dtype=float),
+                      settle_s=np.zeros(k), track_use=np.zeros(k),
+                      fail_s=np.full(k, np.inf) if fail_s is None else fail_s, ref_s=np.full(k, 1.5), **cart)
 
 
 def test_summary_splits_failures_by_phase():
     fail_s = np.array([0.5, 1.5, 1.5 + 1e-3, 1.5 + SETTLE_S, 1.5 + SETTLE_S + 1e-3, np.inf])
     failed = np.isfinite(fail_s)
-    st = TrialStats(success=~failed, failed=failed, hold_err=np.zeros(6), settle_s=np.zeros(6),
-                    track_use=np.zeros(6), fail_s=fail_s, ref_s=np.full(6, 1.5))
+    st = _stats(~failed, failed, np.zeros(6), fail_s=fail_s)
     s = summarize(st)
     assert (s["fail_ref"], s["fail_settle"], s["fail_hold"], s["failed_track"]) == (2, 2, 1, 5)
+
+
+def test_summary_reports_cart_and_hunt_of_successful_trials():
+    ok = np.array([True] * 11 + [False, False])                       # two trials that fail with large values
+    failed = np.array([False] * 11 + [True, False])
+    hold = np.radians(np.r_[np.arange(11.0), 80.0, 7.0])              # successes 0..10 deg: median 5, p90 9
+    cart = np.r_[np.linspace(0.0, 0.2, 11), 0.75, 0.5]
+    s = summarize(_stats(ok, failed, hold, hold_cart=cart, end_cart=-cart / 2, end_cart_speed=np.r_[np.zeros(10), -0.3, 3, 3]))
+    assert s["hold_err_median_deg"] == pytest.approx(5.0) and s["hold_err_p90_deg"] == pytest.approx(9.0)
+    assert s["hold_cart_median_m"] == pytest.approx(0.1) and s["hold_cart_max_m"] == pytest.approx(0.2)
+    assert s["end_cart_median_m"] == pytest.approx(0.05) and s["end_cart_max_m"] == pytest.approx(0.1)
+    assert s["end_speed_median_mps"] == pytest.approx(0.0) and s["end_speed_max_mps"] == pytest.approx(0.3)
+    none = summarize(_stats([False], [True], [1.0], hold_cart=[0.7]))
+    assert all(np.isnan(none[k]) for k in ("hold_err_median_deg", "hold_err_p90_deg", "hold_cart_median_m", "hold_cart_max_m",
+                                           "end_cart_median_m", "end_cart_max_m", "end_speed_median_mps", "end_speed_max_mps"))
+
+
+def test_trials_record_the_cart_in_the_hold_and_at_the_end():
+    n, grade, start, target = 1, "mid", (0,), (1,)
+    st = run_trials(n, grade, start, target, trials=1, seed=4)       # full realism: the cart wanders a little
+    cfg, p, hw, ref, d = trial_setup(n, grade, start, target)
+    key = jax.random.split(jax.random.key(4), 1)[0]
+    p_i, hw_i = trial_params("full", key, p, hw, uncertainty(grade))
+    S, H = round(SETTLE_S / cfg.control_dt), round(HOLD_S / cfg.control_dt); T = d.n_ticks + S + H
+    # Record the cart after every tick of the same rollout.  (A stored `rollout` of this trial is not a fit
+    # reference: its last-bit differences from `rollout_reduce` grow in the hold to 2 mm by the end.)
+    record = lambda acc, t, s, ps, cmd: (acc[0].at[t].set(s.x[0]), acc[1].at[t].set(s.x[n + 1]))
+    policy = make_policy(n, grade, d, hw=hw, p=p)
+    run = lambda k: rollout_reduce(cfg, p_i, hw_i, reset(cfg, k, start), policy, init_state(d), T,
+                                   (np.zeros(T), np.zeros(T)), record)
+    (x, v), _, _ = jax.jit(run)(key)
+    x, v = np.asarray(x), np.asarray(v)                               # x[t]: cart position after tick t
+    assert not st.failed[0] and st.hold_cart[0] > 1e-3
+    assert np.abs(x[d.n_ticks + S:]).max() < np.abs(x).max()          # the window peak is not the trial's peak
+    assert np.isclose(st.hold_cart[0], np.abs(x[d.n_ticks + S:]).max(), rtol=0, atol=1e-12)
+    assert np.isclose(st.end_cart[0], x[-1], rtol=0, atol=1e-12) and np.isclose(st.end_cart_speed[0], v[-1], rtol=0, atol=1e-12)
 
 
 def test_band_is_measured_against_the_reference_end():   # Review Focus 5
     lib = load(1, "mid"); ref = lib.reference((0,), (1,))
     assert abs(ref.x[-1, 1]) > 1.0 or abs(ref.x[-1, 1]) < 1e-6      # ends at 0 or a whole turn away
-    st = run_trials(1, "mid", (0,), (1,), trials=16, realism="nominal")
+    st = run_trials(1, "mid", (0,), (1,), trials=1, realism="nominal")   # deterministic: one run
     assert st.success.all() and st.hold_err.max() < np.radians(1.0)
 
 
 def test_realism_levels_order():
-    ideal = summarize(run_trials(2, "mid", (0, 0), (1, 1), trials=32, realism="ideal", joint_friction=LOW_JOINT_FRICTION))
+    ideal = summarize(run_trials(2, "mid", (0, 0), (1, 1), trials=1, realism="ideal", joint_friction=LOW_JOINT_FRICTION))
     assert ideal["rate"] == 1.0 and ideal["worst_hold_deg"] < 1.0
+
+
+@pytest.mark.parametrize("n, grade, level, same", [
+    (1, "mid", "ideal", True), (1, "mid", "nominal", True), (3, "lab", "nominal+jitter", True),   # lab has no jitter
+    (1, "mid", "nominal+jitter", False), (1, "mid", "nominal+pushes", False), (1, "mid", "nominal+offsets", False),
+    (1, "mid", "full", False)])
+def test_deterministic_levels(n, grade, level, same):
+    assert deterministic(grade, level) == same
+    if n == 1:
+        st = run_trials(n, grade, (0,), (1,), trials=4, seed=3, realism=level)
+        assert (np.unique(st.hold_err).size == 1) == same
 
 
 # fields each single-effect level takes from elsewhere than "nominal": the grade's hardware or the "full" draw
@@ -106,7 +168,9 @@ def test_nearest_planned_variant():
 
 
 def test_default_joint_friction_defeats_two_links():      # pins the Task 3 finding
-    s = summarize(run_trials(2, "mid", (0, 0), (1, 1), trials=32, realism="nominal"))
+    # nominal is deterministic, so this is one run; measured in the final fix wave: hold error 11.98 deg with the
+    # committed Tunables (7.01 deg with the original ones), outside the 5 deg band, plant not failed
+    s = summarize(run_trials(2, "mid", (0, 0), (1, 1), trials=1, realism="nominal"))
     assert s["rate"] < 0.5
 
 
@@ -123,14 +187,32 @@ _SPREAD_ONLY = "only nominal+spread (0.895) still breaks it, nominal+friction is
 _SPREAD_AND_FRICTION = "nominal+spread (0.725) and nominal+friction (0.380) both break it"
 
 
+@functools.cache
+def _low_friction_summary(n, grade, start, target):
+    """summarize of 200 `full` trials, seed 0, joint friction LOW_JOINT_FRICTION; shared by the slow tests below."""
+    return summarize(run_trials(n, grade, start, target, trials=200, joint_friction=LOW_JOINT_FRICTION))
+
+
+def _below_target(rates, why):
+    # strict: a pass (XPASS) fails the run, so reaching 0.95 is noticed; raises=AssertionError: a crash is not an xfail
+    return pytest.mark.xfail(raises=AssertionError, strict=True, reason=_UNEXPLAINED.format(rates, why))
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("n, grade, start, target", [
     (2, "mid", (0, 0), (1, 1)), (2, "mid", (1, 1), (0, 0)),
-    pytest.param(3, "lab", (0, 0, 0), (1, 1, 1),
-                 marks=pytest.mark.xfail(strict=False, reason=_UNEXPLAINED.format("0.875 (seed 0), 0.845 (seed 1)", _SPREAD_ONLY))),
+    pytest.param(3, "lab", (0, 0, 0), (1, 1, 1), marks=_below_target("0.875 (seed 0), 0.845 (seed 1)", _SPREAD_ONLY)),
     (3, "lab", (1, 1, 1), (0, 0, 0)),
-    pytest.param(3, "lab", (0, 1, 0), (1, 0, 1),
-                 marks=pytest.mark.xfail(strict=False, reason=_UNEXPLAINED.format("0.325 (seed 0), 0.37 (seed 1)", _SPREAD_AND_FRICTION)))])
+    pytest.param(3, "lab", (0, 1, 0), (1, 0, 1), marks=_below_target("0.325 (seed 0), 0.37 (seed 1)", _SPREAD_AND_FRICTION))])
 def test_multi_link_transitions_are_reliable(n, grade, start, target):
-    s = summarize(run_trials(n, grade, start, target, trials=200, joint_friction=LOW_JOINT_FRICTION))
+    s = _low_friction_summary(n, grade, start, target)
     assert s["rate"] >= 0.95, s
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("start, target, floor", [((0, 0, 0), (1, 1, 1), 0.80), ((0, 1, 0), (1, 0, 1), 0.30)])
+def test_three_link_rates_below_target_do_not_regress(start, target, floor):
+    # Regression floors for the two cases the test above marks xfail.  Measured on seed 0, 200 trials: 0.875 and 0.325
+    # (Task 5, re-measured in the final fix wave); with the original Tunables 0.600 and 0.190, below both floors.
+    s = _low_friction_summary(3, "lab", start, target)
+    assert s["rate"] >= floor, s

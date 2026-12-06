@@ -5,7 +5,12 @@
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --seed 1 --levels full
 
 Prints one `summarize` line per level: ideal, nominal, the five single-effect levels (nominal
-plus one part of full: pushes, spread, friction, offsets, jitter) and full.  --joint-friction
+plus one part of full: pushes, spread, friction, offsets, jitter) and full.  A level whose trials
+are all the same run (ideal, nominal, and nominal+jitter on a grade without jitter) is run once
+and marked "deterministic, 1 run".  Each line ends with what the success rule does not judge,
+over the successful trials: the link hunt (median and 90th percentile of the hold error), the
+cart's peak excursion in the hold window and its position and speed at the end of the trial
+(median and maximum).  --joint-friction
 picks the hardware variant (default LOW_JOINT_FRICTION); the reference comes from the nearest
 variant with a planned library, named in the first line.  Runs on the CPU unless JAX_PLATFORMS
 is set.
@@ -18,7 +23,7 @@ os.environ.setdefault("JAX_PLATFORMS", "cpu")   # before anything imports JAX
 import argparse  # noqa: E402
 import time  # noqa: E402
 
-from npend.control.evaluate import EFFECTS, nearest_planned, run_trials, summarize  # noqa: E402
+from npend.control.evaluate import EFFECTS, deterministic, nearest_planned, run_trials, summarize  # noqa: E402
 from npend.params import LOW_JOINT_FRICTION  # noqa: E402
 
 LEVELS = ("ideal", "nominal") + tuple(f"nominal+{e}" for e in EFFECTS) + ("full",)
@@ -34,7 +39,11 @@ def fmt(s: dict) -> str:
     return (f"rate {s['rate']:.3f} of {s['n']}  median_settle {s['median_settle_s']:.2f} s  "
             f"failed_track {s['failed_track']} (ref {s['fail_ref']}, settle {s['fail_settle']}, "
             f"hold {s['fail_hold']})  failed_band {s['failed_band']}  "
-            f"worst_hold {s['worst_hold_deg']:.2f} deg  max_track_use {s['max_track_use']:.2f}")
+            f"worst_hold {s['worst_hold_deg']:.2f} deg  max_track_use {s['max_track_use']:.2f}  |  successes: "
+            f"hold_err median {s['hold_err_median_deg']:.2f} p90 {s['hold_err_p90_deg']:.2f} deg  "
+            f"cart in hold median {s['hold_cart_median_m']:.3f} max {s['hold_cart_max_m']:.3f} m  "
+            f"cart at end median {s['end_cart_median_m']:.3f} max {s['end_cart_max_m']:.3f} m, "
+            f"speed median {s['end_speed_median_mps']:.3f} max {s['end_speed_max_mps']:.3f} m/s")
 
 
 def main():
@@ -57,9 +66,11 @@ def main():
           f"references={ref_jf:g} trials={args.trials} seed={args.seed}")
     for level in args.levels:
         t0 = time.perf_counter()
-        s = summarize(run_trials(args.n, args.grade, start, target, trials=args.trials, seed=args.seed,
-                                 joint_friction=jf, realism=level, ref_joint_friction=ref_jf))
-        print(f"{level:17s} {fmt(s)}  ({time.perf_counter() - t0:.0f} s)", flush=True)
+        once = deterministic(args.grade, level)
+        s = summarize(run_trials(args.n, args.grade, start, target, trials=1 if once else args.trials,
+                                 seed=args.seed, joint_friction=jf, realism=level, ref_joint_friction=ref_jf))
+        note = "  (deterministic, 1 run)" if once else ""
+        print(f"{level:17s} {fmt(s)}{note}  ({time.perf_counter() - t0:.0f} s)", flush=True)
 
 
 if __name__ == "__main__":

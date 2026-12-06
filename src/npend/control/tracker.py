@@ -39,6 +39,8 @@ class TrackState(NamedTuple):
 def design(n: int, grade: str, ref: Reference, hw=None, p=None) -> Design:
     """Tables for tracking `ref` and then holding its target, on the grade's nominal parameters
     (`hw` and `p`, when given, replace the nominal hardware and physical parameters)."""
+    # nominal(n, grade) is called for cfg and the defaults only; it validates the default-friction
+    # parameters, not a `p` or `hw` passed in (those are the caller's to validate).
     cfg, p_nom, hw_nom = nominal(n, grade)
     hw = hw_nom if hw is None else hw
     p = p_nom if p is None else p
@@ -81,10 +83,15 @@ def init_state(d: Design) -> TrackState:
 
 def make_policy(n: int, grade: str, d: Design, hw=None, p=None):
     """The tracking policy(ps, y, t) -> (ps, cmd) for `env.rollout`; pure, works under jit and vmap.
-    `hw` and `p`, when given, replace the nominal hardware and physical parameters of its model."""
+    `hw` and `p`, when given, replace the nominal hardware and physical parameters of its model.
+    Raises ValueError when `d` was designed for another command delay than this hardware's."""
+    # as in `design`: nominal(n, grade) gives cfg and the defaults; it does not validate `p` or `hw`
     cfg, p_nom, hw_nom = nominal(n, grade)
     hw = hw_nom if hw is None else hw
     p = p_nom if p is None else p
+    if d.delay != delay_ticks(cfg, hw):
+        raise ValueError(f"design is for a delay of {d.delay} ticks, this hardware's delay is "
+                         f"{delay_ticks(cfg, hw)} ticks")
     C = measure_matrix(n)
     K, m = d.n_ticks, d.delay
 

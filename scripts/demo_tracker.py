@@ -3,8 +3,12 @@
     python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]
 
 Runs the trial `run_trials(..., trials=1, seed=seed, realism="full")` would run (the same
-parameter draw and plant key), stores its trajectory, prints whether it succeeded, and renders
-it with the reference, extended by the hold at its end, as the ghost.  The file is named like
+parameter draw and plant key), stores its trajectory, prints whether it succeeded, the cart's
+peak excursion in the hold window and its position and speed at the end (which the success rule
+does not judge), and renders it with the reference, extended by the hold at its end, as the
+ghost.  The stored rollout equals run_trials' reduced one up to rounding, and rounding
+differences can grow in a hunting hold (to 2 mm of cart position by the end of one checked
+one-link trial), so its figures can differ slightly from run_trials'.  The file is named like
 n3_lab_000_111_seed0.mp4 (with _jf<value>, e.g. n3_lab_000_111_jf1_seed0.mp4, when
 --joint-friction is not the default LOW_JOINT_FRICTION).  The reference comes from the nearest variant with a planned
 library.  Runs on the CPU unless JAX_PLATFORMS is set.
@@ -68,7 +72,8 @@ def main():
     print(f"n={n} {grade} {args.start}->{args.target} joint_friction={jf:g} "
           f"references={nearest_planned(jf):g} seed={args.seed}: "
           f"{'success' if ok else 'FAILURE'}, {what}, peak track use "
-          f"{np.abs(x[:, 0]).max() / float(hw_i.track_half):.2f}")
+          f"{np.abs(x[:, 0]).max() / float(hw_i.track_half):.2f}, cart in hold window peak "
+          f"{np.abs(x[K + S + 1:, 0]).max():.3f} m, at end {x[-1, 0]:+.3f} m and {x[-1, n + 1]:+.3f} m/s")
 
     ghost = np.concatenate([np.asarray(ref.x), np.repeat(np.asarray(ref.x[-1:]), S + H, axis=0)])
     suffix = "" if jf == LOW_JOINT_FRICTION else f"_jf{jf:g}"
