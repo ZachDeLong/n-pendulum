@@ -59,7 +59,7 @@ The planner finds, for each pair of configurations of the links (every link up o
 Commands (run with `./dev`):
 
     ./dev python scripts/plan_all.py --n 1 2                 # plan; resumable, run files in out/plan_runs
-    ./dev python scripts/plan_all.py --n 3 --workers 12      # three links take hours
+    ./dev python scripts/plan_all.py --n 3 --workers 12      # three links take about half an hour
     ./dev python scripts/plan_all.py --n 2 --grades mid --only 00_11 01_10 --redo
     ./dev python scripts/render_plans.py --n 2 --grade mid   # all-down to all-up, back, and the longest plan
     ./dev python scripts/render_plans.py --n 3 --grade lab --all
@@ -67,7 +67,9 @@ Commands (run with `./dev`):
 
 Videos go in `out/plans/` (git-ignored), named like `n3_lab_000_111.mp4`. The solid drawing is the reference; the ghost is the full open-loop replay of its force through the simulator.
 
-Plans keep the force within 0.8, the top speed within 0.8 and the track half-length within 0.7 of each grade's limits. Every reference is found with a wider friction smoothing than the simulator, then polished at the simulator's own friction widths on a 0.01 s grid, and verified by replaying short 0.1 s windows from the reference through the simulator. References with status `planned` have been polished and verified; other statuses may keep a motion that failed verification or was never polished (a `hold` is a linear guess), and only `planned` and `hold` are usable by default.
+Plans keep the force within 0.8, the top speed within 0.8 and the track half-length within 0.7 of each grade's limits. Every reference is found with a wider friction smoothing than the simulator, then polished at the simulator's own friction widths on a 0.01 s grid, and verified by replaying short 0.1 s windows from the reference through the simulator. References with status `planned` have been polished and verified; other statuses may keep a motion that failed verification or was never polished (a `hold` is a linear guess), and only `planned` and `hold` are usable by default. `planned` means consistent with the idealized simulator at nominal parameters over 0.1 s open-loop windows, with no motor lag, delay, noise or parameter spread; it is not evidence that a controller can track the reference.
+
+Each library and each run file carries a fingerprint of what it was planned for: the planner model (masses, lengths, friction, limits, control period) and the tunables that shape a plan or its check (margins, friction widths, grids, window tolerances, the duration ladder). `load` raises `ValueError`, naming the fields that differ, for a library planned for anything else or without a fingerprint, and a planning run ignores stale run files and plans those transitions again.
 
 A transition is `(start, target, net)`: `start` and `target` are tuples with one entry per link (0 down, 1 up), and `net[i]` is the number of half-turns link `i` makes on the way. Statuses:
 
@@ -75,8 +77,10 @@ A transition is `(start, target, net)`: `start` and `target` are tuples with one
 - `hold`: start equals target; the reference holds the equilibrium for 1 s.
 - `full_limits_only`: found and verified only with the full limits, not the margins. Not used unless asked for.
 - `unverified`: the optimizer found a motion that the simulator's replay does not confirm.
-- `not_found`: no motion found. The table lists the smallest relaxation of each limit found to work, an upper bound.
+- `not_found`: no motion found. The table lists the smallest relaxation of each limit found to work (`need`), or "not probed" for a limit the time budget never reached. The `need` factors come from search-grade solves (wide friction smoothing, 0.02 s grid) that were neither polished nor verified, so they are estimates of an upper bound, not measured requirements.
 - `error`: the worker crashed or died; planned again on the next run.
+
+Durations: `T` is the duration of the stored reference and `T_fastest` the shortest duration on the ladder (1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0 s) that solved and verified. The ladder starts at 1.0, 1.5 and 2.0 s for one, two and three links, so `T_fastest` is not a lower bound on how fast the motion can be done. The stored reference is one ladder step slower than `T_fastest` when that also verifies; one planned from a limit probe keeps the probe's duration (4 or 6 s) for both.
 
 Loading a reference and chaining two:
 
@@ -88,7 +92,7 @@ Loading a reference and chaining two:
 
 `Library.reference` raises `KeyError` for a transition without a usable reference (`allow_full_limits=True` also accepts `full_limits_only`). `mirror_reference` gives the same motion swung the other way.
 
-Run time: one and two links take a few minutes in total. Three links took 7, 9 and 15 minutes for lab, mid and hobby on 12 worker processes of a Ryzen 7 9700X, about half an hour in all.
+Run time, measured on 12 worker processes of a Ryzen 7 9700X: one and two links took about 2 minutes in total, three links 7, 8 and 12 minutes for lab, mid and hobby; the whole run (`plan_all.py --n 1 2 3`) took 29 minutes.
 
 ### Result
 
@@ -98,7 +102,7 @@ The planner used these grade limits (cart acceleration and top speed): hobby 20 
 |---|---|---|---|
 | 1 | 1.5 s | 1.5 s | 1.5 to 2.0 s |
 | 2 | 2.0 s | 2.0 to 2.5 s | 1.5 to 3.0 s |
-| 3 | 2.0 to 2.5 s | 2.0 to 5.0 s | 2.0 to 4.0 s |
+| 3 | 2.0 to 2.5 s | 2.0 to 4.0 s | 2.0 to 6.0 s |
 
 This passes the first stop point of the design spec: every three-link transition on the lab grade is planned or a hold.
 
@@ -108,9 +112,10 @@ This passes the first stop point of the design spec: every three-link transition
 - A push on a link is a pure torque on that link's absolute angle, with no reaction on the cart.
 - The speed-dependent force limit is applied to the command before the motor lag, so the applied force can briefly exceed the limit (by a few percent of `f_max`). Above `v_max` the motor stops pushing but does not brake, so swinging links can carry the cart past `v_max`.
 - Link flex, belt stretch, backlash and cable drag are not modelled.
-- Planner: "not found" is not proof that a transition is impossible. IPOPT is a local solver; failed transitions report the smallest relaxation of each limit that was found to work, which is an upper bound.
+- Planner: "not found" is not proof that a transition is impossible. IPOPT is a local solver; failed transitions report the smallest relaxation of each limit that was found to work. Those factors come from unpolished, unverified search-grade solves, so they are estimates of an upper bound.
 - Planner: references are searched with a wider friction smoothing than the simulator and then polished at the simulator's widths.
-- Planner: an open-loop replay of a reference that ends upright drifts off, and that is expected; verification uses 0.1 s windows restarted from the reference.
+- Planner: the full open-loop replay of a reference drifts off for almost every multi-link reference, whatever the target, including those that end with every link down, because the motion passes through unstable configurations. That is expected, and it is why verification uses 0.1 s windows restarted from the reference.
+- Planner: `planned` is checked against the idealized simulator at nominal parameters only (no motor lag, delay, noise or parameter spread). It is not evidence that a controller can track the reference.
 
 ## Conventions
 

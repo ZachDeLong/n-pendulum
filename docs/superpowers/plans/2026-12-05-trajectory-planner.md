@@ -729,6 +729,16 @@ def test_lower_n_solution_seeds_the_next(tmp_path):
 
 ---
 
+## Changes after the final review
+
+The body above is the plan as executed; the final whole-branch review changed these points:
+
+- `check` (Task 4) builds the simulator parameters from the `PlanModel` itself (masses, lengths, centres of mass, inertias, friction) with `substeps = round(control_dt / PHYS_DT)`, and raises `ValueError` only when `control_dt` is not a whole number of physics steps. It no longer calls `nominal`, and a `control_dt` that differs from the grade's is accepted. The allowed limit use is `min(USE_SLACK * scale, 1.0)`, so a `FULL` check never passes use above the real limit.
+- `search.fingerprint(model)` (the model's fields plus `MARGIN`, `SIM_EPS_*`, `H_TARGET`, `POLISH_H`, `W_RATE`, `WINDOW_*`, `USE_SLACK`, `T_LADDER` and `T_START[n]`) is stored in every run file and library header. A run file with another fingerprint, or none, is planned again; `load(n, grade, root, model=None)` raises `ValueError` naming the fields that differ, or when there is no fingerprint.
+- The guess list of a winding and duration drops a guess whose positions and force equal an earlier one, so `MAX_ROUNDS` counts distinct guesses.
+- `probe_limits` finishes the single-limit probes before acting on them. A probe with `need <= 1` is solved again under `MARGIN` at its own duration and winding from its knots, polished and checked; the first that verifies is `planned` with `seed = "probe"` and `T = T_fastest` = the probe's duration, with no restart from `T_START`. `need` has a key only for limits that were probed; `blocking` is the limit with the smallest need above 1, or `"all"`, or `None`, never a need at or under 1.
+- Global Constraints, imports: `model`, `nlp` and `seeds` add no JAX use of their own, but importing them loads `jax` through `npend/__init__.py`. Workers stay off the GPU through the environment `batch.plan_group` sets for them.
+
 ## After this plan
 
 Stage 2 is done when the suite passes, `data/references/` holds a library for each of the nine link-count and grade pairs, Zach has seen the feasibility table and the videos, and he has decided on the stop point. The stage 3 plan (classical baseline) is written after that. It needs `linearize_at(p, x, f)` and a rollout that reduces inside the scan, both noted in the vault project note, and it is the first place a reference is tracked with feedback, so it is where a reference that is too aggressive will show. If that happens, references can be regenerated slower by raising `T_START`.
