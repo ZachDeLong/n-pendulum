@@ -165,6 +165,19 @@ def test_unknown_realism_level_raises():
 
 def test_nearest_planned_variant():
     assert [nearest_planned(v) for v in (0.02, 0.05, 0.1, 1.0, 2.0)] == [LOW_JOINT_FRICTION] * 3 + [1.0, 1.0]
+    assert [nearest_planned(v, last_tip_mass=0.0) for v in (0.25, 0.3)] == [LOW_JOINT_FRICTION, LOW_JOINT_FRICTION]
+    assert [nearest_planned(v, last_tip_mass=0.3) for v in (0.02, 0.3, 1.0)] == [0.3] * 3   # only design B has 0.3 kg
+    with pytest.raises(ValueError, match="last_tip_mass 0.5"):
+        nearest_planned(0.3, last_tip_mass=0.5)
+
+
+def test_default_trial_setup_is_unchanged_by_the_tip_mass_argument():
+    a = trial_setup(1, "mid", (0,), (1,))
+    b = trial_setup(1, "mid", (0,), (1,), last_tip_mass=0.0)
+    for x, y in zip(jax.tree_util.tree_leaves(a), jax.tree_util.tree_leaves(b)):
+        assert np.array_equal(np.asarray(x), np.asarray(y))
+    sa, sb = (run_trials(1, "mid", (0,), (1,), trials=1, seed=2, **k) for k in ({}, dict(last_tip_mass=0.0)))
+    assert all(np.array_equal(x, y) for x, y in zip(sa, sb))
 
 
 def test_default_joint_friction_defeats_two_links():      # pins the Task 3 finding

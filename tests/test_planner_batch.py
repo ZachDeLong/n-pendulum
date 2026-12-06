@@ -7,7 +7,7 @@ import signal
 import pytest
 
 from npend.planner import batch
-from npend.planner.batch import plan_all, plan_group
+from npend.planner.batch import plan_all, plan_group, write_feasibility
 from npend.planner.library import load
 from npend.planner.model import from_nominal
 from npend.planner.search import Result, fingerprint
@@ -147,6 +147,27 @@ def test_variant_group_is_planned_for_its_own_model(tmp_path):
     low = from_nominal(1, "hobby", joint_friction=0.02)
     assert load(1, "hobby", str(tmp_path / "ref"), model=low).reference((0,), (1,)).f.shape[0] > 0
     with pytest.raises(ValueError, match="mu_joint"): load(1, "hobby", str(tmp_path / "ref"))
+
+
+def test_tip_mass_group_is_planned_for_its_own_model(tmp_path):
+    args = dict(workers=1, run_dir=str(tmp_path / "run"), root=str(tmp_path / "ref"))
+    plan_group(1, "hobby", last_tip_mass=0.3, **args)
+    heavy = from_nominal(1, "hobby", last_tip_mass=0.3)
+    assert load(1, "hobby", str(tmp_path / "ref"), model=heavy).reference((0,), (1,)).f.shape[0] > 0
+    with pytest.raises(ValueError, match=r"differ: .*\bm\b"): load(1, "hobby", str(tmp_path / "ref"))
+    # its feasibility files name both variant parameters
+    write_feasibility(str(tmp_path / "ref"), last_tip_mass=0.3)
+    md = (tmp_path / "ref" / "feasibility.md").read_text(encoding="utf-8")
+    assert ("1 times the default joint Coulomb friction (0.001 N m per joint) and a 0.3 kg point mass at the far "
+            "end of the last link") in md
+    table = json.loads((tmp_path / "ref" / "feasibility.json").read_text(encoding="utf-8"))
+    assert table and all(t["joint_friction"] == 1.0 and t["mu_joint"] == pytest.approx(1e-3)
+                         and t["last_tip_mass"] == 0.3 for t in table)
+
+
+def test_variant_run_dirs():
+    assert batch.default_run_dir() == "out/plan_runs" and batch.default_run_dir(0.02) == "out/plan_runs_jf0.02"
+    assert batch.default_run_dir(0.3, 0.3) == "out/plan_runs_jf0.3_tip0.3"
 
 
 @pytest.mark.slow

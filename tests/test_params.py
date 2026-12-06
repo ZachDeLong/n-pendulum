@@ -2,8 +2,8 @@ import jax
 import jax.numpy as jnp
 import pytest
 
-from npend.params import (GRADES, LOW_JOINT_FRICTION, PHYS_DT, SimConfig, nominal, sample, uncertainty,
-                          variant_root)
+from npend.params import (DESIGN_B, GRADES, LOW_JOINT_FRICTION, PHYS_DT, SimConfig, link_from_rod, nominal,
+                          sample, uncertainty, variant_root)
 
 
 def test_nominal_three_link_mid():
@@ -88,3 +88,24 @@ def test_each_variant_value_has_its_own_directory():
     assert variant_root(0.0) == "data/references_jf0"
     for bad in (0.02000001, 1 / 3, float("nan"), -0.5):     # :g writes 0.02000001 as 0.02, 1/3 as 0.333333
         with pytest.raises(ValueError): variant_root(bad)
+
+
+def test_design_b_has_a_heavier_last_link():
+    _, p, hw = nominal(3, "lab", **DESIGN_B)
+    m, c, J = link_from_rod(0.20, 0.3)
+    assert DESIGN_B == dict(joint_friction=0.3, last_tip_mass=0.3)
+    assert jnp.isclose(p.m[-1], 0.32) and jnp.isclose(p.m[-1], m) and jnp.isclose(p.c[-1], c) and jnp.isclose(p.J[-1], J)
+    assert jnp.allclose(p.m[:2], jnp.array([0.08, 0.075])) and jnp.allclose(p.l, jnp.array([0.30, 0.25, 0.20]))
+    assert jnp.allclose(p.mu_joint, 3e-4) and jnp.isclose(hw.f_max, 50 * (2.0 + 0.08 + 0.075 + 0.32))
+    _, p0, hw0 = nominal(3, "lab")                                     # the default is unchanged
+    assert jnp.allclose(p0.m, jnp.array([0.08, 0.075, 0.02])) and jnp.isclose(hw0.f_max, 108.75)
+    assert jnp.isclose(nominal(1, "mid", last_tip_mass=0.3)[1].m[0], 0.33)   # one link: the only link is the last
+
+
+def test_tip_mass_variant_directories():
+    assert variant_root(**DESIGN_B) == "data/references_jf0.3_tip0.3"
+    assert variant_root(last_tip_mass=0.3) == "data/references_tip0.3" and variant_root() == "data/references"
+    assert variant_root(0.02, 0.0) == "data/references_jf0.02"
+    for bad in (-0.3, 1 / 3, float("nan")):
+        with pytest.raises(ValueError): variant_root(last_tip_mass=bad)
+    with pytest.raises(ValueError): nominal(3, "lab", last_tip_mass=-0.3)

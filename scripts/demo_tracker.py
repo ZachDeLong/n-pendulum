@@ -10,8 +10,10 @@ ghost.  The stored rollout equals run_trials' reduced one up to rounding, and ro
 differences can grow in a hunting hold (to 2 mm of cart position by the end of one checked
 one-link trial), so its figures can differ slightly from run_trials'.  The file is named like
 n3_lab_000_111_seed0.mp4 (with _jf<value>, e.g. n3_lab_000_111_jf1_seed0.mp4, when
---joint-friction is not the default LOW_JOINT_FRICTION).  The reference comes from the nearest variant with a planned
-library.  Runs on the CPU unless JAX_PLATFORMS is set.
+--joint-friction is not the default LOW_JOINT_FRICTION, then _tip<value> when --last-tip-mass is
+not 0: design B gives n3_lab_000_111_jf0.3_tip0.3_seed0.mp4).  The reference comes from the
+variant with a planned library, the same tip mass and the nearest joint friction.  Runs on the
+CPU unless JAX_PLATFORMS is set.
 """
 
 import os
@@ -47,11 +49,17 @@ def main():
     ap.add_argument("--out", default="out/tracker")
     ap.add_argument("--joint-friction", type=float, default=LOW_JOINT_FRICTION,
                     help=f"joint Coulomb friction as a multiple of the default (default {LOW_JOINT_FRICTION})")
+    ap.add_argument("--last-tip-mass", type=float, default=0.0,
+                    help="point mass at the far end of the last link, kg (default 0)")
     args = ap.parse_args()
-    n, grade, jf = args.n, args.grade, args.joint_friction
+    n, grade, jf, tip = args.n, args.grade, args.joint_friction, args.last_tip_mass
     start, target = config(args.start, n, "start"), config(args.target, n, "target")
+    try:
+        ref_jf = nearest_planned(jf, tip)
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
 
-    cfg, p, hw, ref, d = trial_setup(n, grade, start, target, jf, "full", nearest_planned(jf))
+    cfg, p, hw, ref, d = trial_setup(n, grade, start, target, jf, "full", ref_jf, tip)
     key = jax.random.split(jax.random.key(args.seed), 1)[0]           # trial 0 of run_trials(trials=1, seed)
     p_i, hw_i = trial_params("full", key, p, hw, uncertainty(grade))
     K, dt = d.n_ticks, cfg.control_dt
@@ -69,14 +77,15 @@ def main():
         what = f"plant failed at {t_fail:.3f} s ({phase}; reference ends at {K * dt:.2f} s)"
     else:
         what = f"worst hold error {np.degrees(hold):.2f} deg"
-    print(f"n={n} {grade} {args.start}->{args.target} joint_friction={jf:g} "
-          f"references={nearest_planned(jf):g} seed={args.seed}: "
+    tip_text = f" last_tip_mass={tip:g}" if tip != 0.0 else ""
+    print(f"n={n} {grade} {args.start}->{args.target} joint_friction={jf:g}{tip_text} "
+          f"references={ref_jf:g} seed={args.seed}: "
           f"{'success' if ok else 'FAILURE'}, {what}, peak track use "
           f"{np.abs(x[:, 0]).max() / float(hw_i.track_half):.2f}, cart in hold window peak "
           f"{np.abs(x[K + S + 1:, 0]).max():.3f} m, at end {x[-1, 0]:+.3f} m and {x[-1, n + 1]:+.3f} m/s")
 
     ghost = np.concatenate([np.asarray(ref.x), np.repeat(np.asarray(ref.x[-1:]), S + H, axis=0)])
-    suffix = "" if jf == LOW_JOINT_FRICTION else f"_jf{jf:g}"
+    suffix = ("" if jf == LOW_JOINT_FRICTION else f"_jf{jf:g}") + ("" if tip == 0.0 else f"_tip{tip:g}")
     path = os.path.join(args.out, f"n{n}_{grade}_{args.start}_{args.target}{suffix}_seed{args.seed}.mp4")
     render_mp4(p_i, x, path, dt, hw_i.track_half, ghost=ghost)
     print(f"wrote {path}")

@@ -8,7 +8,7 @@ import pytest
 
 import npend  # noqa: F401  (enables float64)
 from npend.dynamics import COULOMB_EPS_CART, COULOMB_EPS_JOINT, equilibrium, xdot
-from npend.params import nominal
+from npend.params import DESIGN_B, nominal
 from npend.planner.model import (PLAN_EPS_CART, PLAN_EPS_JOINT, SIM_EPS_CART, SIM_EPS_JOINT,
                                  from_nominal, xdot_fn)
 
@@ -56,6 +56,14 @@ def test_plan_model_is_plain_and_picklable():
 def test_from_nominal_joint_friction():
     m = from_nominal(2, "lab", joint_friction=0.02)
     assert m.mu_joint == pytest.approx((2e-5, 2e-5)) and from_nominal(2, "lab").mu_joint == pytest.approx((1e-3, 1e-3))
+
+
+def test_from_nominal_design_b():
+    m = from_nominal(3, "lab", **DESIGN_B)
+    _, p, hw = nominal(3, "lab", **DESIGN_B)
+    assert m.m == pytest.approx(tuple(float(v) for v in p.m)) and m.m[-1] == pytest.approx(0.32)
+    assert m.c == pytest.approx(tuple(float(v) for v in p.c)) and m.J == pytest.approx(tuple(float(v) for v in p.J))
+    assert m.f_max == pytest.approx(float(hw.f_max)) and m.mu_joint == pytest.approx((3e-4,) * 3)
 
 
 @pytest.mark.parametrize("config", [c for n in (1, 2, 3) for c in itertools.product((0, 1), repeat=n)])

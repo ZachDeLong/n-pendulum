@@ -4,12 +4,14 @@
     python scripts/render_plans.py --n 2 --grade mid --only 00_11 01_10
     python scripts/render_plans.py --n 1 --grade hobby --all
     python scripts/render_plans.py --n 3 --grade lab --joint-friction 0.02
+    python scripts/render_plans.py --n 3 --grade lab --joint-friction 0.3 --last-tip-mass 0.3
 
 Without --all or --only it renders, per group, all-down to all-up, all-up to all-down, and the
 planned transition with the longest T.  Each video shows the reference (solid) and the full
 open-loop replay of its force through the simulator (ghost).  File names look like
-n3_lab_000_111.mp4, under --out (default out/plans).  --joint-friction picks the hardware
-variant: its libraries (data/references_jf0.02 for 0.02) and, by default, out/plans_jf0.02.
+n3_lab_000_111.mp4, under --out (default out/plans).  --joint-friction and --last-tip-mass pick
+the hardware variant: its libraries (data/references_jf0.02 for 0.02, data/references_jf0.3_tip0.3
+for design B) and, by default, out/plans with the same suffix.
 """
 
 import os
@@ -26,10 +28,11 @@ from npend.planner.verify import check  # noqa: E402
 from npend.render import render_mp4  # noqa: E402
 
 
-def render_reference(lib: Library, start, target, path: str, joint_friction: float = 1.0) -> None:
+def render_reference(lib: Library, start, target, path: str, joint_friction: float = 1.0,
+                     last_tip_mass: float = 0.0) -> None:
     """Render one stored reference to `path`: the reference, with the open-loop replay as the ghost.
 
-    The replay runs on the joint-friction variant `lib` was planned for (`joint_friction`).
+    The replay runs on the hardware variant `lib` was planned for (`joint_friction`, `last_tip_mass`).
     Raises KeyError, naming the status, for a transition that has no stored knots.
     """
     start, target = tuple(int(v) for v in start), tuple(int(v) for v in target)
@@ -39,8 +42,9 @@ def render_reference(lib: Library, start, target, path: str, joint_friction: flo
         raise KeyError(f"no result for {tid} in n={lib.n} {lib.grade}")
     if result.knots is None:
         raise KeyError(f"{tid} has status {result.status}, no stored motion to render")
-    verdict = check(from_nominal(lib.n, lib.grade, joint_friction=joint_friction), result.knots)
-    cfg, p, hw = nominal(lib.n, lib.grade, joint_friction=joint_friction)
+    variant = dict(joint_friction=joint_friction, last_tip_mass=last_tip_mass)
+    verdict = check(from_nominal(lib.n, lib.grade, **variant), result.knots)
+    cfg, p, hw = nominal(lib.n, lib.grade, **variant)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     render_mp4(p, verdict.x_ref, path, cfg.control_dt, hw.track_half, ghost=verdict.x_open)
 
@@ -86,13 +90,18 @@ def main():
     ap.add_argument("--out", default=None, help="default: out/plans plus the variant's suffix")
     ap.add_argument("--joint-friction", type=float, default=1.0,
                     help="joint Coulomb friction as a multiple of the default (default 1)")
+    ap.add_argument("--last-tip-mass", type=float, default=0.0,
+                    help="point mass at the far end of the last link, kg (default 0)")
     args = ap.parse_args()
-    jf = args.joint_friction
+    jf, tip = args.joint_friction, args.last_tip_mass
     if not jf >= 0:
         ap.error(f"--joint-friction must be >= 0, got {jf:g}")
-    out = "out/plans" + variant_suffix(jf) if args.out is None else args.out
+    if not tip >= 0:
+        ap.error(f"--last-tip-mass must be >= 0, got {tip:g}")
+    out = "out/plans" + variant_suffix(jf, tip) if args.out is None else args.out
 
-    lib = load(args.n, args.grade, variant_root(jf), model=from_nominal(args.n, args.grade, joint_friction=jf))
+    lib = load(args.n, args.grade, variant_root(jf, tip),
+               model=from_nominal(args.n, args.grade, joint_friction=jf, last_tip_mass=tip))
     notes = []
     if args.only is not None:
         picks = [_parse_id(t, args.n) for t in args.only]
@@ -105,7 +114,7 @@ def main():
     for start, target in picks:
         path = os.path.join(out, f"n{lib.n}_{lib.grade}_{transition_id(start, target)}.mp4")
         try:
-            render_reference(lib, start, target, path, jf)
+            render_reference(lib, start, target, path, jf, tip)
         except KeyError as e:
             print(f"skipped {transition_id(start, target)}: {e.args[0]}")
             continue

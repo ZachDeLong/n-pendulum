@@ -3,6 +3,7 @@
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200] [--seed 0]
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --joint-friction 0.1
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --seed 1 --levels full
+    python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --joint-friction 0.3 --last-tip-mass 0.3
 
 Prints one `summarize` line per level: ideal, nominal, the five single-effect levels (nominal
 plus one part of full: pushes, spread, friction, offsets, jitter) and full.  A level whose trials
@@ -10,10 +11,10 @@ are all the same run (ideal, nominal, and nominal+jitter on a grade without jitt
 and marked "deterministic, 1 run".  Each line ends with what the success rule does not judge,
 over the successful trials: the link hunt (median and 90th percentile of the hold error), the
 cart's peak excursion in the hold window and its position and speed at the end of the trial
-(median and maximum).  --joint-friction
-picks the hardware variant (default LOW_JOINT_FRICTION); the reference comes from the nearest
-variant with a planned library, named in the first line.  Runs on the CPU unless JAX_PLATFORMS
-is set.
+(median and maximum).  --joint-friction and --last-tip-mass
+pick the hardware variant (default LOW_JOINT_FRICTION and no tip mass); the reference comes from
+the variant with a planned library, the same tip mass and the nearest joint friction, named in
+the first line.  Runs on the CPU unless JAX_PLATFORMS is set.
 """
 
 import os
@@ -58,17 +59,24 @@ def main():
                     help="levels to run, from: " + ", ".join(LEVELS) + " (default: all)")
     ap.add_argument("--joint-friction", type=float, default=LOW_JOINT_FRICTION,
                     help=f"joint Coulomb friction as a multiple of the default (default {LOW_JOINT_FRICTION})")
+    ap.add_argument("--last-tip-mass", type=float, default=0.0,
+                    help="point mass at the far end of the last link, kg (default 0)")
     args = ap.parse_args()
     start, target = config(args.start, args.n, "start"), config(args.target, args.n, "target")
-    jf = args.joint_friction
-    ref_jf = nearest_planned(jf)
-    print(f"n={args.n} {args.grade} {args.start}->{args.target} joint_friction={jf:g} "
+    jf, tip = args.joint_friction, args.last_tip_mass
+    try:
+        ref_jf = nearest_planned(jf, tip)
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+    tip_text = f" last_tip_mass={tip:g}" if tip != 0.0 else ""
+    print(f"n={args.n} {args.grade} {args.start}->{args.target} joint_friction={jf:g}{tip_text} "
           f"references={ref_jf:g} trials={args.trials} seed={args.seed}")
     for level in args.levels:
         t0 = time.perf_counter()
         once = deterministic(args.grade, level)
         s = summarize(run_trials(args.n, args.grade, start, target, trials=1 if once else args.trials,
-                                 seed=args.seed, joint_friction=jf, realism=level, ref_joint_friction=ref_jf))
+                                 seed=args.seed, joint_friction=jf, realism=level, ref_joint_friction=ref_jf,
+                                 last_tip_mass=tip))
         note = "  (deterministic, 1 run)" if once else ""
         print(f"{level:17s} {fmt(s)}{note}  ({time.perf_counter() - t0:.0f} s)", flush=True)
 

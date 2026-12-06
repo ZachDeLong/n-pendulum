@@ -27,7 +27,7 @@ import numpy as np
 from npend.control.model import delay_ticks
 from npend.control.tracker import Design, design, init_state, make_policy
 from npend.env import reset, rollout_reduce
-from npend.params import LOW_JOINT_FRICTION, nominal, sample, uncertainty, variant_root
+from npend.params import DESIGN_B, LOW_JOINT_FRICTION, nominal, sample, uncertainty, variant_root
 from npend.planner.library import load
 from npend.planner.model import from_nominal
 
@@ -40,7 +40,8 @@ EFFECTS = ("pushes", "spread", "friction", "offsets", "jitter")
 REALISM = ("full", "nominal", "ideal") + tuple(f"nominal+{e}" for e in EFFECTS)
 _SPREAD = ("m_cart", "m", "l", "c", "J")                      # PhysParams fields of "spread"
 _FRICTION = ("b_joint", "mu_joint", "b_cart", "mu_cart")      # PhysParams fields of "friction"
-PLANNED_JOINT_FRICTION = (1.0, LOW_JOINT_FRICTION)            # variants with planned reference libraries
+# (joint_friction, last_tip_mass) of the variants with planned reference libraries
+PLANNED_VARIANTS = ((1.0, 0.0), (LOW_JOINT_FRICTION, 0.0), (DESIGN_B["joint_friction"], DESIGN_B["last_tip_mass"]))
 
 
 class TrialStats(NamedTuple):     # one entry per trial
@@ -56,14 +57,15 @@ class TrialStats(NamedTuple):     # one entry per trial
     end_cart_speed: np.ndarray    # m/s: cart speed at the end of the trial
 
 
-def _conditions(n: int, grade: str, joint_friction: float = 1.0, realism: str = "full"):
+def _conditions(n: int, grade: str, joint_friction: float = 1.0, realism: str = "full",
+                last_tip_mass: float = 0.0):
     """(cfg, p, hw) of a realism level: the variant's nominal parameters; for "nominal" without
     pushes or timing jitter; for "ideal" also without delay, motor lag (1e-6 s) or quantization;
     for "nominal+pushes" and "nominal+jitter" the "nominal" ones with the grade's own pushes or
     jitter back.  Encoder offsets stay zero (only `sample` draws them, see `trial_params`)."""
     if realism not in REALISM:
         raise ValueError(f"unknown realism {realism!r}; expected one of {REALISM}")
-    cfg, p, hw = nominal(n, grade, joint_friction=joint_friction)
+    cfg, p, hw = nominal(n, grade, joint_friction=joint_friction, last_tip_mass=last_tip_mass)
     if realism != "full":
         quiet = hw._replace(push_rate=jnp.zeros((), jnp.float64), jitter_steps=jnp.zeros((), jnp.int32))
         keep = {"nominal+pushes": ("push_rate", "push_scale"), "nominal+jitter": ("jitter_steps",)}.get(realism, ())
@@ -105,11 +107,11 @@ def trial_params(realism: str, key, p, hw, frac: float):
 
 
 @functools.cache
-def _batched(n: int, grade: str, joint_friction: float, realism: str, K: int):
+def _batched(n: int, grade: str, joint_friction: float, last_tip_mass: float, realism: str, K: int):
     """Jitted fn(z_ref, u_ff, K_fb, L, target, keys, s0) -> (failed, hold_err, last_out, track_use,
     fail_tick, hold_cart, end_cart, end_cart_speed), one entry per trial; one per (n, grade,
-    joint_friction, realism, K)."""
-    cfg, p, hw = _conditions(n, grade, joint_friction, realism)
+    joint_friction, last_tip_mass, realism, K)."""
+    cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass)
     dt = cfg.control_dt
     S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
     delay, frac = delay_ticks(cfg, hw), uncertainty(grade)
@@ -144,41 +146,50 @@ def _batched(n: int, grade: str, joint_friction: float, realism: str, K: int):
 
 
 def trial_setup(n: int, grade: str, start, target, joint_friction: float = 1.0, realism: str = "full",
-                ref_joint_friction: float | None = None):
+                ref_joint_friction: float | None = None, last_tip_mass: float = 0.0):
     """(cfg, p, hw, ref, d) shared by every trial of `run_trials`: the realism level's nominal
-    conditions (`_conditions`), the reference start -> target from the library of the
-    `ref_joint_friction` variant (default: `joint_friction`'s own) and the design for it."""
-    cfg, p, hw = _conditions(n, grade, joint_friction, realism)
+    conditions (`_conditions`) of the variant (`joint_friction`, `last_tip_mass`), the reference
+    start -> target from the library of the variant with the same tip mass and joint friction
+    `ref_joint_friction` (default: `joint_friction`) and the design for it."""
+    cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass)
     ref_jf = joint_friction if ref_joint_friction is None else ref_joint_friction
-    model = from_nominal(n, grade, joint_friction=ref_jf)
-    ref = load(n, grade, variant_root(ref_jf), model=model).reference(tuple(start), tuple(target))
+    model = from_nominal(n, grade, joint_friction=ref_jf, last_tip_mass=last_tip_mass)
+    ref = load(n, grade, variant_root(ref_jf, last_tip_mass), model=model).reference(tuple(start), tuple(target))
     if not math.isclose(ref.control_dt, cfg.control_dt):
         raise ValueError(f"reference control_dt {ref.control_dt} != plant control_dt {cfg.control_dt}")
     return cfg, p, hw, ref, design(n, grade, ref, hw=hw, p=p)
 
 
-def nearest_planned(joint_friction: float) -> float:
-    """The joint friction, of those with a planned reference library, nearest `joint_friction`."""
-    return min(PLANNED_JOINT_FRICTION, key=lambda v: abs(v - joint_friction))
+def nearest_planned(joint_friction: float, last_tip_mass: float = 0.0) -> float:
+    """The joint friction, of the variants with a planned reference library and this
+    `last_tip_mass`, nearest `joint_friction`.  Raises ValueError if no planned variant has this
+    tip mass."""
+    same = [jf for jf, tip in PLANNED_VARIANTS if tip == last_tip_mass]
+    if not same:
+        raise ValueError(f"no planned reference library has last_tip_mass {last_tip_mass:g} kg; planned "
+                         f"(joint_friction, last_tip_mass): {PLANNED_VARIANTS}")
+    return min(same, key=lambda v: abs(v - joint_friction))
 
 
 def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: int = 0,
                joint_friction: float = 1.0, realism: str = "full", d_edit=None,
-               ref_joint_friction: float | None = None) -> TrialStats:
+               ref_joint_friction: float | None = None, last_tip_mass: float = 0.0) -> TrialStats:
     """`trials` randomized runs of the variant's reference start -> target, each tracked and then
     held for SETTLE_S + HOLD_S.  Trial i uses key i of `split(key(seed), trials)` for its
     parameters (`trial_params`) and its plant.  The design is built on the realism level's nominal
     hardware; `d_edit`, when given, edits it before the policy is built (for tests).
-    `ref_joint_friction` takes the reference from another variant's library (see `trial_setup`)."""
+    `ref_joint_friction` takes the reference from the library of the variant with that joint
+    friction and the same `last_tip_mass` (see `trial_setup`)."""
     start, target = tuple(start), tuple(target)
-    cfg, p, hw, ref, d = trial_setup(n, grade, start, target, joint_friction, realism, ref_joint_friction)
+    cfg, p, hw, ref, d = trial_setup(n, grade, start, target, joint_friction, realism, ref_joint_friction,
+                                     last_tip_mass)
     K, delay = d.n_ticks, d.delay
     if d_edit is not None:
         d = d_edit(d)
         if (d.n_ticks, d.delay) != (K, delay):
             raise ValueError("d_edit may change the tables only, not n_ticks or delay")
 
-    fn, tail, dt = _batched(n, grade, float(joint_friction), realism, K)
+    fn, tail, dt = _batched(n, grade, float(joint_friction), float(last_tip_mass), realism, K)
     keys = jax.random.split(jax.random.key(seed), trials)
     s0 = jax.vmap(lambda k: reset(cfg, k, start))(keys)
     target_angles = jnp.asarray(ref.x[-1, 1:n + 1], dtype=jnp.float64)

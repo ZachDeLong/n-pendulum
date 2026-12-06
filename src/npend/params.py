@@ -24,6 +24,10 @@ MU_JOINT = 1e-3            # N m, default joint Coulomb friction
 # encoder cabling on joints 2 and 3 would raise it.  Tracker results are steep in it (three links, lab,
 # full realism, seed 0: 0.875 / 0.455 / 0.135 success at 0.02 / 0.05 / 0.1; README "Classical tracker").
 LOW_JOINT_FRICTION = 0.02
+# Design B: ordinary joints (0.3 x MU_JOINT = 3e-4 N m) with a 0.3 kg point mass at the far end of the
+# last link.  Design choices from a hold-only simulation study (docs/reports/stage-3a/mass-study.md),
+# not measured hardware.
+DESIGN_B = dict(joint_friction=0.3, last_tip_mass=0.3)
 
 # track length m, peak accel m/s^2, top speed m/s, cart mass kg, encoder bits,
 # control rate Hz, delay s, parameter uncertainty, motor lag s, cart resolution m, jitter s
@@ -106,35 +110,48 @@ def _phys_steps(seconds: float, what: str) -> int:
     return k
 
 
-def variant_suffix(joint_friction: float = 1.0) -> str:
-    """Path suffix of a joint-friction variant: "" for the default, else "_jf<joint_friction>".
+def _exact(name: str, value: float) -> None:
+    """Raise ValueError unless `value` is >= 0 and written exactly by `:g` (so it has a directory of
+    its own: 0.0200001 would share 0.02's)."""
+    if not value >= 0 or float(f"{value:g}") != value:
+        raise ValueError(f"{name} {value!r} has no directory of its own: it must be "
+                         f">= 0 and written exactly by :g ({value:g})")
+
+
+def variant_suffix(joint_friction: float = 1.0, last_tip_mass: float = 0.0) -> str:
+    """Path suffix of a hardware variant: "" for the default, else "_jf<joint_friction>" when the
+    joint friction is not the default, then "_tip<last_tip_mass>" when the tip mass is not zero.
 
     Raises ValueError for a value that `:g` does not write exactly (0.0200001 would share
     0.02's directory), and for a negative or NaN one.
     """
-    if not joint_friction >= 0 or float(f"{joint_friction:g}") != joint_friction:
-        raise ValueError(f"joint_friction {joint_friction!r} has no directory of its own: it must be "
-                         f">= 0 and written exactly by :g ({joint_friction:g})")
-    return "" if joint_friction == 1.0 else f"_jf{joint_friction:g}"
+    _exact("joint_friction", joint_friction)
+    _exact("last_tip_mass", last_tip_mass)
+    return (("" if joint_friction == 1.0 else f"_jf{joint_friction:g}")
+            + ("" if last_tip_mass == 0.0 else f"_tip{last_tip_mass:g}"))
 
 
-def variant_root(joint_friction: float = 1.0) -> str:
-    """Where the reference libraries of a joint-friction variant live: "data/references" for the
-    default, else "data/references_jf<joint_friction>"."""
-    return "data/references" + variant_suffix(joint_friction)
+def variant_root(joint_friction: float = 1.0, last_tip_mass: float = 0.0) -> str:
+    """Where the reference libraries of a hardware variant live: "data/references" for the
+    default, else "data/references" plus `variant_suffix` (e.g. "data/references_jf0.3_tip0.3")."""
+    return "data/references" + variant_suffix(joint_friction, last_tip_mass)
 
 
-def nominal(n: int, grade: str, length_scale: float = 1.0,
-            joint_friction: float = 1.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
+def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float = 1.0,
+            last_tip_mass: float = 0.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
     """Nominal parameters of a grade, checked with `checks.validate` before return.
 
     `joint_friction` scales the joint Coulomb friction `mu_joint` (default MU_JOINT); everything
-    else, joint viscous friction and cart friction included, is unchanged.
+    else, joint viscous friction and cart friction included, is unchanged.  `last_tip_mass` (kg)
+    is a point mass at the far end of the last link (for one link, the only link); the other
+    links and every length are unchanged, and the force limit follows the new total mass.
     """
     if n not in (1, 2, 3):
         raise ValueError(f"n must be 1, 2 or 3, got {n!r}")
     if not joint_friction >= 0:
         raise ValueError(f"joint_friction must be >= 0, got {joint_friction!r}")
+    if not last_tip_mass >= 0:
+        raise ValueError(f"last_tip_mass must be >= 0, got {last_tip_mass!r}")
     g = _grade(grade)
     substeps = _phys_steps(1 / g["rate"], "control period")
     delay_steps = _phys_steps(g["delay"], "delay")
@@ -142,7 +159,7 @@ def nominal(n: int, grade: str, length_scale: float = 1.0,
     ls, ms, cs, Js = [], [], [], []
     for i in range(n):
         length = LINK_LENGTHS[i] * length_scale
-        tip = TIP_MASS if i < n - 1 else 0.0
+        tip = TIP_MASS if i < n - 1 else last_tip_mass
         m, c, J = link_from_rod(length, tip)
         ls.append(length)
         ms.append(m)

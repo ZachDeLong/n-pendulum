@@ -4,10 +4,13 @@
     python scripts/plan_all.py --n 3 --grades lab --workers 12
     python scripts/plan_all.py --n 2 --only 00_11 01_10 --redo
     python scripts/plan_all.py --joint-friction 0.02         # the low-joint-friction variant
+    python scripts/plan_all.py --joint-friction 0.3 --last-tip-mass 0.3     # design B
 
 Writes data/references/n{n}_{grade}.npz, feasibility.md and feasibility.json; run files go to
 out/plan_runs, so an interrupted run continues where it stopped.  With --joint-friction other than
-1, both directories carry the variant's suffix (data/references_jf0.02, out/plan_runs_jf0.02).
+1, both directories carry the variant's suffix (data/references_jf0.02, out/plan_runs_jf0.02); with
+--last-tip-mass (kg at the far end of the last link) other than 0, a "_tip" part follows
+(data/references_jf0.3_tip0.3).
 --redo deletes the run files of the chosen groups (with --only, of those transitions) first.
 """
 
@@ -38,11 +41,15 @@ def main():
     ap.add_argument("--redo", action="store_true", help="delete the groups' run files first")
     ap.add_argument("--joint-friction", type=float, default=1.0,
                     help="joint Coulomb friction as a multiple of the default (default 1)")
+    ap.add_argument("--last-tip-mass", type=float, default=0.0,
+                    help="point mass at the far end of the last link, kg (default 0)")
     args = ap.parse_args()
-    jf = args.joint_friction
+    jf, tip = args.joint_friction, args.last_tip_mass
     if not jf >= 0:
         ap.error(f"--joint-friction must be >= 0, got {jf:g}")
-    run_dir, root = default_run_dir(jf), variant_root(jf)
+    if not tip >= 0:
+        ap.error(f"--last-tip-mass must be >= 0, got {tip:g}")
+    run_dir, root = default_run_dir(jf, tip), variant_root(jf, tip)
 
     if args.redo:
         for n in args.n:
@@ -54,8 +61,9 @@ def main():
                         os.remove(path)
 
     plan_all(args.n, args.grades, workers=args.workers, run_dir=run_dir, root=root, only=args.only,
-             on_group=lambda lib, s: print(group_summary(lib, s), flush=True), joint_friction=jf)
-    print(stop_point(stored_libraries(root, jf))[1])     # every group planned so far, not only this call's
+             on_group=lambda lib, s: print(group_summary(lib, s), flush=True), joint_friction=jf,
+             last_tip_mass=tip)
+    print(stop_point(stored_libraries(root, jf, tip))[1])     # every group planned so far, not only this call's
 
 
 if __name__ == "__main__":
