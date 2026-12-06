@@ -1,13 +1,15 @@
 import dataclasses
 import json
 import os
+import pickle
 import signal
 
 import pytest
 
 from npend.planner import batch
 from npend.planner.batch import plan_all, plan_group
-from npend.planner.search import Result
+from npend.planner.model import from_nominal
+from npend.planner.search import Result, fingerprint
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -101,9 +103,31 @@ def test_failure_runs_three_passes_and_resumes_after_its_pass(tmp_path, monkeypa
     calls.clear()
     plan_group(1, "hobby", **args)                         # pass 3 done: nothing runs
     assert calls == []
-    batch._write(pkl, 1, dataclasses.replace(lib.results[(0,), (1,)], need={}, blocking=None))
+    batch._write(pkl, 1, dataclasses.replace(lib.results[(0,), (1,)], need={}, blocking=None),
+                 fingerprint(from_nominal(1, "hobby")))
     plan_group(1, "hobby", **args)                         # a pass-1 file continues with pass 2
     assert calls == [("plan", True, ("reverse",)), ("probe", "not_found")]
+
+
+def test_stale_run_files_are_planned_again(tmp_path, monkeypatch, capsys):     # F3
+    args = dict(workers=1, run_dir=str(tmp_path / "run"), root=str(tmp_path / "ref"))
+    folder = tmp_path / "run" / "n1_hobby"
+    lib = plan_group(1, "hobby", **args)
+    fp = fingerprint(from_nominal(1, "hobby"))
+    batch._write(str(folder / "0_1.pkl"), 1, lib.results[(0,), (1,)], dict(fp, MARGIN=[0.9, 0.8, 0.7]))
+    with open(folder / "1_0.pkl", "wb") as fh:
+        pickle.dump((1, lib.results[(1,), (0,)]), fh)     # the format before fingerprints
+    calls = []
+    def planner(model, start, target, *a, **k):
+        calls.append((start, target))
+        return lib.results[start, target]
+    monkeypatch.setattr(batch, "plan_transition", planner)
+    capsys.readouterr()
+    plan_group(1, "hobby", **args)
+    out = capsys.readouterr().out
+    assert sorted(calls) == [((0,), (1,)), ((1,), (0,))]
+    assert out.count("warning") == 1 and "n=1 hobby: 2 run files" in out
+    assert batch._read(str(folder / "0_1.pkl"))[2] == fp and batch._read(str(folder / "1_0.pkl"))[2] == fp
 
 
 @pytest.mark.slow

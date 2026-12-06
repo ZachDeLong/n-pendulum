@@ -1,7 +1,9 @@
 """Reference library: planned transitions stored per link count and grade, and the feasibility table.
 
 `save` and `load` move `Result`s through one `.npz` per (n, grade), without pickle: knot arrays
-under keys `"<start>_<target>/<t|x|f|xd>"` and one JSON `meta` entry.  A `Library` hands out
+under keys `"<start>_<target>/<t|x|f|xd>"` and one JSON `meta` entry, which also holds the
+fingerprint of the model and tunables they were planned for; `load` refuses a library whose
+fingerprint differs from the current one or is missing.  A `Library` hands out
 control-rate `Reference`s; `mirror_reference` and `shift_to` let references chain across
 whole-turn differences in link angle.  `feasibility_markdown` and `stop_point` summarise which
 transitions are possible.
@@ -20,13 +22,15 @@ from typing import NamedTuple
 import numpy as np
 
 from npend.dynamics import equilibrium
-from npend.planner.nlp import MARGIN, Knots, Limits
-from npend.planner.search import Result
-from npend.planner.verify import Verdict, resample
+from npend.planner.model import PlanModel, from_nominal
+from npend.planner.nlp import H_TARGET, LIMIT_NAMES, MARGIN, Knots, Limits
+from npend.planner.search import Result, fingerprint, fingerprint_diff
+from npend.planner.verify import WINDOW_S, Verdict, resample
 
-GRADE_ORDER = ("hobby", "mid", "lab")
+TABLE_ORDER = ("hobby", "mid", "lab")     # grades in the feasibility table, least capable first
 STATUS_ORDER = ("planned", "hold", "full_limits_only", "unverified", "not_found", "error")
-USABLE = ("planned", "hold")
+USABLE = ("planned", "hold")              # statuses a Library hands out by default
+SHIFT_TOL = math.pi / 2                   # rad; how far `shift_to` lets a reference start from q_now
 Config = tuple[int, ...]
 
 
@@ -96,8 +100,13 @@ def result_meta(r: Result) -> dict:
 
 
 def save(results: Iterable[Result], n: int, grade: str, control_dt: float,
-         root: str = "data/references") -> str:
-    """Write `n{n}_{grade}.npz` under `root` (created if missing); returns its path."""
+         root: str = "data/references", model: PlanModel | None = None) -> str:
+    """Write `n{n}_{grade}.npz` under `root` (created if missing); returns its path.
+
+    The header carries `fingerprint(model)` (default `from_nominal(n, grade)`): the model and
+    tunables the results were planned for, which `load` checks.
+    """
+    model = from_nominal(n, grade) if model is None else model
     arrays: dict[str, np.ndarray] = {}
     metas = {}
     for r in results:
@@ -109,17 +118,32 @@ def save(results: Iterable[Result], n: int, grade: str, control_dt: float,
             arrays[f"{tid}/f"] = np.asarray(r.knots.f, dtype=float)
             if r.knots.xd is not None:
                 arrays[f"{tid}/xd"] = np.asarray(r.knots.xd, dtype=float)
-    header = {"n": n, "grade": grade, "control_dt": control_dt, "results": metas}
+    header = {"n": n, "grade": grade, "control_dt": control_dt, "fingerprint": fingerprint(model),
+              "results": metas}
     os.makedirs(root, exist_ok=True)
     path = os.path.join(root, f"n{n}_{grade}.npz")
     np.savez(path, meta=np.array(json.dumps(header)), **arrays)
     return path
 
 
-def load(n: int, grade: str, root: str = "data/references") -> Library:
+def load(n: int, grade: str, root: str = "data/references", model: PlanModel | None = None) -> Library:
+    """Read `n{n}_{grade}.npz` under `root`.
+
+    Raises ValueError if the library was planned for anything other than `model` (default
+    `from_nominal(n, grade)`) and the current tunables, naming the fields that differ, or if it
+    carries no fingerprint: such a library is stale and must be planned again.
+    """
     path = os.path.join(root, f"n{n}_{grade}.npz")
+    model = from_nominal(n, grade) if model is None else model
     with np.load(path, allow_pickle=False) as z:
         header = json.loads(str(z["meta"]))
+        if "fingerprint" not in header:
+            raise ValueError(f"{path} has no fingerprint of the model and tunables it was planned "
+                             "for: it is stale; plan it again")
+        differ = fingerprint_diff(header["fingerprint"], fingerprint(model))
+        if differ:
+            raise ValueError(f"{path} was planned for a different model or tunables (fields that "
+                             f"differ: {', '.join(differ)}); plan it again")
         results = {}
         for tid, m in header["results"].items():
             knots = None
@@ -163,11 +187,21 @@ def mirror_reference(ref: Reference) -> Reference:
 
 
 def shift_to(ref: Reference, q_now: np.ndarray) -> Reference:
-    """Add whole turns to each link angle so the reference starts at the angles nearest `q_now[1:]`."""
+    """Add whole turns to each link angle so the reference starts at the angles nearest `q_now[1:]`.
+
+    Raises ValueError if, after the shift, a link's start angle is still more than SHIFT_TOL from
+    `q_now`: the reference does not start where the links are.
+    """
     n = len(ref.start)
     q_now = np.asarray(q_now, dtype=float)
     turns = np.round((q_now[1:1 + n] - ref.x[0, 1:1 + n]) / (2 * np.pi))
-    return ref._replace(x=_shift_turns(ref.x, turns))
+    x = _shift_turns(ref.x, turns)
+    off = np.abs(x[0, 1:1 + n] - q_now[1:1 + n])
+    if (off > SHIFT_TOL).any():
+        i = int(np.argmax(off))
+        raise ValueError(f"link {i + 1} of {transition_id(ref.start, ref.target)} starts {off[i]:.2f} rad "
+                         f"from q_now after whole-turn shifts (more than {SHIFT_TOL:.2f})")
+    return ref._replace(x=x)
 
 
 def _grid(lib: Library) -> list[str]:
@@ -194,25 +228,35 @@ def _cell(r: Result) -> str:
     if r.status == "unverified":
         return "sim ✗"
     if r.status == "not_found":
+        if not r.need:
+            return "not probed"
         factor = None if r.blocking is None else r.need.get(r.blocking)
         return "✗" if factor is None else f"{r.blocking} ×{factor:.2f}"
     return "error"
 
 
+def _need_text(name: str, need: dict) -> str:
+    if name not in need:
+        return f"{name} not probed"
+    return f"{name} " + ("none" if need[name] is None else f"×{need[name]:.2f}")
+
+
 def _need_line(r: Result) -> str:
-    need = ", ".join(f"{k} " + ("none" if v is None else f"×{v:.2f}") for k, v in r.need.items())
     text = f"- {transition_id(r.start, r.target)}: {r.status}"
     if r.blocking:
         text += f", blocking {r.blocking}"
-    if need:
-        text += f"; need {need}"
+    if r.status != "error":
+        names = list(LIMIT_NAMES)
+        if "all" in r.need or all(r.need.get(k) is None for k in LIMIT_NAMES):
+            names.append("all")                   # probed only when no single limit solves
+        text += "; need " + ", ".join(_need_text(k, r.need) for k in names)
     if r.message:
         text += f"; {r.message}"
     return text
 
 
 def _sorted(libraries: Sequence[Library]) -> list[Library]:
-    order = {g: i for i, g in enumerate(GRADE_ORDER)}
+    order = {g: i for i, g in enumerate(TABLE_ORDER)}
     return sorted(libraries, key=lambda lib: (lib.n, order.get(lib.grade, len(order))))
 
 
@@ -223,8 +267,13 @@ def feasibility_markdown(libraries: Sequence[Library]) -> str:
         "# Feasibility of planned transitions",
         "",
         f"Plans keep force within {MARGIN.force:g}, top speed within {MARGIN.speed:g} and track "
-        f"half-length within {MARGIN.track:g} of each grade's limits. \"Not found\" comes from a "
-        "local solver and is not proof that no motion exists. " + sentence,
+        f"half-length within {MARGIN.track:g} of each grade's limits. `planned` means consistent "
+        f"with the idealized simulator at nominal parameters over {WINDOW_S:g} s open-loop windows, "
+        "with no motor lag, delay, noise or parameter spread; it is not evidence that a controller "
+        "can track the reference. \"Not found\" comes from a local solver and is not proof that no "
+        "motion exists; a `need` factor comes from search-grade solves (wide friction smoothing, "
+        f"{H_TARGET:g} s grid) that were neither polished nor verified, so it is an estimate of an upper "
+        "bound. " + sentence,
         "",
     ]
     for lib in _sorted(libraries):
@@ -246,7 +295,7 @@ def stop_point(libraries: Sequence[Library]) -> tuple[bool, str]:
     """Whether every three-link transition on the lab grade is planned or a hold."""
     lab = next((lib for lib in libraries if lib.n == 3 and lib.grade == "lab"), None)
     if lab is None:
-        return False, "three-link lab has not been planned"
+        return False, "Three-link lab has not been planned."
     configs = list(itertools.product((0, 1), repeat=3))
     failed = []
     for s, g in itertools.product(configs, configs):

@@ -1,7 +1,8 @@
 """Initial guesses for a trajectory solve: earlier solutions reshaped, and randomized cart motions.
 
-Imports numpy and casadi only (through the planner model and nlp; no jax), so it is safe
-inside worker processes that must not touch the GPU.
+Uses numpy, and of npend only the planner model and nlp; it adds no JAX use of its own.
+Importing it still loads `jax`, through `npend/__init__.py`; worker processes are kept off the
+GPU by the environment `batch` sets for them, not by this module.
 """
 
 import math

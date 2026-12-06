@@ -1,7 +1,8 @@
 """One trajectory solve: Hermite-Simpson direct collocation for one transition, solved by IPOPT.
 
-Imports numpy and casadi only (no jax, no other npend module at import time besides the
-planner model), so it is safe inside worker processes that must not touch the GPU.
+Uses numpy and casadi, and of npend only the planner model; it adds no JAX use of its own.
+Importing it still loads `jax`, through `npend/__init__.py`; worker processes are kept off the
+GPU by the environment `batch` sets for them, not by this module.
 """
 
 import dataclasses
@@ -50,7 +51,7 @@ class Knots:
 @dataclass(frozen=True)
 class Attempt:
     ok: bool            # solver reported success, violation <= VIOLATION_TOL, everything finite
-    status: str         # IPOPT return status, or "Invalid_Guess"
+    status: str         # IPOPT return status, "Invalid_Guess", or "CasADi_Exception: <type>: <text>"
     violation: float    # largest constraint violation at the returned point
     cost: float
     iters: int
@@ -209,16 +210,17 @@ def solve(model: PlanModel, q0, qT, T: float, guess: Knots, scales: Limits = MAR
         },
     }
 
-    wsol, status, iters = x0, "CasADi_Exception", 0
+    wsol, iters = x0, 0
     try:
         solver = ca.nlpsol("collocation", "ipopt", {"x": w, "f": J, "g": g}, opts)
         sol = solver(x0=x0, lbx=lbx, ubx=ubx, lbg=lbg, ubg=ubg)
         stats = solver.stats()
+    except Exception as exc:  # a CasADi or IPOPT error is a failed attempt, not a crash
+        status = f"CasADi_Exception: {type(exc).__name__}: {exc}"
+    else:
         wsol = np.asarray(sol["x"], dtype=float).ravel()
         status = str(stats.get("return_status", "Unknown"))
         iters = int(stats.get("iter_count", 0))
-    except Exception:  # a CasADi or IPOPT error is a failed attempt, not a crash
-        pass
 
     # Judge the returned point ourselves: violation of every constraint and bound.
     out = ca.Function("judge", [w], [J, g])

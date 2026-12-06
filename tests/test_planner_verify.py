@@ -1,11 +1,16 @@
 import dataclasses
 
+import jax
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from npend.dynamics import xdot
+from npend.params import PHYS_DT, nominal
 from npend.planner.model import from_nominal
-from npend.planner.nlp import Knots, Limits, endpoints, linear_guess, polish, solve
-from npend.planner.verify import USE_SLACK, WINDOW_TOL_ANGLE, WINDOW_TOL_CART, check, resample
+from npend.planner.nlp import FULL, Knots, Limits, endpoints, linear_guess, polish, solve
+from npend.planner.verify import (USE_SLACK, WINDOW_TOL_ANGLE, WINDOW_TOL_CART, check, replay,
+                                  resample)
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -77,3 +82,52 @@ def test_hold_replays_exactly():
     x = np.tile(np.concatenate([q, np.zeros(4)]), (51, 1))
     v = check(m, Knots(t, x, np.zeros(51), np.zeros_like(x)))
     assert v.ok and v.window_angle < 1e-9 and v.t_diverge is None and v.use == Limits(0.0, 0.0, 0.0)
+
+
+def simulated(m, x0, f, ticks):
+    """Knots at every control tick of the simulator's own motion under a constant force.
+
+    The reference is the replay itself, so its window errors are zero and only limit use decides `ok`.
+    """
+    _, p, _ = nominal(m.n, m.grade)
+    x = np.asarray(replay(p, np.asarray(x0, dtype=float), np.full(ticks, f), round(m.control_dt / PHYS_DT)))
+    xd = np.asarray(jax.vmap(lambda s: xdot(p, s, f, jnp.zeros(m.n + 1)))(jnp.asarray(x)))
+    return Knots(np.arange(ticks + 1) * m.control_dt, x, np.full(ticks + 1, f), xd)
+
+
+def test_force_along_the_motion_is_caught():
+    m = from_nominal(1, "mid")                           # full margin force, pushing the way the cart moves
+    v = check(m, simulated(m, [0, np.pi, 0, 0], 0.8 * m.f_max, 60))
+    assert v.window_angle < 1e-9 and v.window_cart < 1e-9
+    assert v.use.speed > 0.3 and v.use.speed < 0.8 and v.use.track < 0.7
+    assert v.use.force > 0.8 * USE_SLACK and not v.ok    # the sloped limit, not plain |f| / f_max
+
+
+def test_too_fast_is_caught():
+    m = from_nominal(1, "mid")                           # coasting at 0.87 of top speed, no force
+    v = check(m, simulated(m, [0, np.pi, 0.87 * m.v_max, 0], 0.0, 50))
+    assert v.window_angle < 1e-9 and v.use.force == 0.0 and v.use.track < 0.7
+    assert v.use.speed > 0.8 * USE_SLACK and not v.ok
+
+
+def test_full_limits_allow_no_slack_past_the_real_limit():   # M6
+    m = from_nominal(1, "mid")                           # 1% over the real top speed
+    v = check(m, simulated(m, [0, np.pi, 1.01 * m.v_max, 0], 0.0, 50), FULL)
+    assert v.window_angle < 1e-9 and 1.0 < v.use.speed <= USE_SLACK and not v.ok
+
+
+def test_check_uses_the_models_own_physics():           # F2
+    short = from_nominal(1, "mid", length_scale=0.7); q0, qT = endpoints((0,), (1,), (1,))
+    a = polish(short, solve(short, q0, qT, 2.0, linear_guess(q0, qT, 2.0), time_limit=20.0))
+    v = check(short, a.knots)
+    assert a.ok and v.ok
+    wrong = check(from_nominal(1, "mid"), a.knots)      # the same knots on the full-length links
+    assert not wrong.ok and wrong.window_angle > 3 * WINDOW_TOL_ANGLE
+
+
+def test_control_period_must_be_whole_physics_steps():  # F2
+    m = from_nominal(1, "mid"); t = np.linspace(0, 1, 51)
+    x = np.tile([0.0, np.pi, 0.0, 0.0], (51, 1)); hold = Knots(t, x, np.zeros(51), np.zeros_like(x))
+    assert check(dataclasses.replace(m, control_dt=5e-4), hold).ok    # not mid's period, but whole steps
+    with pytest.raises(ValueError, match="physics steps"):
+        check(dataclasses.replace(m, control_dt=1.1e-3), hold)

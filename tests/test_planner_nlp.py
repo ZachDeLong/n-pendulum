@@ -3,6 +3,7 @@ import dataclasses
 import numpy as np
 import pytest
 
+from npend.planner import nlp
 from npend.planner.model import from_nominal
 from npend.planner.nlp import MARGIN, Limits, endpoints, linear_guess, polish, solve
 
@@ -42,6 +43,14 @@ def test_failure_is_data_not_an_exception():                       # Review Focu
     bad = dataclasses.replace(bad, x=bad.x * np.nan)
     b = solve(m, q0, qT, 2.0, bad)
     assert not b.ok and b.status == "Invalid_Guess"
+
+
+def test_casadi_exception_text_is_kept(monkeypatch):               # M1
+    def boom(*a, **k):
+        raise RuntimeError("no such plugin")
+    monkeypatch.setattr(nlp.ca, "nlpsol", boom)
+    m, a = swing_up()
+    assert not a.ok and a.status == "CasADi_Exception: RuntimeError: no such plugin"
 
 
 def test_polish_keeps_the_problem_and_narrows_friction():

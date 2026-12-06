@@ -1,15 +1,19 @@
 import dataclasses
 import itertools
+import json
+import os
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from npend.params import nominal
-from npend.planner.library import (Library, feasibility_markdown, load, mirror_reference, save,
-                                   shift_to, stop_point)
+from npend.planner import search
+from npend.planner.library import (Library, Reference, feasibility_markdown, load, mirror_reference,
+                                   save, shift_to, stop_point)
 from npend.planner.model import from_nominal
 from npend.planner.search import Result, plan_transition
-from npend.planner.verify import WINDOW_TOL_ANGLE, replay
+from npend.planner.verify import WINDOW_TOL_ANGLE, check, replay
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -78,3 +82,68 @@ def test_table_and_stop_point(lib1):
     md = feasibility_markdown([lib1, bad])
     assert "## n = 1, hobby" in md and "## n = 3, lab" in md and "force ×1.35" in md and "hold" in md
     assert "local solver" in md
+
+
+def test_table_says_what_planned_means_and_ends_sentences(lib1):    # F1
+    md = feasibility_markdown([lib1])
+    assert "nominal parameters" in md and "not evidence that a controller can track" in md
+    assert all(s[1].endswith(".") for s in (stop_point([lib1]), stop_point([fake(3, "lab", None)])))
+
+
+def test_limits_not_probed_are_shown(lib1):                          # F5
+    lib = fake(1, "hobby", None)
+    lib.results[(0,), (1,)] = Result((0,), (1,), "not_found", None, None, None, None, None, {}, None, None, (), 0.0)
+    lib.results[(1,), (0,)] = Result((1,), (0,), "not_found", None, None, None, None, None,
+                                     {"force": 0.95, "speed": None}, None, None, (), 0.0)
+    md = feasibility_markdown([lib])
+    assert "| 0 | hold | not probed |" in md and "| 1 | ✗ | hold |" in md
+    assert "- 0_1: not_found; need force not probed, speed not probed, track not probed, all not probed" in md
+    assert "- 1_0: not_found; need force ×0.95, speed none, track not probed" in md
+
+
+def test_shift_to_refuses_a_far_start():                             # M4
+    x = np.tile([0.0, np.pi, 0.0, 0.0], (3, 1)); ref = Reference((0,), (0,), (0,), x, np.zeros(2), 2e-3)
+    assert np.allclose(shift_to(ref, [0.0, -np.pi + 0.3]).x[0, 1], -np.pi)   # a measured state near down
+    with pytest.raises(ValueError, match="link 1"):
+        shift_to(ref, [0.0, 1.0])                                     # 2.1 rad from down, whichever turn
+
+
+@pytest.fixture
+def hold_root(tmp_path):
+    m = from_nominal(1, "hobby")
+    save([plan_transition(m, (0,), (0,))], 1, "hobby", m.control_dt, root=str(tmp_path))
+    return str(tmp_path)
+
+
+def test_library_for_another_model_is_refused(hold_root, monkeypatch):   # F3
+    m = from_nominal(1, "hobby")
+    assert load(1, "hobby", hold_root, model=m).results[(0,), (0,)].status == "hold"
+    with pytest.raises(ValueError, match="mu_cart"):
+        load(1, "hobby", hold_root, model=dataclasses.replace(m, mu_cart=0.6))
+    monkeypatch.setattr(search, "T_LADDER", (1.0, 2.0))
+    with pytest.raises(ValueError, match="T_LADDER"):
+        load(1, "hobby", hold_root)
+
+
+def test_library_without_fingerprint_is_refused(hold_root):          # F3
+    path = os.path.join(hold_root, "n1_hobby.npz")
+    with np.load(path) as z:
+        arrays = {k: z[k] for k in z.files}
+    header = json.loads(str(arrays.pop("meta")))
+    del header["fingerprint"]
+    np.savez(path, meta=np.array(json.dumps(header)), **arrays)
+    with pytest.raises(ValueError, match="fingerprint"):
+        load(1, "hobby", hold_root)
+
+
+COMMITTED = Path(__file__).resolve().parents[1] / "data" / "references"
+
+
+@pytest.mark.parametrize("n", [1, 2, pytest.param(3, marks=pytest.mark.slow)])
+def test_committed_libraries_load_and_verify(n):                      # F3
+    for grade in ("lab", "mid", "hobby"):
+        lib, m = load(n, grade, str(COMMITTED)), from_nominal(n, grade)
+        assert len(lib.results) == 4 ** n
+        for (s, g), r in lib.results.items():
+            if r.status in ("planned", "hold"):
+                assert check(m, r.knots).ok, (grade, s, g)

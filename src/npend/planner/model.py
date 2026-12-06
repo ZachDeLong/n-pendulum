@@ -1,7 +1,9 @@
 """Planner model: the simulator's closed-form dynamics in CasADi.
 
-Imports numpy, scipy and casadi only (no jax, no other npend module at import time), so it is
-safe inside worker processes that must not touch the GPU.
+Uses casadi and no other npend module at import time; it adds no JAX use of its own
+(`from_nominal` imports `npend.params` when called).  Importing it still loads `jax`, through
+`npend/__init__.py`; worker processes are kept off the GPU by the environment `batch` sets for
+them, not by this module.
 """
 
 from dataclasses import dataclass

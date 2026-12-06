@@ -3,8 +3,10 @@
 `plan_group` runs three passes over the 2^n x 2^n transitions of one (n, grade): `plan_transition`
 with the lower link count's and the previous grade's solutions as initial guesses; then the
 failures again with extended windings and the opposite transition's solution reversed; then
-`probe_limits` on what still fails.  Each result is pickled with its pass number under `run_dir`
-as soon as it returns, so an interrupted run continues where it stopped.  `plan_all` runs every
+`probe_limits` on what still fails.  Each result is pickled with its pass number and the
+fingerprint of the model and tunables (`search.fingerprint`) under `run_dir` as soon as it
+returns, so an interrupted run continues where it stopped; a run file with another fingerprint
+is ignored and its transition planned again.  `plan_all` runs every
 group in order and writes the feasibility table.
 
 Worker processes are spawned with JAX_PLATFORMS=cpu and OMP_NUM_THREADS=1 in their environment:
@@ -28,15 +30,14 @@ import signal
 import time
 from collections.abc import Callable, Sequence
 
-from npend.planner.library import (STATUS_ORDER, Library, feasibility_markdown, load, result_meta,
-                                   save, transition_id)
+from npend.planner.library import (STATUS_ORDER, USABLE, Library, feasibility_markdown, load,
+                                   result_meta, save, transition_id)
 from npend.planner.model import PlanModel, from_nominal
-from npend.planner.search import Result, plan_transition, probe_limits
+from npend.planner.search import Result, fingerprint, plan_transition, probe_limits
 from npend.planner.seeds import Source, pad_link, reverse
 
-GRADE_ORDER = ("lab", "mid", "hobby")     # most capable first, so its solutions seed the others
+GRADE_ORDER = ("lab", "mid", "hobby")     # planning order: most capable first, so its solutions seed the others
 FINISHED = ("planned", "hold", "full_limits_only")   # never planned again, whatever pass produced it
-USABLE = ("planned", "hold")
 LAST_PASS = 3
 TASKS_PER_WORKER = 4      # a worker is replaced after this many transitions, to bound its memory
 WORKER_ENV = {"JAX_PLATFORMS": "cpu", "OMP_NUM_THREADS": "1"}
@@ -203,41 +204,64 @@ class _Workers:
                                       f"{p.exitcode})", time.perf_counter() - t0), False
 
 
-def _read(path: str) -> tuple[int, Result]:
+def _read(path: str) -> tuple[int, Result, dict | None]:
+    """(pass, result, fingerprint) from a run file; the fingerprint is None in files written before
+    run files carried one."""
     # Run files are written only by `_write` in this module, on this machine; never load others.
     with open(path, "rb") as fh:
-        pass_no, r = pickle.load(fh)
-    return int(pass_no), r
+        data = pickle.load(fh)
+    if len(data) == 2:
+        (pass_no, r), fp = data, None
+    else:
+        pass_no, fp, r = data
+    return int(pass_no), r, fp
 
 
-def _write(path: str, pass_no: int, r: Result) -> None:
-    """Pickle (pass, result) to `path`, replacing it whole so an interruption never leaves half a file."""
+def _write(path: str, pass_no: int, r: Result, fp: dict) -> None:
+    """Pickle (pass, fingerprint, result) to `path`, replacing it whole so an interruption never
+    leaves half a file."""
     tmp = path + ".tmp"
     with open(tmp, "wb") as fh:
-        pickle.dump((pass_no, r), fh)
+        pickle.dump((pass_no, fp, r), fh)
         fh.flush()
         os.fsync(fh.fileno())         # on disk before the rename, so a power loss cannot leave it empty
     os.replace(tmp, path)
 
 
-def _read_runs(paths: dict) -> dict:
-    """{key: (pass, result)} for every run file that exists; an unreadable one counts as absent."""
-    state = {}
+def _read_runs(paths: dict, fp: dict, label: str) -> dict:
+    """{key: (pass, result)} for every run file that exists and was planned for fingerprint `fp`.
+
+    An unreadable file counts as absent, and so does a stale one (another fingerprint, or none);
+    the stale ones get one warning for the group.
+    """
+    state, stale = {}, 0
     for key, path in paths.items():
         if not os.path.exists(path):
             continue
         try:
-            state[key] = _read(path)
+            pass_no, r, got = _read(path)
         except Exception as exc:      # truncated or corrupt: plan the transition again from pass 1
             print(f"warning: unreadable run file {path} ({type(exc).__name__}: {exc}); "
                   "planning it again", flush=True)
+            continue
+        if got != fp:
+            stale += 1
+            continue
+        state[key] = (pass_no, r)
+    if stale:
+        print(f"warning: {label}: {stale} run files were planned for a different model or tunables "
+              "(or carry no fingerprint); planning them again", flush=True)
     return state
 
 
 def _load_or_none(n: int, grade: str, root: str) -> Library | None:
+    """A library to seed from, or None if there is none or it is stale (seeds are only guesses)."""
     try:
         return load(n, grade, root)
     except FileNotFoundError:
+        return None
+    except ValueError as exc:
+        print(f"warning: not seeding from n={n} {grade}: {exc}", flush=True)
         return None
 
 
@@ -295,7 +319,8 @@ def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
     def path(key: Key) -> str:
         return os.path.join(folder, transition_id(*key) + ".pkl")
 
-    state: dict[Key, tuple[int, Result]] = _read_runs({k: path(k) for k in keys})
+    fp = fingerprint(model)
+    state: dict[Key, tuple[int, Result]] = _read_runs({k: path(k) for k in keys}, fp, f"n={n} {grade}")
     errors: dict[Key, Result] = {}
 
     def due(key: Key, pass_no: int) -> bool:
@@ -346,7 +371,7 @@ def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
             for done, r, ok in outputs:
                 key = (r.start, r.target)
                 if ok:
-                    _write(path(key), done, r)
+                    _write(path(key), done, r, fp)
                     state[key] = (done, r)
                 else:
                     errors[key] = r
@@ -355,7 +380,7 @@ def plan_group(n: int, grade: str, workers: int, run_dir: str = "out/plan_runs",
     results = {k: r for k, (_, r) in state.items()}
     results.update(errors)
     results = dict(sorted(results.items()))
-    save(results.values(), n, grade, model.control_dt, root=root)
+    save(results.values(), n, grade, model.control_dt, root=root, model=model)
     return Library(n=n, grade=grade, control_dt=model.control_dt, results=results)
 
 

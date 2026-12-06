@@ -19,7 +19,7 @@ from jax import Array
 from scipy.interpolate import CubicHermiteSpline
 
 from npend.dynamics import rk4
-from npend.params import PHYS_DT, nominal
+from npend.params import PHYS_DT, PhysParams
 from npend.planner.model import PlanModel
 from npend.planner.nlp import MARGIN, Knots, Limits
 
@@ -27,7 +27,7 @@ WINDOW_S = 0.1
 WINDOW_TOL_ANGLE = 2e-3   # rad
 WINDOW_TOL_CART = 1e-3    # m
 DIVERGE_ANGLE = math.radians(5)
-USE_SLACK = 1.02          # limits may be exceeded between knots by 2% of the margin
+USE_SLACK = 1.02          # limits may be exceeded between knots by 2% of the margin (never past the real limit)
 
 
 @dataclass(frozen=True)
@@ -84,15 +84,36 @@ def _window_ends(p, x0s, fs, substeps: int) -> Array:
     return jax.vmap(lambda x0, f: _replay(p, x0, f, substeps)[-1])(x0s, fs)
 
 
+def sim_params(model: PlanModel) -> tuple[PhysParams, int]:
+    """The simulator's parameters for the model's own physics, and physics steps per control tick.
+
+    Raises ValueError if `model.control_dt` is not a whole number of physics steps.
+    """
+    def f(v):
+        return jnp.asarray(v, dtype=jnp.float64)
+
+    p = PhysParams(m_cart=f(model.m_cart), m=f(model.m), l=f(model.l), c=f(model.c), J=f(model.J),
+                   b_joint=f(model.b_joint), mu_joint=f(model.mu_joint), b_cart=f(model.b_cart),
+                   mu_cart=f(model.mu_cart))
+    substeps = round(model.control_dt / PHYS_DT)
+    if substeps < 1 or abs(substeps * PHYS_DT - model.control_dt) > 1e-9 * model.control_dt:
+        raise ValueError(f"control_dt {model.control_dt} s is not a whole number of physics steps "
+                         f"(PHYS_DT = {PHYS_DT} s)")
+    return p, substeps
+
+
+def allowed_use(scales: Limits) -> Limits:
+    """The most of each limit a verified reference may use: USE_SLACK over its scale, never past the real limit."""
+    return Limits(*(min(USE_SLACK * s, 1.0) for s in scales))
+
+
 def check(model: PlanModel, knots: Knots, scales: Limits = MARGIN) -> Verdict:
-    """Replay a planned motion through the simulator and measure drift and limit use."""
+    """Replay a planned motion through the simulator, with the model's own physics, and measure
+    drift and limit use."""
     if knots.xd is None:
         raise ValueError("knots.xd is None: verification needs the state derivative at the knots")
-    cfg, p, _ = nominal(model.n, model.grade)
-    if abs(model.control_dt - cfg.control_dt) > 1e-12:
-        raise ValueError(f"model control_dt {model.control_dt} differs from the {model.grade} "
-                         f"control period {cfg.control_dt}")
-    n, dt, substeps = model.n, cfg.control_dt, cfg.substeps
+    p, substeps = sim_params(model)
+    n, dt = model.n, substeps * PHYS_DT
     x_ref, f_ref = resample(knots, dt)
     K = len(f_ref)
 
@@ -132,7 +153,7 @@ def check(model: PlanModel, knots: Knots, scales: Limits = MARGIN) -> Verdict:
                  track=float(np.max(np.abs(x_ref[:, 0])) / model.track_half))
 
     ok = bool(window_angle <= WINDOW_TOL_ANGLE and window_cart <= WINDOW_TOL_CART
-              and all(u <= USE_SLACK * s for u, s in zip(use, scales)))
+              and all(u <= a for u, a in zip(use, allowed_use(scales))))
     return Verdict(ok=ok, window_angle=window_angle, window_cart=window_cart,
                    t_diverge=t_diverge, final_angle=final_angle, use=use,
                    x_ref=x_ref, f_ref=f_ref, x_open=x_open)
