@@ -110,21 +110,27 @@ def test_default_joint_friction_defeats_two_links():      # pins the Task 3 find
     assert s["rate"] < 0.5
 
 
-# Task 5 finding: the time-varying LQR gains of these two references spike (a 0.01 rad link error asks for
-# 3 to 4 f_max) where a link whips over; parameter spread (2 %) or the friction draw puts the links a few
-# hundredths of a radian off there, the command saturates and the links leave the reference.  No Tunable
-# within a factor of 10 removes the spikes.  Keep the assertion; update the mark if a method gets there.
-_GAIN_SPIKE = "rate {} at full (Task 5): links leave the reference at the gain spikes under parameter spread and friction"
+# Task 5 measurement (seed 0, 200 trials; README "Classical tracker"): with the committed Tunables, 000 to 111
+# reaches 0.895 at nominal+spread and 1.000 at nominal+friction (only spread still breaks it); 010 to 101
+# reaches 0.725 and 0.380 (both do).  The implementer's analysis of stored trajectories (not pinned by any
+# test), made with the original Tunables, was that a link leaves the reference where the gains peak and the
+# command saturates; with the committed Tunables a 0.01 rad link error asks for at most 0.79 and 0.95 of
+# f_max, so that explanation is not established for them and the cause is unknown.  13 candidates varying
+# R_FORCE, Q_CART, Q_CART_RATE, Q_ANGLE, Q_ANGLE_RATE and the observer noise (each within a factor of 10)
+# were tried; none reached 0.95.  Keep the assertion; update the mark if a method gets there.
+_UNEXPLAINED = "rate {} at full (Task 5): {}; cause not established, see the README"
+_SPREAD_ONLY = "only nominal+spread (0.895) still breaks it, nominal+friction is 1.000"
+_SPREAD_AND_FRICTION = "nominal+spread (0.725) and nominal+friction (0.380) both break it"
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("n, grade, start, target", [
     (2, "mid", (0, 0), (1, 1)), (2, "mid", (1, 1), (0, 0)),
     pytest.param(3, "lab", (0, 0, 0), (1, 1, 1),
-                 marks=pytest.mark.xfail(strict=False, reason=_GAIN_SPIKE.format("0.875 (seed 0), 0.845 (seed 1)"))),
+                 marks=pytest.mark.xfail(strict=False, reason=_UNEXPLAINED.format("0.875 (seed 0), 0.845 (seed 1)", _SPREAD_ONLY))),
     (3, "lab", (1, 1, 1), (0, 0, 0)),
     pytest.param(3, "lab", (0, 1, 0), (1, 0, 1),
-                 marks=pytest.mark.xfail(strict=False, reason=_GAIN_SPIKE.format("0.325 (seed 0), 0.37 (seed 1)")))])
+                 marks=pytest.mark.xfail(strict=False, reason=_UNEXPLAINED.format("0.325 (seed 0), 0.37 (seed 1)", _SPREAD_AND_FRICTION)))])
 def test_multi_link_transitions_are_reliable(n, grade, start, target):
     s = summarize(run_trials(n, grade, start, target, trials=200, joint_friction=LOW_JOINT_FRICTION))
     assert s["rate"] >= 0.95, s

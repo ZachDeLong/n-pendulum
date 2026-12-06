@@ -65,7 +65,8 @@ def main():
         what = f"plant failed at {t_fail:.3f} s ({phase}; reference ends at {K * dt:.2f} s)"
     else:
         what = f"worst hold error {np.degrees(hold):.2f} deg"
-    print(f"n={n} {grade} {args.start}->{args.target} joint_friction={jf:g} seed={args.seed}: "
+    print(f"n={n} {grade} {args.start}->{args.target} joint_friction={jf:g} "
+          f"references={nearest_planned(jf):g} seed={args.seed}: "
           f"{'success' if ok else 'FAILURE'}, {what}, peak track use "
           f"{np.abs(x[:, 0]).max() / float(hw_i.track_half):.2f}")
 

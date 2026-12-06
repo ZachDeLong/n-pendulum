@@ -112,14 +112,14 @@ The tracker (`npend.control`) follows a stored reference from the library and th
 
 Commands (run with `./dev`; both default to `--joint-friction 0.02` and run on the CPU unless `JAX_PLATFORMS` is set):
 
-    ./dev python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200] [--seed 0]
+    ./dev python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200] [--seed 0] [--levels full]
     ./dev python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]
 
 `tracker_ladder.py` prints one line per realism level: `ideal` (no delay, motor lag or quantization, no pushes or jitter), `nominal` (the grade's hardware at nominal parameters, no pushes or jitter), five single-effect levels that add one part of `full` to `nominal` (`pushes`, `spread` of masses, lengths, centres of mass and inertias, `friction` coefficients times 0.5 to 2, encoder `offsets`, timing `jitter`), and `full` (all of them, drawn per trial). Each line gives the rate and when the plant failures happened: during the reference, within 2 s after it, or later. `demo_tracker.py` runs the trial that `run_trials(..., trials=1, seed=seed)` would run, prints whether it succeeded, and renders it to `out/tracker/n3_lab_000_111_seed0.mp4` with the reference, extended by the hold, as the ghost.
 
 A trial is one transition from rest: track the reference, then hold its target for 2 s plus a 10 s window. It succeeds when the plant never fails (the cart stays on the track, the state stays finite) and every link angle stays within 5 degrees of the target throughout the 10 s window.
 
-Results, 200 trials per figure, `full` realism, joint friction 0.02 (the low-friction hardware variant, `data/references_jf0.02`), on seed 1. The Tunables were tuned on seed 0 of these same cases, so these figures are not independent of the tuning:
+Results, 200 trials per figure, `full` realism, joint friction 0.02 (the low-friction hardware variant, `data/references_jf0.02`), on seed 1 (raw lines in the Task 5 report, "Fix round 1"). The Tunables were tuned on seed 0 of these same cases, so these figures are not independent of the tuning:
 
 | case | grade | joint friction | realism | rate (trials) | median settle |
 |---|---|---|---|---|---|
@@ -127,9 +127,9 @@ Results, 200 trials per figure, `full` realism, joint friction 0.02 (the low-fri
 | 2 links 11 to 00 | mid | 0.02 | full | 1.000 (200) | 0.00 s |
 | 3 links 000 to 111 | lab | 0.02 | full | 0.845 (200) | 0.00 s |
 | 3 links 111 to 000 | lab | 0.02 | full | 1.000 (200) | 0.00 s |
-| 3 links 010 to 101 | lab | 0.02 | full | 0.370 (200) | 0.00 s |
+| 3 links 010 to 101 | lab | 0.02 | full | 0.370 (200) | 0.01 s |
 
-The median settle time is the time after the reference ends until the links stay within the band; it is zero because the successful trials end the reference already inside it. At `ideal` and `nominal` all 200 trials succeed in every one of these cases (measured on seed 0 before the tuning for all five, and after it for the three-link ones).
+The median settle time is the time after the reference ends until the links stay within the band; it is 0.00 s in four cases (and 0.01 s in the last) because the successful trials end the reference already inside the band. At `ideal` and `nominal` all 200 trials succeed in every one of these cases (measured on seed 0 before the tuning for all five, and after it for the three-link ones).
 
 Wider look, three links 000 to 111, seed 0, 200 trials (reported, not asserted). The references for joint friction 0.05 and 0.1 come from the 0.02 library, the nearest one planned; 1.0 uses the default library:
 
@@ -142,14 +142,16 @@ Wider look, three links 000 to 111, seed 0, 200 trials (reported, not asserted).
 | lab | 0.1 (0.02) | 0.000 (200) | 0.000 (200) | 0.135 (200) | 0.00 s |
 | lab | 1.0 (1.0, default) | 0.000 (200) | 0.000 (200) | 0.000 (200) | none succeeded |
 
-At joint friction 0.1 the links stay up but hold up to 6 degrees off the target even on the nominal plant, so every trial misses the 5 degree band (probably joint Coulomb friction stopping the feedback short); `nominal+friction` and `full` reach 0.25 and 0.135, presumably the trials that draw lower friction. At 1.0 the plant fails within 2 s of the hand-over in every trial. On `mid` and `hobby` the parameter spread alone (5% and 10%) breaks the swing-up: 0.235 and 0.000 at `nominal+spread`.
+At joint friction 0.1 the links stay up but hold up to 6 degrees off the target even on the nominal plant, so every trial misses the 5 degree band (probably joint Coulomb friction stopping the feedback short); `nominal+friction` and `full` reach 0.25 and 0.135, presumably the trials that draw lower friction. At 1.0 no level succeeds: every one of the 200 trials fails as a plant failure, but when depends on the level. At `ideal`, `nominal` and `nominal+jitter` all 200 fail within 2 s after the reference ends. At `nominal+pushes` 181 fail in that window and 19 later; at `nominal+offsets` 176 and 24. At `nominal+spread` 64 fail during the reference, 135 in the window and 1 later; at `nominal+friction` 121 during the reference and 79 in the window; at `full` 129 during the reference and 71 in the window. On `mid` and `hobby` the parameter spread alone (5% and 10%) breaks the swing-up: 0.235 and 0.000 at `nominal+spread`.
 
 Limits of these figures:
 
-- The default joint friction (1.0) fails: at the nominal plant three links fall after the hand-over and two links cycle at about 7 degrees (pinned by tests). Every reliable figure above uses joint friction 0.02, a different piece of hardware from the default model.
+- The default joint friction (1.0) fails. Measured (table above, seed 0): at the nominal plant three links fail in all 200 trials, within 2 s after the reference ends; a test pins that three links fall there (`test_three_links_fall_at_default_joint_friction`). For two links, Task 3 measured a hold cycle of 0.11 to 0.14 rad (6 to 8 degrees) at default joint friction, outside the 5 degree band; `test_default_joint_friction_defeats_two_links` pins only that the success rate at `nominal` is below 0.5 (32 trials). Every reliable figure above uses joint friction 0.02, a different piece of hardware from the default model.
 - They are single transitions from rest, 200 trials each. Chained transitions and starts away from rest are not measured.
 - The tracker was tuned on these cases; there is no held-out set of transitions.
-- Two three-link `lab` cases stay below 95% at `full`. The time-varying gains along those references spike where a link whips over (a 0.01 rad link error asks for 3 to 4 times the motor's force limit), so the 2% parameter spread or the friction draw takes the links a few hundredths of a radian off the reference there, the command saturates and a link goes round a different way. Scaling the weights moves the spikes up and down together; it does not remove them.
+- Two three-link `lab` cases stay below 95% at `full`, and the cause differs by case. With the committed Tunables, at `nominal+spread` 000 to 111 reaches 0.895 and `nominal+friction` 1.000, so there only the parameter spread still breaks it (all 21 failures are plant failures within 2 s after the reference); 010 to 101 reaches 0.725 at `nominal+spread` and 0.380 at `nominal+friction`, so both do (nearly all failures during the reference).
+- What the failures look like was found by the implementer from stored trajectories of 32 `nominal+spread` trials at 000 to 111 (an analysis, not something a test pins), and with the original Tunables (Q_CART 0.05, Q_CART_RATE 0.5, R_FORCE 0.3): one link leaves the reference by more than 0.1 rad at about 1.5 s, where the time-varying gains peak, the command goes to the force limit in alternating directions and that link goes round the other way. The feedback force a 0.01 rad error in one link angle asks for, as a fraction of `f_max`, peaks along the reference at 3.66 (000 to 111, link 2, 1.44 s) and 4.15 (010 to 101, link 3, 1.65 s) with the original Tunables. With the committed ones it peaks at 0.79 (link 2, 1.46 s) and 0.95 (link 3, 1.62 s): below the force limit. So for the committed controller the saturation explanation is not established, and the cause of the remaining failures is not known; the stored-trajectory analysis was not repeated after the tuning.
+- The tuning tried 13 candidates (seed 0, 200 trials, the two cases above) that varied R_FORCE (0.03 to 3.0), Q_CART and Q_CART_RATE, Q_ANGLE and Q_ANGLE_RATE, and the observer noise (W_CART_RATE, W_ANGLE_RATE, W_FORCE), alone and in combination, each within a factor of 10 of its original value. The best (the committed one, Q_CART 0.2, Q_CART_RATE 2.0, R_FORCE 0.05) took the two cases from 0.600 and 0.190 to 0.875 and 0.325; none reached 0.95. Only R_FORCE was swept over a range alone, and the peak-to-hold ratio of the gains stayed about 2.5 over it. That is what was tried; whether other Tunable settings, per-grade noise values or other methods would reach 0.95 was not tested.
 - `planned` references and success on the nominal plant are not evidence about a real rig.
 
 ## Known limits of the model

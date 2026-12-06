@@ -1,7 +1,8 @@
 """Success of the classical tracker on one transition at each realism level.
 
-    python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200]
+    python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200] [--seed 0]
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --joint-friction 0.1
+    python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --seed 1 --levels full
 
 Prints one `summarize` line per level: ideal, nominal, the five single-effect levels (nominal
 plus one part of full: pushes, spread, friction, offsets, jitter) and full.  --joint-friction
@@ -44,6 +45,8 @@ def main():
     ap.add_argument("--target", required=True, help="e.g. 111")
     ap.add_argument("--trials", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS), metavar="LEVEL",
+                    help="levels to run, from: " + ", ".join(LEVELS) + " (default: all)")
     ap.add_argument("--joint-friction", type=float, default=LOW_JOINT_FRICTION,
                     help=f"joint Coulomb friction as a multiple of the default (default {LOW_JOINT_FRICTION})")
     args = ap.parse_args()
@@ -52,7 +55,7 @@ def main():
     ref_jf = nearest_planned(jf)
     print(f"n={args.n} {args.grade} {args.start}->{args.target} joint_friction={jf:g} "
           f"references={ref_jf:g} trials={args.trials} seed={args.seed}")
-    for level in LEVELS:
+    for level in args.levels:
         t0 = time.perf_counter()
         s = summarize(run_trials(args.n, args.grade, start, target, trials=args.trials, seed=args.seed,
                                  joint_friction=jf, realism=level, ref_joint_friction=ref_jf))
