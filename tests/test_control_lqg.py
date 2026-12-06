@@ -50,6 +50,6 @@ def test_terminal_cost_makes_the_hand_over_seamless():
 
 def test_cost_and_noise_values():
     Q, R = cost(1, 10.0); W, V = noise(1, 10.0, 2e-3, 2.5e-5, 2 * np.pi / 4096)
-    assert np.allclose(np.diag(Q), [400, 400, 4, 1, 1e-8]) and R == pytest.approx(1 / 9)
+    assert np.allclose(np.diag(Q), [25, 400, 0.25, 1, 1e-8]) and R == pytest.approx(4.0)
     assert np.allclose(np.sqrt(np.diag(W)), np.array([1e-6, 1e-6, 0.01, 0.05, 0.2]) * np.sqrt(2))
     assert np.allclose(np.sqrt(np.diag(V)), [1e-5, 2 * np.pi / 4096 / np.sqrt(12)])

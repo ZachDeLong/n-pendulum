@@ -3,9 +3,15 @@
 `run_trials` runs one transition of the reference library many times through `jax.vmap` of
 `env.rollout_reduce`: each trial tracks the reference, then holds its target for SETTLE_S +
 HOLD_S.  Nothing is stored per tick; a reducer keeps whether the plant ever failed, the worst
-link-angle error in the hold window (the last HOLD_S), the last tick a link was outside BAND
-and the peak cart excursion.  A trial succeeds when its plant never failed and its hold error
-is within BAND.  `summarize` turns the per-trial results into a few numbers.
+link-angle error in the hold window (the last HOLD_S), the last tick a link was outside BAND,
+the peak cart excursion and the tick the plant failed in.  A trial succeeds when its plant never
+failed and its hold error is within BAND.  `summarize` turns the per-trial results into a few
+numbers.
+
+Realism levels: "ideal", "nominal" and "full" (see `_conditions`), and five single-effect levels
+"nominal+<effect>" that add one part of "full" to "nominal" (see `trial_params`): "pushes",
+"spread", "friction", "offsets" and "jitter".  The design is built on the level's nominal
+parameters, never on a trial's draw.
 """
 
 import functools
@@ -19,7 +25,7 @@ import numpy as np
 from npend.control.model import delay_ticks
 from npend.control.tracker import Design, design, init_state, make_policy
 from npend.env import reset, rollout_reduce
-from npend.params import nominal, sample, uncertainty, variant_root
+from npend.params import LOW_JOINT_FRICTION, nominal, sample, uncertainty, variant_root
 from npend.planner.library import load
 from npend.planner.model import from_nominal
 
@@ -28,7 +34,11 @@ HOLD_S = 10.0               # s, the hold window
 BAND = math.radians(5)      # rad, largest link-angle error in the hold window of a success
 TRIALS = 1000
 
-REALISM = ("full", "nominal", "ideal")
+EFFECTS = ("pushes", "spread", "friction", "offsets", "jitter")
+REALISM = ("full", "nominal", "ideal") + tuple(f"nominal+{e}" for e in EFFECTS)
+_SPREAD = ("m_cart", "m", "l", "c", "J")                      # PhysParams fields of "spread"
+_FRICTION = ("b_joint", "mu_joint", "b_cart", "mu_cart")      # PhysParams fields of "friction"
+PLANNED_JOINT_FRICTION = (1.0, LOW_JOINT_FRICTION)            # variants with planned reference libraries
 
 
 class TrialStats(NamedTuple):     # one entry per trial
@@ -37,27 +47,50 @@ class TrialStats(NamedTuple):     # one entry per trial
     hold_err: np.ndarray          # rad: worst link-angle error in the hold window
     settle_s: np.ndarray          # s after the reference ends until the links are inside the band for good; inf if never
     track_use: np.ndarray         # peak |cart position| / track_half
+    fail_s: np.ndarray            # s from the trial start to the end of the tick the plant failed in; inf if never
+    ref_s: np.ndarray             # s, duration of the reference (the same for every trial)
 
 
 def _conditions(n: int, grade: str, joint_friction: float = 1.0, realism: str = "full"):
     """(cfg, p, hw) of a realism level: the variant's nominal parameters; for "nominal" without
-    pushes or timing jitter; for "ideal" also without delay, motor lag (1e-6 s) or quantization.
-    Encoder offsets stay zero (only `sample` draws them, in "full")."""
+    pushes or timing jitter; for "ideal" also without delay, motor lag (1e-6 s) or quantization;
+    for "nominal+pushes" and "nominal+jitter" the "nominal" ones with the grade's own pushes or
+    jitter back.  Encoder offsets stay zero (only `sample` draws them, see `trial_params`)."""
     if realism not in REALISM:
         raise ValueError(f"unknown realism {realism!r}; expected one of {REALISM}")
     cfg, p, hw = nominal(n, grade, joint_friction=joint_friction)
-    if realism in ("nominal", "ideal"):
-        hw = hw._replace(push_rate=jnp.zeros((), jnp.float64), jitter_steps=jnp.zeros((), jnp.int32))
+    if realism != "full":
+        quiet = hw._replace(push_rate=jnp.zeros((), jnp.float64), jitter_steps=jnp.zeros((), jnp.int32))
+        keep = {"nominal+pushes": ("push_rate", "push_scale"), "nominal+jitter": ("jitter_steps",)}.get(realism, ())
+        hw = quiet._replace(**{f: getattr(hw, f) for f in keep})
     if realism == "ideal":
         hw = hw._replace(delay_steps=jnp.zeros((), jnp.int32), tau_motor=jnp.asarray(1e-6, jnp.float64),
                          cart_res=jnp.zeros((), jnp.float64), enc_res=jnp.zeros((), jnp.float64))
     return cfg, p, hw
 
 
+def trial_params(realism: str, key, p, hw, frac: float):
+    """(p_i, hw_i) of one trial from the realism level's (p, hw) (see `_conditions`): for "full"
+    the whole `sample` draw; for "nominal+spread", "+friction" and "+offsets" only the named
+    fields of that same draw (masses, lengths, centres of mass and inertias; the four friction
+    coefficients; the encoder offsets); otherwise (p, hw) unchanged.  Pure, works under vmap."""
+    if realism not in REALISM:
+        raise ValueError(f"unknown realism {realism!r}; expected one of {REALISM}")
+    if realism not in ("full", "nominal+spread", "nominal+friction", "nominal+offsets"):
+        return p, hw
+    ps, hs = sample(key, p, hw, frac)
+    if realism == "full":
+        return ps, hs
+    if realism == "nominal+offsets":
+        return p, hw._replace(enc_offset=hs.enc_offset)
+    fields = _SPREAD if realism == "nominal+spread" else _FRICTION
+    return p._replace(**{f: getattr(ps, f) for f in fields}), hw
+
+
 @functools.cache
 def _batched(n: int, grade: str, joint_friction: float, realism: str, K: int):
-    """Jitted fn(z_ref, u_ff, K_fb, L, target, keys, s0) -> (failed, hold_err, last_out, track_use),
-    one entry per trial; one per (n, grade, joint_friction, realism, K)."""
+    """Jitted fn(z_ref, u_ff, K_fb, L, target, keys, s0) -> (failed, hold_err, last_out, track_use,
+    fail_tick), one entry per trial; one per (n, grade, joint_friction, realism, K)."""
     cfg, p, hw = _conditions(n, grade, joint_friction, realism)
     dt = cfg.control_dt
     S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
@@ -69,17 +102,19 @@ def _batched(n: int, grade: str, joint_friction: float, realism: str, K: int):
             policy = make_policy(n, grade, d, hw=hw, p=p)
 
         def one(key, s0_i):
-            p_i, hw_i = sample(key, p, hw, frac) if realism == "full" else (p, hw)
+            p_i, hw_i = trial_params(realism, key, p, hw, frac)
 
             def reduce(acc, t, s, ps, cmd):
-                failed, hold, last_out, peak = acc
+                failed, hold, last_out, peak, fail_t = acc
                 err = jnp.abs(s.x[1:n + 1] - target).max()
                 return (failed | s.failed,
                         jnp.where(t >= K + S, jnp.maximum(hold, err), hold),
                         jnp.where((t >= K) & (err > BAND), t, last_out),
-                        jnp.maximum(peak, jnp.abs(s.x[0]) / hw_i.track_half))
+                        jnp.maximum(peak, jnp.abs(s.x[0]) / hw_i.track_half),
+                        jnp.where(s.failed & ~failed, t, fail_t))
 
-            acc0 = (jnp.zeros((), bool), jnp.zeros(()), jnp.full((), -1, jnp.int32), jnp.zeros(()))
+            acc0 = (jnp.zeros((), bool), jnp.zeros(()), jnp.full((), -1, jnp.int32), jnp.zeros(()),
+                    jnp.full((), -1, jnp.int32))
             acc, _, _ = rollout_reduce(cfg, p_i, hw_i, s0_i, policy, init_state(d), K + S + H, acc0, reduce)
             return acc
 
@@ -88,19 +123,35 @@ def _batched(n: int, grade: str, joint_friction: float, realism: str, K: int):
     return jax.jit(run), S + H, dt
 
 
-def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: int = 0,
-               joint_friction: float = 1.0, realism: str = "full", d_edit=None) -> TrialStats:
-    """`trials` randomized runs of the variant's reference start -> target, each tracked and then
-    held for SETTLE_S + HOLD_S.  Trial i uses key i of `split(key(seed), trials)` for its
-    parameters ("full" only) and its plant.  The design is built on the realism level's nominal
-    hardware; `d_edit`, when given, edits it before the policy is built (for tests)."""
-    start, target = tuple(start), tuple(target)
+def trial_setup(n: int, grade: str, start, target, joint_friction: float = 1.0, realism: str = "full",
+                ref_joint_friction: float | None = None):
+    """(cfg, p, hw, ref, d) shared by every trial of `run_trials`: the realism level's nominal
+    conditions (`_conditions`), the reference start -> target from the library of the
+    `ref_joint_friction` variant (default: `joint_friction`'s own) and the design for it."""
     cfg, p, hw = _conditions(n, grade, joint_friction, realism)
-    model = from_nominal(n, grade, joint_friction=joint_friction)
-    ref = load(n, grade, variant_root(joint_friction), model=model).reference(start, target)
+    ref_jf = joint_friction if ref_joint_friction is None else ref_joint_friction
+    model = from_nominal(n, grade, joint_friction=ref_jf)
+    ref = load(n, grade, variant_root(ref_jf), model=model).reference(tuple(start), tuple(target))
     if not math.isclose(ref.control_dt, cfg.control_dt):
         raise ValueError(f"reference control_dt {ref.control_dt} != plant control_dt {cfg.control_dt}")
-    d = design(n, grade, ref, hw=hw, p=p)
+    return cfg, p, hw, ref, design(n, grade, ref, hw=hw, p=p)
+
+
+def nearest_planned(joint_friction: float) -> float:
+    """The joint friction, of those with a planned reference library, nearest `joint_friction`."""
+    return min(PLANNED_JOINT_FRICTION, key=lambda v: abs(v - joint_friction))
+
+
+def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: int = 0,
+               joint_friction: float = 1.0, realism: str = "full", d_edit=None,
+               ref_joint_friction: float | None = None) -> TrialStats:
+    """`trials` randomized runs of the variant's reference start -> target, each tracked and then
+    held for SETTLE_S + HOLD_S.  Trial i uses key i of `split(key(seed), trials)` for its
+    parameters (`trial_params`) and its plant.  The design is built on the realism level's nominal
+    hardware; `d_edit`, when given, edits it before the policy is built (for tests).
+    `ref_joint_friction` takes the reference from another variant's library (see `trial_setup`)."""
+    start, target = tuple(start), tuple(target)
+    cfg, p, hw, ref, d = trial_setup(n, grade, start, target, joint_friction, realism, ref_joint_friction)
     K, delay = d.n_ticks, d.delay
     if d_edit is not None:
         d = d_edit(d)
@@ -111,20 +162,27 @@ def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: in
     keys = jax.random.split(jax.random.key(seed), trials)
     s0 = jax.vmap(lambda k: reset(cfg, k, start))(keys)
     target_angles = jnp.asarray(ref.x[-1, 1:n + 1], dtype=jnp.float64)
-    failed, hold, last_out, peak = (np.asarray(a) for a in fn(d.z_ref, d.u_ff, d.K_fb, d.L, target_angles, keys, s0))
+    out = fn(d.z_ref, d.u_ff, d.K_fb, d.L, target_angles, keys, s0)
+    failed, hold, last_out, peak, fail_t = (np.asarray(a) for a in out)
 
     last_tick = K + tail - 1
     settle = np.where(last_out < K, 0.0, (last_out - K + 1) * dt)
     settle = np.where(failed | (last_out == last_tick), np.inf, settle)
+    fail_s = np.where(failed, (fail_t + 1) * dt, np.inf)
     return TrialStats(success=~failed & (hold <= BAND), failed=failed, hold_err=hold,
-                      settle_s=settle, track_use=peak)
+                      settle_s=settle, track_use=peak, fail_s=fail_s, ref_s=np.full(failed.shape, K * dt))
 
 
 def summarize(stats: TrialStats) -> dict:
     """rate (fraction successful), n, median_settle_s (successful trials; nan if none),
     failed_track (plant failed), failed_band (did not fail, hold error over BAND), worst_hold_deg
-    (largest hold error of trials that did not fail, degrees; nan if none), max_track_use."""
+    (largest hold error of trials that did not fail, degrees; nan if none), max_track_use, and
+    when the plant failures happened: fail_ref (during the reference), fail_settle (within
+    SETTLE_S after it), fail_hold (later)."""
     ok, alive = stats.success, ~stats.failed
+    eps = 1e-9                                       # s: the boundaries are whole ticks
+    in_ref = stats.failed & (stats.fail_s <= stats.ref_s + eps)
+    in_settle = stats.failed & ~in_ref & (stats.fail_s <= stats.ref_s + SETTLE_S + eps)
     return dict(
         rate=float(ok.mean()),
         n=int(ok.size),
@@ -133,4 +191,7 @@ def summarize(stats: TrialStats) -> dict:
         failed_band=int((alive & (stats.hold_err > BAND)).sum()),
         worst_hold_deg=float(np.degrees(stats.hold_err[alive].max())) if alive.any() else math.nan,
         max_track_use=float(stats.track_use.max()),
+        fail_ref=int(in_ref.sum()),
+        fail_settle=int(in_settle.sum()),
+        fail_hold=int((stats.failed & ~in_ref & ~in_settle).sum()),
     )

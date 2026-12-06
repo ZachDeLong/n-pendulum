@@ -1,0 +1,80 @@
+"""Render one full-realism tracker trial to MP4.
+
+    python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]
+
+Runs the trial `run_trials(..., trials=1, seed=seed, realism="full")` would run (the same
+parameter draw and plant key), stores its trajectory, prints whether it succeeded, and renders
+it with the reference, extended by the hold at its end, as the ghost.  The file is named like
+n3_lab_000_111_seed0.mp4 (with _jf<value>, e.g. n3_lab_000_111_jf1_seed0.mp4, when
+--joint-friction is not the default LOW_JOINT_FRICTION).  The reference comes from the nearest variant with a planned
+library.  Runs on the CPU unless JAX_PLATFORMS is set.
+"""
+
+import os
+
+os.environ.setdefault("JAX_PLATFORMS", "cpu")   # before anything imports JAX
+
+import argparse  # noqa: E402
+
+import jax  # noqa: E402
+import numpy as np  # noqa: E402
+
+from npend.control.evaluate import (BAND, HOLD_S, SETTLE_S, nearest_planned, trial_params,  # noqa: E402
+                                    trial_setup)
+from npend.control.tracker import init_state, make_policy  # noqa: E402
+from npend.env import reset, rollout  # noqa: E402
+from npend.params import LOW_JOINT_FRICTION, uncertainty  # noqa: E402
+from npend.render import render_mp4  # noqa: E402
+
+
+def config(text: str, n: int, what: str) -> tuple[int, ...]:
+    if len(text) != n or not set(text) <= {"0", "1"}:
+        raise SystemExit(f"--{what} {text!r} must be {n} digits of 0 and 1")
+    return tuple(int(c) for c in text)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--n", type=int, required=True, choices=[1, 2, 3])
+    ap.add_argument("--grade", required=True, choices=["lab", "mid", "hobby"])
+    ap.add_argument("--start", required=True, help="e.g. 000")
+    ap.add_argument("--target", required=True, help="e.g. 111")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", default="out/tracker")
+    ap.add_argument("--joint-friction", type=float, default=LOW_JOINT_FRICTION,
+                    help=f"joint Coulomb friction as a multiple of the default (default {LOW_JOINT_FRICTION})")
+    args = ap.parse_args()
+    n, grade, jf = args.n, args.grade, args.joint_friction
+    start, target = config(args.start, n, "start"), config(args.target, n, "target")
+
+    cfg, p, hw, ref, d = trial_setup(n, grade, start, target, jf, "full", nearest_planned(jf))
+    key = jax.random.split(jax.random.key(args.seed), 1)[0]           # trial 0 of run_trials(trials=1, seed)
+    p_i, hw_i = trial_params("full", key, p, hw, uncertainty(grade))
+    K, dt = d.n_ticks, cfg.control_dt
+    S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
+    policy = make_policy(n, grade, d, hw=hw, p=p)
+    tr, _, _ = rollout(cfg, p_i, hw_i, reset(cfg, key, start), policy, init_state(d), K + S + H)
+
+    x, failed = np.asarray(tr.x), np.asarray(tr.failed)
+    goal = np.asarray(ref.x[-1, 1:n + 1])
+    hold = np.abs(x[K + S + 1:, 1:n + 1] - goal).max()                # states after ticks K+S .. end
+    ok = not failed.any() and hold <= BAND
+    if failed.any():
+        t_fail = (int(np.argmax(failed)) + 1) * dt
+        phase = "reference" if t_fail <= K * dt + 1e-9 else "settle" if t_fail <= K * dt + SETTLE_S + 1e-9 else "hold"
+        what = f"plant failed at {t_fail:.3f} s ({phase}; reference ends at {K * dt:.2f} s)"
+    else:
+        what = f"worst hold error {np.degrees(hold):.2f} deg"
+    print(f"n={n} {grade} {args.start}->{args.target} joint_friction={jf:g} seed={args.seed}: "
+          f"{'success' if ok else 'FAILURE'}, {what}, peak track use "
+          f"{np.abs(x[:, 0]).max() / float(hw_i.track_half):.2f}")
+
+    ghost = np.concatenate([np.asarray(ref.x), np.repeat(np.asarray(ref.x[-1:]), S + H, axis=0)])
+    suffix = "" if jf == LOW_JOINT_FRICTION else f"_jf{jf:g}"
+    path = os.path.join(args.out, f"n{n}_{grade}_{args.start}_{args.target}{suffix}_seed{args.seed}.mp4")
+    render_mp4(p_i, x, path, dt, hw_i.track_half, ghost=ghost)
+    print(f"wrote {path}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,63 @@
+"""Success of the classical tracker on one transition at each realism level.
+
+    python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200]
+    python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --joint-friction 0.1
+
+Prints one `summarize` line per level: ideal, nominal, the five single-effect levels (nominal
+plus one part of full: pushes, spread, friction, offsets, jitter) and full.  --joint-friction
+picks the hardware variant (default LOW_JOINT_FRICTION); the reference comes from the nearest
+variant with a planned library, named in the first line.  Runs on the CPU unless JAX_PLATFORMS
+is set.
+"""
+
+import os
+
+os.environ.setdefault("JAX_PLATFORMS", "cpu")   # before anything imports JAX
+
+import argparse  # noqa: E402
+import time  # noqa: E402
+
+from npend.control.evaluate import EFFECTS, nearest_planned, run_trials, summarize  # noqa: E402
+from npend.params import LOW_JOINT_FRICTION  # noqa: E402
+
+LEVELS = ("ideal", "nominal") + tuple(f"nominal+{e}" for e in EFFECTS) + ("full",)
+
+
+def config(text: str, n: int, what: str) -> tuple[int, ...]:
+    if len(text) != n or not set(text) <= {"0", "1"}:
+        raise SystemExit(f"--{what} {text!r} must be {n} digits of 0 and 1")
+    return tuple(int(c) for c in text)
+
+
+def fmt(s: dict) -> str:
+    return (f"rate {s['rate']:.3f} of {s['n']}  median_settle {s['median_settle_s']:.2f} s  "
+            f"failed_track {s['failed_track']} (ref {s['fail_ref']}, settle {s['fail_settle']}, "
+            f"hold {s['fail_hold']})  failed_band {s['failed_band']}  "
+            f"worst_hold {s['worst_hold_deg']:.2f} deg  max_track_use {s['max_track_use']:.2f}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--n", type=int, required=True, choices=[1, 2, 3])
+    ap.add_argument("--grade", required=True, choices=["lab", "mid", "hobby"])
+    ap.add_argument("--start", required=True, help="e.g. 000")
+    ap.add_argument("--target", required=True, help="e.g. 111")
+    ap.add_argument("--trials", type=int, default=200)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--joint-friction", type=float, default=LOW_JOINT_FRICTION,
+                    help=f"joint Coulomb friction as a multiple of the default (default {LOW_JOINT_FRICTION})")
+    args = ap.parse_args()
+    start, target = config(args.start, args.n, "start"), config(args.target, args.n, "target")
+    jf = args.joint_friction
+    ref_jf = nearest_planned(jf)
+    print(f"n={args.n} {args.grade} {args.start}->{args.target} joint_friction={jf:g} "
+          f"references={ref_jf:g} trials={args.trials} seed={args.seed}")
+    for level in LEVELS:
+        t0 = time.perf_counter()
+        s = summarize(run_trials(args.n, args.grade, start, target, trials=args.trials, seed=args.seed,
+                                 joint_friction=jf, realism=level, ref_joint_friction=ref_jf))
+        print(f"{level:17s} {fmt(s)}  ({time.perf_counter() - t0:.0f} s)", flush=True)
+
+
+if __name__ == "__main__":
+    main()

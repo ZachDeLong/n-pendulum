@@ -8,12 +8,15 @@ import numpy as np
 from scipy.linalg import solve_discrete_are
 
 # error scales; cost weights are 1 / scale^2
-Q_CART = 0.05          # m
+Q_CART = 0.2           # m
 Q_ANGLE = 0.05         # rad
-Q_CART_RATE = 0.5      # m/s
+Q_CART_RATE = 2.0      # m/s
 Q_ANGLE_RATE = 1.0     # rad/s
 Q_FORCE = 1e3          # fraction of f_max (so the applied-force state is almost free)
-R_FORCE = 0.3          # fraction of f_max
+R_FORCE = 0.05         # fraction of f_max
+# Task 5 tuning (three links, lab, full realism): Q_CART 0.05 -> 0.2, Q_CART_RATE 0.5 -> 2.0 and
+# R_FORCE 0.3 -> 0.05 give the links priority over the cart and soften the feedback where the
+# time-varying gains spike; see the Task 5 report for the candidates tried.
 # process noise per tick, as standard deviations, scaled by sqrt(control_dt / 1e-3)
 W_POS = 1e-6           # m and rad
 W_CART_RATE = 0.01     # m/s

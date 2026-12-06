@@ -2,7 +2,7 @@
 
 A JAX simulator of an n-link pendulum on a cart (n = 1 to 3), with a hardware realism layer: friction, motor force limits and lag, command delay, quantized encoders and random pushes. It runs batched rollouts on the GPU and can render a rollout to video.
 
-The repository covers stage 1 (simulator and hardware realism layer) and stage 2 (a trajectory planner with reference libraries for every transition between the up and down configurations of the links). The design for the whole controller is in [docs/superpowers/specs/2026-12-04-pendulum-controller-design.md](docs/superpowers/specs/2026-12-04-pendulum-controller-design.md).
+The repository covers stage 1 (simulator and hardware realism layer) and stage 2 (a trajectory planner with reference libraries for every transition between the up and down configurations of the links), and a classical tracker that follows those references from encoder readings (stage 3a). The design for the whole controller is in [docs/superpowers/specs/2026-12-04-pendulum-controller-design.md](docs/superpowers/specs/2026-12-04-pendulum-controller-design.md).
 
 ## Setup and the `./dev` convention
 
@@ -105,6 +105,52 @@ The planner used these grade limits (cart acceleration and top speed): hobby 20 
 | 3 | 2.0 to 2.5 s | 2.0 to 4.0 s | 2.0 to 6.0 s |
 
 This passes the first stop point of the design spec: every three-link transition on the lab grade is planned or a hold.
+
+## Classical tracker
+
+The tracker (`npend.control`) follows a stored reference from the library and then holds its target. It sees only what a real rig would give it: the quantized encoder readings (cart position and relative joint angles), its own past commands, the reference and the grade's nominal parameters, never the true state or a trial's drawn parameters. Each tick a Kalman filter corrects its estimate of the state and of the applied motor force with the reading, and a predictor rolls that estimate forward across the command delay with the commands still in flight. The command is the reference's feedforward force minus a time-varying LQR gain times the predicted deviation from the reference; gains and filter gains are computed once on the host along the reference, linearized at nominal parameters, and the last row is the steady gain for the hold. Weights and noise levels are the Tunables in `src/npend/control/lqg.py`.
+
+Commands (run with `./dev`; both default to `--joint-friction 0.02` and run on the CPU unless `JAX_PLATFORMS` is set):
+
+    ./dev python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200] [--seed 0]
+    ./dev python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]
+
+`tracker_ladder.py` prints one line per realism level: `ideal` (no delay, motor lag or quantization, no pushes or jitter), `nominal` (the grade's hardware at nominal parameters, no pushes or jitter), five single-effect levels that add one part of `full` to `nominal` (`pushes`, `spread` of masses, lengths, centres of mass and inertias, `friction` coefficients times 0.5 to 2, encoder `offsets`, timing `jitter`), and `full` (all of them, drawn per trial). Each line gives the rate and when the plant failures happened: during the reference, within 2 s after it, or later. `demo_tracker.py` runs the trial that `run_trials(..., trials=1, seed=seed)` would run, prints whether it succeeded, and renders it to `out/tracker/n3_lab_000_111_seed0.mp4` with the reference, extended by the hold, as the ghost.
+
+A trial is one transition from rest: track the reference, then hold its target for 2 s plus a 10 s window. It succeeds when the plant never fails (the cart stays on the track, the state stays finite) and every link angle stays within 5 degrees of the target throughout the 10 s window.
+
+Results, 200 trials per figure, `full` realism, joint friction 0.02 (the low-friction hardware variant, `data/references_jf0.02`), on seed 1. The Tunables were tuned on seed 0 of these same cases, so these figures are not independent of the tuning:
+
+| case | grade | joint friction | realism | rate (trials) | median settle |
+|---|---|---|---|---|---|
+| 2 links 00 to 11 | mid | 0.02 | full | 0.970 (200) | 0.00 s |
+| 2 links 11 to 00 | mid | 0.02 | full | 1.000 (200) | 0.00 s |
+| 3 links 000 to 111 | lab | 0.02 | full | 0.845 (200) | 0.00 s |
+| 3 links 111 to 000 | lab | 0.02 | full | 1.000 (200) | 0.00 s |
+| 3 links 010 to 101 | lab | 0.02 | full | 0.370 (200) | 0.00 s |
+
+The median settle time is the time after the reference ends until the links stay within the band; it is zero because the successful trials end the reference already inside it. At `ideal` and `nominal` all 200 trials succeed in every one of these cases (measured on seed 0 before the tuning for all five, and after it for the three-link ones).
+
+Wider look, three links 000 to 111, seed 0, 200 trials (reported, not asserted). The references for joint friction 0.05 and 0.1 come from the 0.02 library, the nearest one planned; 1.0 uses the default library:
+
+| grade | joint friction (references) | ideal | nominal | full | median settle (full) |
+|---|---|---|---|---|---|
+| lab | 0.02 (0.02) | 1.000 (200) | 1.000 (200) | 0.875 (200) | 0.00 s |
+| mid | 0.02 (0.02) | 1.000 (200) | 1.000 (200) | 0.200 (200) | 0.00 s |
+| hobby | 0.02 (0.02) | 1.000 (200) | 1.000 (200) | 0.000 (200) | none succeeded |
+| lab | 0.05 (0.02) | 1.000 (200) | 1.000 (200) | 0.455 (200) | 0.00 s |
+| lab | 0.1 (0.02) | 0.000 (200) | 0.000 (200) | 0.135 (200) | 0.00 s |
+| lab | 1.0 (1.0, default) | 0.000 (200) | 0.000 (200) | 0.000 (200) | none succeeded |
+
+At joint friction 0.1 the links stay up but hold up to 6 degrees off the target even on the nominal plant, so every trial misses the 5 degree band (probably joint Coulomb friction stopping the feedback short); `nominal+friction` and `full` reach 0.25 and 0.135, presumably the trials that draw lower friction. At 1.0 the plant fails within 2 s of the hand-over in every trial. On `mid` and `hobby` the parameter spread alone (5% and 10%) breaks the swing-up: 0.235 and 0.000 at `nominal+spread`.
+
+Limits of these figures:
+
+- The default joint friction (1.0) fails: at the nominal plant three links fall after the hand-over and two links cycle at about 7 degrees (pinned by tests). Every reliable figure above uses joint friction 0.02, a different piece of hardware from the default model.
+- They are single transitions from rest, 200 trials each. Chained transitions and starts away from rest are not measured.
+- The tracker was tuned on these cases; there is no held-out set of transitions.
+- Two three-link `lab` cases stay below 95% at `full`. The time-varying gains along those references spike where a link whips over (a 0.01 rad link error asks for 3 to 4 times the motor's force limit), so the 2% parameter spread or the friction draw takes the links a few hundredths of a radian off the reference there, the command saturates and a link goes round a different way. Scaling the weights moves the spikes up and down together; it does not remove them.
+- `planned` references and success on the nominal plant are not evidence about a real rig.
 
 ## Known limits of the model
 
