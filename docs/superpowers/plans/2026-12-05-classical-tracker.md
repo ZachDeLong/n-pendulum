@@ -30,8 +30,9 @@ Claude's calls, made without Zach (he asked for continuous execution).
 1. **Controller form.** Time-varying LQR around the reference with a time-varying Kalman filter for the unmeasured velocities, both from the linearization along the reference; at the end of the reference the gains become the steady LQR and filter gains of the target equilibrium. This is the standard tracker the spec asks for and what the TU Wien triple-pendulum rig used.
 2. **Delay.** The command delay is handled by prediction: the estimate is rolled forward across the delay with the commands already issued, and feedback acts on that prediction. The delay is modelled as a whole number of control ticks (2, 2 and 1 for hobby, mid and lab); jitter is left to the feedback.
 3. **Motor lag.** The applied motor force is a state of the controller's model. The feedforward command is the planned force pre-compensated for the lag.
-4. **Coulomb friction** is left out of the linearization (as `npend.dynamics.linearize` does) and kept in the estimator's nonlinear prediction.
+4. **Coulomb friction** is left out of the linearization (as `npend.dynamics.linearize` does) and kept in the estimator's nonlinear prediction. Task 3 measured what this costs: against the default joint friction (1e-3 N m on links of 20 to 80 g) no linear hold design that was tried keeps three links up, and designs that include the friction slope are worse. See decision 7.
 5. **Scoring** happens inside the rollout (`rollout_reduce`), because 1,000 trials of 25,000 ticks do not fit in GPU memory as stored trajectories.
+7. **Joint friction is a hardware variant.** Found in Task 3: the default joint Coulomb friction can hold the light last link about 3° off vertical by itself, the hold then hunts with an amplitude many times that, and three links fall. The default is a starting value, not a measurement; a joint on small open ball bearings with a contactless encoder has roughly 1e-5 N m (Claude's estimate from the standard bearing-friction formula, unverified). So this plan adds a low-friction variant, `joint_friction = 0.02` (2e-5 N m), plans references for it, and demonstrates three links there. The default stays in `params.py` and is reported as failing; changing it is Zach's decision.
 6. **Scope.** This plan stops at single transitions. If the three-link tracker fails on `lab` after the bounded tuning step, the plan ends with a diagnosis of which realism effect breaks it.
 
 ## Tunables
@@ -336,9 +337,11 @@ class TrialStats(NamedTuple):     # one entry per trial
     track_use: np.ndarray         # peak |cart position| / track_half
 
 def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: int = 0,
-               root: str = "data/references", realism: str = "full", d_edit=None) -> TrialStats
+               joint_friction: float = 1.0, realism: str = "full", d_edit=None) -> TrialStats
 def summarize(stats: TrialStats) -> dict   # rate, n, median_settle_s, failed_track, failed_band, worst_hold_deg, max_track_use
 ```
+
+`joint_friction` selects the hardware variant (Task 6): the nominal parameters are `nominal(n, grade, joint_friction=...)`, for plant and controller alike, and the references come from `variant_root(joint_friction)`.
 
 Each trial: parameters from `sample(key_i, p, hw, uncertainty(grade))`, plant from `reset(cfg, key_i, start)`, policy from the nominal design, `K + (SETTLE_S + HOLD_S) / control_dt` ticks through `jax.vmap` of `rollout_reduce`. The reducer keeps: whether the plant ever failed; the worst link-angle error against the reference's final angles over the hold window (the last `HOLD_S`); the last tick at which a link was outside `BAND`; the peak cart excursion. `success = ~failed & (hold_err <= BAND)`. `realism` selects the trial conditions: `"full"` as above; `"nominal"` is nominal parameters with the grade's delay, lag and quantization but no pushes, jitter or encoder offset; `"ideal"` adds zero delay, a 1e-6 s motor lag and unquantized encoders (the design is then built for that hardware). `d_edit` edits the design, for tests.
 
@@ -371,8 +374,12 @@ def test_band_is_measured_against_the_reference_end():   # Review Focus 5
     assert st.success.all() and st.hold_err.max() < np.radians(1.0)
 
 def test_realism_levels_order():
-    ideal = summarize(run_trials(2, "mid", (0, 0), (1, 1), trials=32, realism="ideal"))
-    assert ideal["rate"] == 1.0 and ideal["worst_hold_deg"] < 0.5
+    ideal = summarize(run_trials(2, "mid", (0, 0), (1, 1), trials=32, realism="ideal", joint_friction=LOW_JOINT_FRICTION))
+    assert ideal["rate"] == 1.0 and ideal["worst_hold_deg"] < 1.0
+
+def test_default_joint_friction_defeats_two_links():      # pins the Task 3 finding
+    s = summarize(run_trials(2, "mid", (0, 0), (1, 1), trials=32, realism="nominal"))
+    assert s["rate"] < 0.5
 ```
 
 - [ ] **Step 2: Run them.** Expected: fail on import.
@@ -391,7 +398,7 @@ def test_realism_levels_order():
 
 **Interfaces:**
 - Consumes: `run_trials`, `summarize`, `design`, `make_policy`, `rollout`, `render_mp4`, `load`.
-- Produces: `scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200]`, printing one `summarize` line for each realism level `ideal`, `nominal`, `full`; `scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]`, which runs one `full` trial with stored trajectory, prints whether it succeeded, and renders it with the reference (extended by the hold) as the ghost to `out/tracker/n3_lab_000_111_seed0.mp4`.
+- Produces (both scripts take `--joint-friction`, default `LOW_JOINT_FRICTION`): `scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200]`, printing one `summarize` line for each realism level `ideal`, `nominal`, `full`; `scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]`, which runs one `full` trial with stored trajectory, prints whether it succeeded, and renders it with the reference (extended by the hold) as the ghost to `out/tracker/n3_lab_000_111_seed0.mp4`.
 
 - [ ] **Step 1: Add the slow tests** to `tests/test_control_evaluate.py`:
 
@@ -401,17 +408,94 @@ def test_realism_levels_order():
     (2, "mid", (0, 0), (1, 1)), (2, "mid", (1, 1), (0, 0)),
     (3, "lab", (0, 0, 0), (1, 1, 1)), (3, "lab", (1, 1, 1), (0, 0, 0)), (3, "lab", (0, 1, 0), (1, 0, 1))])
 def test_multi_link_transitions_are_reliable(n, grade, start, target):
-    s = summarize(run_trials(n, grade, start, target, trials=200))
+    s = summarize(run_trials(n, grade, start, target, trials=200, joint_friction=LOW_JOINT_FRICTION))
     assert s["rate"] >= 0.95, s
 ```
 
 - [ ] **Step 2: Write the two scripts** and run the ladder for the five cases above. Record every line in the report.
 - [ ] **Step 3: Tune, once, if a case is below 0.95 at `full`.** Use the ladder to see which level breaks it. Allowed changes, each recorded with before and after values and the ladder lines that justify it: any Tunable in `lqg.py` by up to a factor of 10 either way; per-grade values for the noise Tunables. Not allowed: changing `SETTLE_S`, `HOLD_S`, `BAND`, the trial conditions or the references. The one-link and stability tests of Tasks 2 to 4 must still pass afterwards (update `test_cost_and_noise_values` to the new numbers).
 - [ ] **Step 4: Run the slow tests and the whole suite.** Expected: all pass. If a three-link `lab` case is still below 0.95, do not weaken the test: mark the outcome in the report with the three ladder lines per case and the failure split, and stop with status DONE_WITH_CONCERNS. That is a finding about the hardware grade or the method.
-- [ ] **Step 5: Wider look.** Run the ladder (200 trials) for the three-link all-down to all-up transition on `mid` and `hobby` too. These are reported, not asserted.
+- [ ] **Step 5: Wider look.** Run the ladder (200 trials) for the three-link all-down to all-up transition on `mid` and `hobby` too, and on `lab` with `--joint-friction` 0.05, 0.1 and 1.0 (the references for those come from the nearest planned variant: 0.02 for 0.05 and 0.1, the default library for 1.0; say so in the table). These are reported, not asserted.
 - [ ] **Step 6: Render demonstrations.** `./dev python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111`, the reverse, and one on each of `mid` and `hobby`. Record which succeeded.
 - [ ] **Step 7: README.** Add a "Classical tracker" section: what the controller sees and how it works in five sentences, the commands, the success definition, and a table of the measured rates (case, grade, realism level, rate, median settle time). State the limits: single transitions from rest only, 200 trials per figure, tuned on these cases.
 - [ ] **Step 8: Commit.** `git add -A && git commit -m "feat: three-link tracking under hardware realism, ladder and demo"`
+
+---
+
+### Task 6: Joint friction as a hardware variant, and low-friction references
+
+Run after Task 3 and before Task 4.
+
+**Files:**
+- Modify: `src/npend/params.py`, `src/npend/planner/model.py`, `src/npend/planner/batch.py`, `scripts/plan_all.py`, `scripts/render_plans.py`
+- Create: `data/references_jf0.02/` (outputs of the run)
+- Test: `tests/test_params.py`, `tests/test_planner_model.py`, `tests/test_planner_batch.py`, `tests/test_control_tracker.py`
+
+**Interfaces:**
+- Produces:
+
+```python
+# npend/params.py
+LOW_JOINT_FRICTION = 0.02
+def nominal(n, grade, length_scale=1.0, joint_friction=1.0)      # joint_friction scales the default mu_joint; must be >= 0
+def variant_root(joint_friction: float = 1.0) -> str             # "data/references" for 1.0, else f"data/references_jf{joint_friction:g}"
+# npend/planner/model.py
+def from_nominal(n, grade, length_scale=1.0, joint_friction=1.0) -> PlanModel
+# npend/planner/batch.py: plan_group and plan_all take joint_friction=1.0 and build their model from it;
+# when root / run_dir are left at their defaults they become variant_root(joint_friction) and "out/plan_runs" + the same suffix
+```
+
+`scripts/plan_all.py` and `scripts/render_plans.py` take `--joint-friction` (default 1.0); the render script writes to `out/plans` plus the same suffix. Nothing about the default variant changes: `nominal(n, grade)` returns what it did, and the committed `data/references/` still loads.
+
+- [ ] **Step 1: Write the failing tests.**
+
+```python
+# tests/test_params.py
+def test_joint_friction_variant():
+    assert jnp.allclose(nominal(3, "mid", joint_friction=LOW_JOINT_FRICTION)[1].mu_joint, 2e-5)
+    assert jnp.allclose(nominal(3, "mid")[1].mu_joint, 1e-3) and LOW_JOINT_FRICTION == 0.02
+    assert variant_root() == "data/references" and variant_root(0.02) == "data/references_jf0.02"
+    with pytest.raises(ValueError): nominal(3, "mid", joint_friction=-1.0)
+
+# tests/test_planner_model.py
+def test_from_nominal_joint_friction():
+    m = from_nominal(2, "lab", joint_friction=0.02)
+    assert m.mu_joint == pytest.approx((2e-5, 2e-5)) and from_nominal(2, "lab").mu_joint == pytest.approx((1e-3, 1e-3))
+
+# tests/test_planner_batch.py
+def test_variant_group_is_planned_for_its_own_model(tmp_path):
+    args = dict(workers=1, run_dir=str(tmp_path / "run"), root=str(tmp_path / "ref"))
+    plan_group(1, "hobby", joint_friction=0.02, **args)
+    low = from_nominal(1, "hobby", joint_friction=0.02)
+    assert load(1, "hobby", str(tmp_path / "ref"), model=low).reference((0,), (1,)).f.shape[0] > 0
+    with pytest.raises(ValueError, match="mu_joint"): load(1, "hobby", str(tmp_path / "ref"))
+```
+
+- [ ] **Step 2: Run them, implement, run them again.** Expected: the three new tests pass and nothing else changes.
+- [ ] **Step 3: Commit the code.** `git add -A && git commit -m "feat: joint friction as a hardware variant"`
+- [ ] **Step 4: Plan the low-friction variant, in the background.** Run: `./dev python -u scripts/plan_all.py --n 1 2 3 --joint-friction 0.02 2>&1 | tee out/plan_jf0.02.log`. About half an hour. Record every group line and the stop-point sentence. If a three-link `lab` transition is not planned, report it; do not tune.
+- [ ] **Step 5: Add the three-link tracker tests** to `tests/test_control_tracker.py`, replacing the old slow test. Both use the quiet `lab` plant, all-down to all-up, reference plus 10 s; `low = nominal(3, "lab", joint_friction=LOW_JOINT_FRICTION)[1]` is passed as `p` to plant, `design` and `make_policy`, with the reference from `load(3, "lab", variant_root(LOW_JOINT_FRICTION), model=from_nominal(3, "lab", joint_friction=LOW_JOINT_FRICTION))`.
+
+```python
+@pytest.mark.slow
+def test_three_links_track_and_hold_with_low_joint_friction():
+    ref, d, tr = run_low(3, "lab", (0, 0, 0), (1, 1, 1), extra_s=10.0)
+    hold = jnp.abs(tr.x[-20000:, 1:4] - ref.x[-1, 1:4])
+    assert not tr.failed.any() and hold.max() < jnp.radians(2.0) and jnp.abs(tr.x[-20000:, 0]).max() < 0.1
+
+@pytest.mark.slow
+def test_three_links_fall_at_default_joint_friction():
+    # Pins a finding of this stage, measured in Task 3. If a controller is found that holds here, update this test; do not delete it.
+    ref, d, tr = run(3, "lab", (0, 0, 0), (1, 1, 1), extra_s=10.0)
+    assert tr.failed.any() or jnp.abs(tr.x[-1, 1:4] - ref.x[-1, 1:4]).max() > jnp.radians(20)
+
+def test_two_links_hold_with_low_joint_friction():
+    ref, d, tr = run_low(2, "mid", (0, 0), (1, 1), extra_s=5.0)
+    assert not tr.failed.any() and jnp.abs(tr.x[-2000:, 1:3] - ref.x[-1, 1:3]).max() < jnp.radians(1.0)
+```
+
+- [ ] **Step 6: Run them, the slow tests and the whole suite.** If the low-friction three-link test fails, report the measured hold errors and the time of failure and stop; do not change `LOW_JOINT_FRICTION` or the thresholds.
+- [ ] **Step 7: Commit the data and tests.** `git add -A && git commit -m "feat: low-joint-friction reference libraries, three-link tracking tests"`. `data/references_jf0.02/` is committed.
 
 ---
 
