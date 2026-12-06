@@ -1,3 +1,5 @@
+import functools
+
 import jax
 import jax.numpy as jnp
 import pytest
@@ -5,8 +7,9 @@ import pytest
 import npend  # noqa: F401  (enables float64)
 from npend.control.tracker import design, init_state, make_policy
 from npend.env import reset, rollout, rollout_reduce
-from npend.params import G, nominal
+from npend.params import LOW_JOINT_FRICTION, G, nominal, variant_root
 from npend.planner.library import load
+from npend.planner.model import from_nominal
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -15,13 +18,15 @@ def quiet(hw):
     return hw._replace(push_rate=jnp.array(0.0), jitter_steps=jnp.int32(0))
 
 
-def run(n, grade, start, target, hw_edit=quiet, extra_s=3.0, d_edit=None, p_edit=None):
-    """Track the committed reference start -> target, then hold for extra_s.  Plant and controller
-    share the parameters: nominal, edited by hw_edit and p_edit."""
-    cfg, p, hw = nominal(n, grade); hw = hw_edit(hw)
+def run(n, grade, start, target, hw_edit=quiet, extra_s=3.0, d_edit=None, p_edit=None, joint_friction=1.0):
+    """Track the committed reference start -> target of the joint-friction variant, then hold for
+    extra_s.  Plant and controller share the parameters: the variant's nominal, edited by hw_edit
+    and p_edit."""
+    cfg, p, hw = nominal(n, grade, joint_friction=joint_friction); hw = hw_edit(hw)
     if p_edit is not None:
         p = p_edit(p)
-    ref = load(n, grade).reference(start, target)
+    model = from_nominal(n, grade, joint_friction=joint_friction)
+    ref = load(n, grade, variant_root(joint_friction), model=model).reference(start, target)
     d = design(n, grade, ref, hw=hw, p=p)
     if d_edit is not None:
         d = d_edit(d)
@@ -29,6 +34,9 @@ def run(n, grade, start, target, hw_edit=quiet, extra_s=3.0, d_edit=None, p_edit
     n_ticks = d.n_ticks + int(round(extra_s / ref.control_dt))
     tr, _, _ = rollout(cfg, p, hw, reset(cfg, jax.random.key(0), start), policy, init_state(d), n_ticks)
     return ref, d, tr
+
+
+run_low = functools.partial(run, joint_friction=LOW_JOINT_FRICTION)   # the low-joint-friction variant
 
 
 def test_design_tables():
@@ -70,3 +78,22 @@ def test_estimate_follows_the_true_state():
     acc, _, _ = rollout_reduce(cfg, p, hw, reset(cfg, jax.random.key(0), (0, 0)), policy, init_state(d),
                                d.n_ticks + 2000, jnp.zeros(6), worst)
     assert acc[:3].max() < 5e-3 and acc[3:].max() < 0.3
+
+
+@pytest.mark.slow
+def test_three_links_track_and_hold_with_low_joint_friction():
+    ref, d, tr = run_low(3, "lab", (0, 0, 0), (1, 1, 1), extra_s=10.0)
+    hold = jnp.abs(tr.x[-20000:, 1:4] - ref.x[-1, 1:4])
+    assert not tr.failed.any() and hold.max() < jnp.radians(2.0) and jnp.abs(tr.x[-20000:, 0]).max() < 0.1
+
+
+@pytest.mark.slow
+def test_three_links_fall_at_default_joint_friction():
+    # Pins a finding of this stage, measured in Task 3. If a controller is found that holds here, update this test; do not delete it.
+    ref, d, tr = run(3, "lab", (0, 0, 0), (1, 1, 1), extra_s=10.0)
+    assert tr.failed.any() or jnp.abs(tr.x[-1, 1:4] - ref.x[-1, 1:4]).max() > jnp.radians(20)
+
+
+def test_two_links_hold_with_low_joint_friction():
+    ref, d, tr = run_low(2, "mid", (0, 0), (1, 1), extra_s=5.0)
+    assert not tr.failed.any() and jnp.abs(tr.x[-2000:, 1:3] - ref.x[-1, 1:3]).max() < jnp.radians(1.0)
