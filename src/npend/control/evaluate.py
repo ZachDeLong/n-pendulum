@@ -41,6 +41,8 @@ REALISM = ("full", "nominal", "ideal") + tuple(f"nominal+{e}" for e in EFFECTS)
 _SPREAD = ("m_cart", "m", "l", "c", "J")                      # PhysParams fields of "spread"
 _FRICTION = ("b_joint", "mu_joint", "b_cart", "mu_cart")      # PhysParams fields of "friction"
 # (joint_friction, last_tip_mass) of the variants with planned reference libraries
+# Design B's three-link libraries are partial (lab: 59 of 64 transitions; mid: only 000->111; hobby:
+# none), so run_trials with design B fails with a file or key error on those three-link grades.
 PLANNED_VARIANTS = ((1.0, 0.0), (LOW_JOINT_FRICTION, 0.0), (DESIGN_B["joint_friction"], DESIGN_B["last_tip_mass"]))
 
 

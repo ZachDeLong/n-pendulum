@@ -33,7 +33,7 @@ Design B's planning is not complete. What is planned, from the planning logs (`o
 
 Three links on `hobby`: one attempt at 000→111 (`plan_all.py --n 3 --grades hobby --only 000_111 --joint-friction 0.3 --last-tip-mass 0.3 --workers 6`, log `out/plan_design_b.hobby.log`) reached "pass 1: unverified, T 3.0 s, 1972.7 s" (the optimizer found a 3.0 s motion that the simulator's replay did not confirm) and was stopped by the controller during pass 2. No library was saved for three links on `hobby` (the batch writes a group's library only when the group finishes), so there is no reference and no measurement there; the pass-1 run file stays in `out/plan_runs_jf0.3_tip0.3/n3_hobby/000_111.pkl`, which is not committed. That `unverified` is a pass-1 status, not a final one: the later passes (a second attempt and a limit probe) never ran, so it says nothing about whether the transition can be planned.
 
-The five missing three-link `lab` transitions have no status: their planning runs were stopped before they finished (with 12 workers WSL failed once on these long solves; single solves took up to 21 minutes, against 7 minutes on 12 workers for the whole three-link `lab` group of the default model), so they are neither `not_found` nor any other result. Every three-link `lab` transition that did finish is `planned` or a hold; none came back `not_found`, `unverified` or `full_limits_only`. Three-link `lab` durations range from 2.0 to 4.0 s (2.5 to 3.0 s for the low-friction variant).
+The five missing three-link `lab` transitions have no status: their planning runs were stopped before they finished (with 12 workers WSL failed once on these long solves; single solves took up to 21 minutes, against 7 minutes on 12 workers for the whole three-link `lab` group of the default model (README, Trajectory planner)), so they are neither `not_found` nor any other result. Every three-link `lab` transition that did finish is `planned` or a hold; none came back `not_found`, `unverified` or `full_limits_only`. Three-link `lab` durations range from 2.0 to 4.0 s (2.5 s for every low-friction three-link `lab` transition).
 
 Durations of the motions measured below, design B against the low-friction variant (`data/references_jf0.02/feasibility.md`), with the net half-turns of each link (`net`):
 
@@ -94,7 +94,7 @@ On the nominal plant (one run) design B holds 0.76°, 0.00° and 0.37° off the 
 
 `full`, 200 trials, seed 1: **0.095**. 164 plant failures (66 during the reference, 98 within 2 s after it) and 17 band failures. The 19 successful trials hold with a median worst link error of 3.50° (90th percentile 4.28°), and their cart peaks at a median 0.259 m and at most 0.496 m from the centre in the hold window (of a 0.75 m half-track) and ends up to 0.381 m off centre, moving at up to 0.308 m/s. The low-friction variant reaches 0.200 on the same transition and grade (`full`, 200 trials, seed 0, `task-5-report.md`); no seed-1 figure exists for it. Only `full` was measured on `mid`; no single-effect levels.
 
-Not measured on `hobby`: design B has no three-link `hobby` reference (above). The low-friction variant reaches 0.000 there (seed 0).
+Not measured on `hobby`: design B has no three-link `hobby` reference (above). The low-friction variant reaches 0.000 there (seed 0; the `hobby` `full` success rate for three links 000 to 111, in `docs/reports/stage-3a/task-5-report.md` and the README's "Wider look" table).
 
 ## Demonstrations
 
