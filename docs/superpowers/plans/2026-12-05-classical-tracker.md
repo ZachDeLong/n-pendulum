@@ -198,8 +198,8 @@ def test_steady_gains_stabilize(n, grade, config):
 
 def test_along_a_constant_system_converges_to_steady():
     A, B, C, Q, R, W, V = eq_system(2, "mid", (1, 1)); K, L, P = steady(A, B, C, Q, R, W, V)
-    Ks = lqr_along([A] * 3000, [B] * 3000, Q, R, np.zeros_like(P))
-    Ls = kalman_along([A] * 3000, C, W, V, np.eye(len(A)) * 1e-2)
+    Ks = lqr_along([A] * 10000, [B] * 10000, Q, R, np.zeros_like(P))   # the slowest closed-loop mode has radius 0.998
+    Ls = kalman_along([A] * 10000, C, W, V, np.eye(len(A)) * 1e-2)
     assert np.allclose(Ks[0], K, rtol=1e-6) and np.allclose(Ls[-1], L, rtol=1e-6)
     assert not np.allclose(Ks[-1], K, rtol=1e-2)          # the last gains still feel P_end = 0
 
