@@ -4,7 +4,7 @@ import pytest
 
 import npend  # noqa: F401  (enables float64)
 from npend.dynamics import equilibrium
-from npend.env import ZERO_POLICY, batch_rollout, reset, rollout
+from npend.env import ZERO_POLICY, batch_rollout, reset, rollout, rollout_reduce
 from npend.params import nominal, sample, uncertainty
 from npend.realism import observe, plant_init
 
@@ -135,3 +135,14 @@ def test_reset_checks_config_length_and_offsets_every_link():
     s = reset(cfg, jax.random.key(0), (1, 0, 1), cart_x=0.2, angle_offset=0.01)
     want = jnp.array([0.2, 0.01, jnp.pi + 0.01, 0.01, 0, 0, 0, 0])
     assert jnp.allclose(s.x, want, rtol=0, atol=1e-15)
+
+
+def test_rollout_reduce_matches_rollout():
+    cfg, p, hw = nominal(2, "mid"); s0 = reset(cfg, jax.random.key(1), (1, 1), angle_offset=1e-3)
+    policy = lambda ps, y, t: (ps + 1, 0.1 * jnp.sin(0.01 * t))
+    tr, s_end, ps_end = rollout(cfg, p, hw, s0, policy, 0, 500)
+    acc0 = (jnp.zeros(()), jnp.zeros((), bool))
+    red = lambda acc, t, s, ps, cmd: (jnp.maximum(acc[0], jnp.abs(s.x[1])), acc[1] | s.failed)
+    acc, s2, ps2 = rollout_reduce(cfg, p, hw, s0, policy, 0, 500, acc0, red)
+    assert jnp.allclose(acc[0], jnp.abs(tr.x[1:, 1]).max()) and bool(acc[1]) == bool(tr.failed.any())
+    assert jnp.array_equal(s2.x, s_end.x) and ps2 == ps_end == 500

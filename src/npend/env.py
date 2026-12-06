@@ -69,6 +69,26 @@ def rollout(cfg: SimConfig, p, hw, s0: PlantState, policy, pstate0: PolicyState,
     return Trajectory(x=x, y=y, cmd=cmds, f_applied=fs, failed=failed), s_end, ps_end
 
 
+def rollout_reduce(cfg: SimConfig, p, hw, s0: PlantState, policy, pstate0: PolicyState,
+                   n_ticks: int, acc0, reduce) -> tuple[Any, PlantState, PolicyState]:
+    """`rollout` that stores nothing per tick and carries only a running summary `acc`.
+
+    After each tick, `acc = reduce(acc, t, s, ps, cmd)` with the plant state `s` and policy
+    state `ps` after tick t and the command `cmd` (float64 scalar) sent to the plant.
+    Returns the final `acc`, plant state and policy state."""
+    def tick(carry, t):
+        s, ps, y, acc = carry
+        ps, cmd = policy(ps, y, t)
+        cmd = jnp.asarray(cmd, dtype=jnp.float64).reshape(())
+        s, y = plant_step(cfg, p, hw, s, cmd)
+        return (s, ps, y, reduce(acc, t, s, ps, cmd)), None
+
+    carry0 = (s0, pstate0, observe(hw, s0.x), acc0)
+    (s_end, ps_end, _, acc), _ = jax.lax.scan(
+        tick, carry0, jnp.arange(n_ticks, dtype=jnp.int32))
+    return acc, s_end, ps_end
+
+
 def batch_rollout(cfg: SimConfig, p_b, hw_b, s0_b, policy, pstate0: PolicyState, n_ticks: int,
                   batched_pstate: bool = False) -> tuple[Trajectory, PlantState, PolicyState]:
     """`rollout` over a leading batch axis on p_b, hw_b and s0_b; every result has one too.
