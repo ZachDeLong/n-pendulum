@@ -1,0 +1,83 @@
+"""Feedback and observer gains for the classical tracker (host side, NumPy float64).
+
+The control is u = u_ff - K (z - z_ref); the filter is predict-then-correct with gain
+L = S C^T (C S C^T + V)^-1, where S is the covariance of the prediction.
+"""
+
+import numpy as np
+from scipy.linalg import solve_discrete_are
+
+# error scales; cost weights are 1 / scale^2
+Q_CART = 0.05          # m
+Q_ANGLE = 0.05         # rad
+Q_CART_RATE = 0.5      # m/s
+Q_ANGLE_RATE = 1.0     # rad/s
+Q_FORCE = 1e3          # fraction of f_max (so the applied-force state is almost free)
+R_FORCE = 0.3          # fraction of f_max
+# process noise per tick, as standard deviations, scaled by sqrt(control_dt / 1e-3)
+W_POS = 1e-6           # m and rad
+W_CART_RATE = 0.01     # m/s
+W_ANGLE_RATE = 0.05    # rad/s
+W_FORCE = 0.02         # fraction of f_max
+V_FLOOR = 1e-5         # m and rad, floor on the measurement standard deviation (resolution / sqrt(12))
+
+
+def cost(n: int, f_max: float) -> tuple[np.ndarray, float]:
+    """Diagonal state cost Q (2n+3, 2n+3) and scalar input cost R."""
+    scales = np.concatenate([[Q_CART], np.full(n, Q_ANGLE), [Q_CART_RATE], np.full(n, Q_ANGLE_RATE), [Q_FORCE * f_max]])
+    return np.diag(1.0 / scales**2), 1.0 / (R_FORCE * f_max) ** 2
+
+
+def noise(n: int, f_max: float, control_dt: float, cart_res: float, enc_res: float) -> tuple[np.ndarray, np.ndarray]:
+    """Process noise covariance W (2n+3, 2n+3) and measurement noise covariance V (n+1, n+1), both diagonal."""
+    std = np.concatenate([np.full(n + 1, W_POS), [W_CART_RATE], np.full(n, W_ANGLE_RATE), [W_FORCE * f_max]])
+    W = np.diag(std**2 * (control_dt / 1e-3))
+    v_std = np.maximum(np.concatenate([[cart_res], np.full(n, enc_res)]) / np.sqrt(12.0), V_FLOOR)
+    return W, np.diag(v_std**2)
+
+
+def _sym(M: np.ndarray) -> np.ndarray:
+    return 0.5 * (M + M.T)
+
+
+def steady_filter_cov(A, C, W, V) -> np.ndarray:
+    """Steady-state covariance S of the filter's prediction."""
+    return _sym(solve_discrete_are(np.asarray(A).T, np.asarray(C).T, W, V))
+
+
+def steady(A, B, C, Q, R, W, V) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Steady LQR gain K (2n+3,), Kalman gain L (2n+3, n+1) and control Riccati solution P."""
+    A, B, C = np.asarray(A, dtype=np.float64), np.asarray(B, dtype=np.float64), np.asarray(C, dtype=np.float64)
+    P = _sym(solve_discrete_are(A, B[:, None], Q, np.array([[R]])))
+    K = (B @ P @ A) / (R + B @ P @ B)
+    S = steady_filter_cov(A, C, W, V)
+    L = S @ C.T @ np.linalg.inv(C @ S @ C.T + V)
+    return K, L, P
+
+
+def lqr_along(As, Bs, Q, R, P_end) -> np.ndarray:
+    """Backward Riccati along K ticks; K_k uses the P of tick k + 1 (the last uses P_end). Returns (K, 2n+3)."""
+    P = np.asarray(P_end, dtype=np.float64)
+    Ks = np.zeros((len(As), P.shape[0]))
+    for k in range(len(As) - 1, -1, -1):
+        A, B = np.asarray(As[k], dtype=np.float64), np.asarray(Bs[k], dtype=np.float64)
+        PB = P @ B
+        K = (A.T @ PB) / (R + B @ PB)
+        Ks[k] = K
+        P = _sym(Q + A.T @ P @ A - np.outer(A.T @ PB, K))
+    return Ks
+
+
+def kalman_along(As, C, W, V, S0) -> np.ndarray:
+    """Forward Riccati from prediction covariance S0; returns the K + 1 gains of ticks 0 .. K, (K+1, 2n+3, n+1)."""
+    C = np.asarray(C, dtype=np.float64)
+    S = np.asarray(S0, dtype=np.float64)
+    I = np.eye(S.shape[0])
+    Ls = np.zeros((len(As) + 1, S.shape[0], C.shape[0]))
+    for k in range(len(As) + 1):
+        L = S @ C.T @ np.linalg.inv(C @ S @ C.T + V)
+        Ls[k] = L
+        if k < len(As):
+            A = np.asarray(As[k], dtype=np.float64)
+            S = _sym(A @ ((I - L @ C) @ S) @ A.T + W)
+    return Ls
