@@ -32,7 +32,7 @@ import signal
 import time
 from collections.abc import Callable, Sequence
 
-from npend.params import variant_root, variant_suffix
+from npend.params import MU_JOINT, variant_root, variant_suffix
 from npend.planner.library import (STATUS_ORDER, USABLE, Library, feasibility_markdown, load,
                                    result_meta, save, transition_id)
 from npend.planner.model import PlanModel, from_nominal
@@ -446,13 +446,19 @@ def stored_libraries(root: str | None = None, joint_friction: float = 1.0) -> li
 
 def write_feasibility(root: str | None = None, joint_friction: float = 1.0) -> list[Library]:
     """`feasibility.md` and `feasibility.json` under `root` (default `variant_root(joint_friction)`),
-    from every library stored there for that joint-friction variant; returns them."""
+    from every library stored there for that joint-friction variant; returns them.
+
+    For a variant other than the default, each JSON entry also carries `joint_friction` and
+    `mu_joint` (N m per joint); the default table is written as before.
+    """
     root = variant_root(joint_friction) if root is None else root
     libraries = stored_libraries(root, joint_friction)
     os.makedirs(root, exist_ok=True)
     with open(os.path.join(root, "feasibility.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(feasibility_markdown(libraries, joint_friction))
-    table = [{"n": lib.n, "grade": lib.grade,
+    variant = {} if joint_friction == 1.0 else {"joint_friction": joint_friction,
+                                                "mu_joint": MU_JOINT * joint_friction}
+    table = [{"n": lib.n, "grade": lib.grade, **variant,
               "results": {transition_id(*k): result_meta(r) for k, r in lib.results.items()}}
              for lib in libraries]
     with open(os.path.join(root, "feasibility.json"), "w", encoding="utf-8", newline="\n") as fh:

@@ -2,6 +2,8 @@
  {
   "n": 1,
   "grade": "lab",
+  "joint_friction": 0.02,
+  "mu_joint": 2e-05,
   "results": {
    "0_0": {
     "start": [
@@ -210,6 +212,8 @@
  {
   "n": 1,
   "grade": "mid",
+  "joint_friction": 0.02,
+  "mu_joint": 2e-05,
   "results": {
    "0_0": {
     "start": [
@@ -418,6 +422,8 @@
  {
   "n": 1,
   "grade": "hobby",
+  "joint_friction": 0.02,
+  "mu_joint": 2e-05,
   "results": {
    "0_0": {
     "start": [
@@ -662,6 +668,8 @@
  {
   "n": 2,
   "grade": "lab",
+  "joint_friction": 0.02,
+  "mu_joint": 2e-05,
   "results": {
    "00_00": {
     "start": [
@@ -1800,6 +1808,8 @@
  {
   "n": 2,
   "grade": "mid",
+  "joint_friction": 0.02,
+  "mu_joint": 2e-05,
   "results": {
    "00_00": {
     "start": [
@@ -2968,6 +2978,8 @@
  {
   "n": 2,
   "grade": "hobby",
+  "joint_friction": 0.02,
+  "mu_joint": 2e-05,
   "results": {
    "00_00": {
     "start": [
@@ -4526,6 +4538,8 @@
  {
   "n": 3,
   "grade": "lab",
+  "joint_friction": 0.02,
+  "mu_joint": 2e-05,
   "results": {
    "000_000": {
     "start": [
@@ -10507,6 +10521,8 @@
  {
   "n": 3,
   "grade": "mid",
+  "joint_friction": 0.02,
+  "mu_joint": 2e-05,
   "results": {
    "000_000": {
     "start": [
@@ -16554,6 +16570,8 @@
  {
   "n": 3,
   "grade": "hobby",
+  "joint_friction": 0.02,
+  "mu_joint": 2e-05,
   "results": {
    "000_000": {
     "start": [

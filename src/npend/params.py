@@ -102,7 +102,14 @@ def _phys_steps(seconds: float, what: str) -> int:
 
 
 def variant_suffix(joint_friction: float = 1.0) -> str:
-    """Path suffix of a joint-friction variant: "" for the default, else "_jf<joint_friction>"."""
+    """Path suffix of a joint-friction variant: "" for the default, else "_jf<joint_friction>".
+
+    Raises ValueError for a value that `:g` does not write exactly (0.0200001 would share
+    0.02's directory), and for a negative or NaN one.
+    """
+    if not joint_friction >= 0 or float(f"{joint_friction:g}") != joint_friction:
+        raise ValueError(f"joint_friction {joint_friction!r} has no directory of its own: it must be "
+                         f">= 0 and written exactly by :g ({joint_friction:g})")
     return "" if joint_friction == 1.0 else f"_jf{joint_friction:g}"
 
 

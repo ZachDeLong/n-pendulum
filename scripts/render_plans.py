@@ -88,7 +88,7 @@ def main():
                     help="joint Coulomb friction as a multiple of the default (default 1)")
     args = ap.parse_args()
     jf = args.joint_friction
-    if jf < 0:
+    if not jf >= 0:
         ap.error(f"--joint-friction must be >= 0, got {jf:g}")
     out = "out/plans" + variant_suffix(jf) if args.out is None else args.out
 

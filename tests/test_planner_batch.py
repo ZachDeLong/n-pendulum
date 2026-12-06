@@ -80,6 +80,16 @@ def test_feasibility_covers_every_stored_library(tmp_path):
     table = json.loads((tmp_path / "ref" / "feasibility.json").read_text(encoding="utf-8"))
     assert sorted((t["n"], t["grade"]) for t in table) == [(1, "hobby"), (1, "mid")]
     assert all(len(t["results"]) == 4 for t in table)
+    assert not any("joint_friction" in t for t in table)    # the default table is written as before
+
+
+def test_variant_feasibility_files_name_the_variant(tmp_path):
+    plan_all(ns=[1], grades=["hobby"], workers=1, run_dir=str(tmp_path / "run"), root=str(tmp_path / "ref"),
+             joint_friction=0.02)
+    md = (tmp_path / "ref" / "feasibility.md").read_text(encoding="utf-8")
+    assert "0.02 times the default joint Coulomb friction (2e-05 N m per joint)" in md
+    table = json.loads((tmp_path / "ref" / "feasibility.json").read_text(encoding="utf-8"))
+    assert table and all(t["joint_friction"] == 0.02 and t["mu_joint"] == pytest.approx(2e-5) for t in table)
 
 
 def test_failure_runs_three_passes_and_resumes_after_its_pass(tmp_path, monkeypatch):

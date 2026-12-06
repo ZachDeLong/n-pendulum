@@ -40,7 +40,7 @@ def main():
                     help="joint Coulomb friction as a multiple of the default (default 1)")
     args = ap.parse_args()
     jf = args.joint_friction
-    if jf < 0:
+    if not jf >= 0:
         ap.error(f"--joint-friction must be >= 0, got {jf:g}")
     run_dir, root = default_run_dir(jf), variant_root(jf)
 

@@ -82,3 +82,9 @@ def test_joint_friction_variant():
     assert jnp.allclose(nominal(3, "mid")[1].mu_joint, 1e-3) and LOW_JOINT_FRICTION == 0.02
     assert variant_root() == "data/references" and variant_root(0.02) == "data/references_jf0.02"
     with pytest.raises(ValueError): nominal(3, "mid", joint_friction=-1.0)
+
+
+def test_each_variant_value_has_its_own_directory():
+    assert variant_root(0.0) == "data/references_jf0"
+    for bad in (0.02000001, 1 / 3, float("nan"), -0.5):     # :g writes 0.02000001 as 0.02, 1/3 as 0.333333
+        with pytest.raises(ValueError): variant_root(bad)
