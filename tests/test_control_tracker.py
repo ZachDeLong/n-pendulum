@@ -1,0 +1,72 @@
+import jax
+import jax.numpy as jnp
+import pytest
+
+import npend  # noqa: F401  (enables float64)
+from npend.control.tracker import design, init_state, make_policy
+from npend.env import reset, rollout, rollout_reduce
+from npend.params import G, nominal
+from npend.planner.library import load
+
+pytestmark = pytest.mark.usefixtures("on_cpu")
+
+
+def quiet(hw):
+    return hw._replace(push_rate=jnp.array(0.0), jitter_steps=jnp.int32(0))
+
+
+def run(n, grade, start, target, hw_edit=quiet, extra_s=3.0, d_edit=None, p_edit=None):
+    """Track the committed reference start -> target, then hold for extra_s.  Plant and controller
+    share the parameters: nominal, edited by hw_edit and p_edit."""
+    cfg, p, hw = nominal(n, grade); hw = hw_edit(hw)
+    if p_edit is not None:
+        p = p_edit(p)
+    ref = load(n, grade).reference(start, target)
+    d = design(n, grade, ref, hw=hw, p=p)
+    if d_edit is not None:
+        d = d_edit(d)
+    policy = make_policy(n, grade, d, hw=hw, p=p)
+    n_ticks = d.n_ticks + int(round(extra_s / ref.control_dt))
+    tr, _, _ = rollout(cfg, p, hw, reset(cfg, jax.random.key(0), start), policy, init_state(d), n_ticks)
+    return ref, d, tr
+
+
+def test_design_tables():
+    ref, d, _ = run(1, "mid", (0,), (1,), extra_s=0.0); K = d.n_ticks
+    assert K == len(ref.f) and d.delay == 2
+    assert d.z_ref.shape == (K + 1, 5) and d.u_ff.shape == (K + 1,) and d.K_fb.shape == (K + 1, 5) and d.L.shape == (K + 1, 5, 2)
+    assert jnp.allclose(d.z_ref[:, :4], ref.x) and d.u_ff[K] == 0 and d.z_ref[K, 4] == 0
+    assert jnp.abs(d.K_fb[K - 1] - d.K_fb[K]).max() < 0.05 * jnp.abs(d.K_fb[K]).max()   # Review Focus 1: no jump at the hand-over
+
+
+@pytest.mark.parametrize("start, target", [((0,), (1,)), ((1,), (0,))])
+def test_one_link_tracks_and_holds(start, target):
+    ref, d, tr = run(1, "mid", start, target); K = d.n_ticks
+    err = jnp.abs(tr.x[: K + 1, :2] - ref.x[:, :2])
+    assert not tr.failed.any() and err.max() < 0.05
+    assert jnp.abs(tr.x[-1000:, 1] - ref.x[-1, 1]).max() < jnp.radians(1.0) and jnp.abs(tr.x[-1000:, 0]).max() < 0.02
+    assert jnp.abs(tr.cmd).max() <= nominal(1, "mid")[2].f_max
+
+
+def test_feedforward_alone_does_not_hold_upright():      # feedback is doing the work
+    off = lambda d: d._replace(K_fb=d.K_fb * 0)
+    ref, d, tr = run(1, "mid", (0,), (1,), d_edit=off)
+    assert tr.failed.any() or jnp.abs(tr.x[-1, 1] - ref.x[-1, 1]) > jnp.radians(20)
+
+
+def test_zero_delay_grade_works():                       # Review Focus 3
+    zero = lambda hw: quiet(hw)._replace(delay_steps=jnp.int32(0))
+    ref, d, tr = run(1, "lab", (0,), (1,), hw_edit=zero)   # design built for the edited hw: delay 0
+    p = nominal(1, "lab")[1]; tail = int(round(2.0 / ref.control_dt))
+    dead = (p.mu_joint / (p.m * G * p.c))[0]               # joint friction alone holds the pole this far off (0.023 rad)
+    assert d.delay == 0 and not tr.failed.any()
+    assert jnp.abs(tr.x[-tail:, 1] - ref.x[-1, 1]).max() <= 2 * dead
+
+
+def test_estimate_follows_the_true_state():
+    cfg, p, hw = nominal(2, "mid"); hw = quiet(hw); ref = load(2, "mid").reference((0, 0), (1, 1))
+    d = design(2, "mid", ref); policy = make_policy(2, "mid", d); m = d.delay
+    worst = lambda acc, t, s, ps, cmd: jnp.maximum(acc, jnp.abs(ps.z[:6] - s.x))
+    acc, _, _ = rollout_reduce(cfg, p, hw, reset(cfg, jax.random.key(0), (0, 0)), policy, init_state(d),
+                               d.n_ticks + 2000, jnp.zeros(6), worst)
+    assert acc[:3].max() < 5e-3 and acc[3:].max() < 0.3
