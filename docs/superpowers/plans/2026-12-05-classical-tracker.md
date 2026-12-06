@@ -1,0 +1,420 @@
+# Classical Tracker Implementation Plan (stage 3a)
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A classical controller that follows a planned reference using only encoder readings and holds the target, shown to succeed on three-link transitions in the simulator with hardware realism on.
+
+**Architecture:** A subpackage `npend.control`. `model` is the controller's own one-tick model of the plant (dynamics, motor lag, force limits) with its linearization, tested to match `plant_step` exactly. `lqg` computes time-varying feedback and observer gains along a reference and steady gains at the target. `tracker` is the policy: correct the state estimate with the encoder reading, predict across the command delay, apply feedforward plus feedback. `evaluate` runs randomized trials in parallel and scores them inside the rollout, without storing trajectories.
+
+**Tech Stack:** As stages 1 and 2 (JAX, SciPy). No new dependencies.
+
+**Spec:** `docs/superpowers/specs/2026-12-04-pendulum-controller-design.md`, "Classical baseline" and "What counts as success". This plan covers the first half of stage 3: single transitions from rest. Chained runs and the full classical feasibility map are stage 3b, planned after this one shows what the tracker can do.
+
+## Global Constraints
+
+Everything in the stage 1 and stage 2 plans' Global Constraints still holds (repository path, `./dev`, git from Windows, no AI attribution, float64, coordinates, state layout, `PHYS_DT`). In addition:
+
+- The controller receives only what a rig could give it: the encoder reading `y` at the start of each tick (cart position and relative joint angles, quantized), its own past commands, the reference library, and the grade's nominal parameters. Never the true state, true parameters, pushes or the per-trial random draws.
+- The controller is designed on `nominal(n, grade)`. Trials draw `sample(key, p, hw, uncertainty(grade))` and keep the grade's default pushes, jitter, delay, motor lag and encoder resolution.
+- A trial succeeds when the plant starts at rest at the start equilibrium, never fails (track end, non-finite state) and, from `SETTLE_S = 2.0` s after the reference ends, every link's absolute angle stays within `BAND = 5°` of the target for `HOLD_S = 10.0` s. The target angle of link i is the reference's last angle (start angle plus `net[i] · π`).
+- A transition is reliable on a grade when at least 95% of 1,000 trials succeed.
+- References come from `npend.planner.library.load(n, grade)`; only `planned` and `hold` results are tracked.
+- Every function used inside a rollout is pure and works under `jax.jit` and `jax.vmap`. Gains are computed once on the host (NumPy/SciPy, float64) and passed in as arrays.
+- Whole-suite runs use `./dev pytest -q -W error`. Slow tests are marked `slow`.
+- The numbers in "Tunables" are starting values. Task 5 has one step where they may change, within stated bounds, and every change is reported. Outside that step, do not change a weight, noise level, success threshold or trial count to make a test pass. Report the measured numbers instead.
+
+## Decisions made in this plan
+
+Claude's calls, made without Zach (he asked for continuous execution).
+
+1. **Controller form.** Time-varying LQR around the reference with a time-varying Kalman filter for the unmeasured velocities, both from the linearization along the reference; at the end of the reference the gains become the steady LQR and filter gains of the target equilibrium. This is the standard tracker the spec asks for and what the TU Wien triple-pendulum rig used.
+2. **Delay.** The command delay is handled by prediction: the estimate is rolled forward across the delay with the commands already issued, and feedback acts on that prediction. The delay is modelled as a whole number of control ticks (2, 2 and 1 for hobby, mid and lab); jitter is left to the feedback.
+3. **Motor lag.** The applied motor force is a state of the controller's model. The feedforward command is the planned force pre-compensated for the lag.
+4. **Coulomb friction** is left out of the linearization (as `npend.dynamics.linearize` does) and kept in the estimator's nonlinear prediction.
+5. **Scoring** happens inside the rollout (`rollout_reduce`), because 1,000 trials of 25,000 ticks do not fit in GPU memory as stored trajectories.
+6. **Scope.** This plan stops at single transitions. If the three-link tracker fails on `lab` after the bounded tuning step, the plan ends with a diagnosis of which realism effect breaks it.
+
+## Tunables
+
+```python
+# npend/control/lqg.py — error scales; cost weights are 1 / scale^2
+Q_CART = 0.05          # m
+Q_ANGLE = 0.05         # rad
+Q_CART_RATE = 0.5      # m/s
+Q_ANGLE_RATE = 1.0     # rad/s
+Q_FORCE = 1e3          # fraction of f_max (so the applied-force state is almost free)
+R_FORCE = 0.3          # fraction of f_max
+# process noise per tick, as standard deviations, scaled by sqrt(control_dt / 1e-3)
+W_POS = 1e-6           # m and rad
+W_CART_RATE = 0.01     # m/s
+W_ANGLE_RATE = 0.05    # rad/s
+W_FORCE = 0.02         # fraction of f_max
+V_FLOOR = 1e-5         # m and rad, floor on the measurement standard deviation (resolution / sqrt(12))
+# npend/control/evaluate.py
+SETTLE_S = 2.0
+HOLD_S = 10.0
+BAND = math.radians(5)
+TRIALS = 1000
+```
+
+## Review Focus
+
+1. The reference ends and the hold begins. Expected: no jump in command or estimate at the hand-over; tables are indexed with `min(tick, K)`. Test in Task 3.
+2. A command beyond the force limit, or cart speed past `v_max`. Expected: the controller's own model clips the same way the plant does, so the estimate stays consistent. Test in Task 1.
+3. A grade whose delay is zero ticks. Expected: the predictor is a no-op and the tracker still works. Test in Task 3.
+4. A trial that fails early (cart hits the track end). Expected: the plant freezes and the frozen state, even if it sits inside the band, is never counted as a success. Test in Task 4.
+5. A reference whose links end a whole turn away from the canonical equilibrium angle (`net` of ±1 on a down-to-up link ends at 2π or 0). Expected: the band is measured against the reference's own final angles. Test in Task 4.
+
+---
+
+### Task 1: The controller's plant model and a reducing rollout
+
+**Files:**
+- Create: `src/npend/control/__init__.py` (empty), `src/npend/control/model.py`
+- Modify: `src/npend/env.py`
+- Test: `tests/test_control_model.py`, `tests/test_env_rollout.py`
+
+**Interfaces:**
+- Consumes: `npend.dynamics.rk4`, `npend.realism.force_limits`, `plant_step`, `PHYS_DT`, `SimConfig`, `nominal`.
+- Produces, in `npend.env`:
+
+```python
+def rollout_reduce(cfg, p, hw, s0: PlantState, policy, pstate0, n_ticks: int, acc0, reduce) -> tuple[Any, PlantState, PolicyState]
+# reduce(acc, t, s, ps, cmd) -> acc, called once per tick with the plant state and policy state AFTER tick t
+```
+
+Same loop as `rollout`, but nothing per tick is stored; only `acc` is carried.
+
+- Produces, in `npend.control.model` (augmented state `z = [x, f_applied]`, shape `(2n+3,)`):
+
+```python
+def delay_ticks(cfg, hw) -> int                 # round(delay_steps / cfg.substeps), a Python int
+def tick(cfg, p, hw, z, u) -> Array             # one control tick with motor target u held
+def tick_free(cfg, p, hw, z, u) -> Array        # the same without force limits (for linearization)
+def linearize_tick(cfg, p, hw, z, u) -> tuple[Array, Array]   # A (2n+3, 2n+3), B (2n+3,)
+def measure_matrix(n: int) -> Array             # C (n+1, 2n+3): y = C z without quantization or offset
+```
+
+`tick` repeats `cfg.substeps` times, in the plant's order: clip `u` to `force_limits(hw, cart speed)`, move `f_applied` toward it by the factor `1 − exp(−PHYS_DT / tau_motor)`, then `rk4` with that force and no external torque. `u` is first clipped to `±f_max`. `linearize_tick` is `jax.jacfwd` of `tick_free` with `mu_joint` and `mu_cart` set to zero. `measure_matrix` rows are cart position, θ₁, θ₂ − θ₁, θ₃ − θ₂.
+
+- [ ] **Step 1: Write the failing tests.**
+
+In `tests/test_env_rollout.py`:
+
+```python
+def test_rollout_reduce_matches_rollout():
+    cfg, p, hw = nominal(2, "mid"); s0 = reset(cfg, jax.random.key(1), (1, 1), angle_offset=1e-3)
+    policy = lambda ps, y, t: (ps + 1, 0.1 * jnp.sin(0.01 * t))
+    tr, s_end, ps_end = rollout(cfg, p, hw, s0, policy, 0, 500)
+    acc0 = (jnp.zeros(()), jnp.zeros((), bool))
+    red = lambda acc, t, s, ps, cmd: (jnp.maximum(acc[0], jnp.abs(s.x[1])), acc[1] | s.failed)
+    acc, s2, ps2 = rollout_reduce(cfg, p, hw, s0, policy, 0, 500, acc0, red)
+    assert jnp.allclose(acc[0], jnp.abs(tr.x[1:, 1]).max()) and bool(acc[1]) == bool(tr.failed.any())
+    assert jnp.array_equal(s2.x, s_end.x) and ps2 == ps_end == 500
+```
+
+In `tests/test_control_model.py` (module uses the `on_cpu` fixture; `quiet(hw)` sets `push_rate = 0` and `jitter_steps = 0`):
+
+```python
+def test_delay_ticks():
+    assert [delay_ticks(*nominal(3, g)[::2]) for g in ("hobby", "mid", "lab")] == [2, 2, 1]
+
+@pytest.mark.parametrize("grade", ["hobby", "mid", "lab"])
+@pytest.mark.parametrize("n", [1, 2, 3])
+def test_tick_matches_plant(n, grade):               # also Review Focus 2: commands beyond the limit are in the sequence
+    cfg, p, hw = nominal(n, grade); hw = quiet(hw)._replace(track_half=jnp.array(100.0)); m = delay_ticks(cfg, hw)
+    cmds = 1.5 * hw.f_max * jnp.sin(jnp.arange(400) * 0.05) * jnp.cos(jnp.arange(400) * 0.013)
+    s = reset(cfg, jax.random.key(0), (0,) * n); z = jnp.concatenate([s.x, jnp.zeros(1)])
+    for k in range(400):
+        s, _ = plant_step(cfg, p, hw, s, cmds[k])
+        z = tick(cfg, p, hw, z, cmds[k - m] if k >= m else 0.0)
+        assert not s.failed
+        assert jnp.allclose(z[:-1], s.x, atol=1e-10) and jnp.isclose(z[-1], s.f_applied, atol=1e-10), k
+
+def test_speed_limit_is_in_the_model():
+    cfg, p, hw = nominal(1, "hobby"); hw = quiet(hw)._replace(track_half=jnp.array(100.0))
+    z = jnp.zeros(5).at[1].set(jnp.pi)
+    for _ in range(1000): z = tick(cfg, p, hw, z, hw.f_max)
+    assert 0.7 * hw.v_max < z[2] < hw.v_max
+
+@pytest.mark.parametrize("config", [(1,), (0, 1), (1, 1, 1), (0, 0, 0)])
+def test_linearization_matches_finite_differences(config):
+    n = len(config); cfg, p, hw = nominal(n, "mid")
+    z0 = jnp.concatenate([equilibrium(config), jnp.zeros(n + 2)])
+    A, B = linearize_tick(cfg, p, hw, z0, 0.0)
+    p0 = p._replace(mu_joint=p.mu_joint * 0, mu_cart=p.mu_cart * 0); e = 1e-6
+    for i in range(2 * n + 3):
+        col = (tick_free(cfg, p0, hw, z0.at[i].add(e), 0.0) - tick_free(cfg, p0, hw, z0.at[i].add(-e), 0.0)) / (2 * e)
+        assert jnp.allclose(A[:, i], col, atol=1e-6)
+    colB = (tick_free(cfg, p0, hw, z0, e) - tick_free(cfg, p0, hw, z0, -e)) / (2 * e)
+    assert A.shape == (2 * n + 3, 2 * n + 3) and jnp.allclose(B, colB, atol=1e-6)
+    unstable = int((jnp.abs(jnp.linalg.eigvals(A)) > 1 + 1e-9).sum())
+    assert unstable == sum(config)
+
+def test_measure_matrix():
+    C = measure_matrix(3); z = jnp.array([0.1, 0.3, 0.5, 0.4, 9, 9, 9, 9, 7.0])
+    assert C.shape == (4, 9) and jnp.allclose(C @ z, jnp.array([0.1, 0.3, 0.2, -0.1]))
+```
+
+- [ ] **Step 2: Run them.** Run: `./dev pytest tests/test_control_model.py tests/test_env_rollout.py -q`. Expected: fail on import.
+- [ ] **Step 3: Implement** `rollout_reduce` and `src/npend/control/model.py`. `tick` uses `jax.lax.scan` over the substeps so `cfg.substeps` stays a static int.
+- [ ] **Step 4: Run them again, then the whole suite.** Run: `./dev pytest -q -W error`. Expected: all pass. If `test_tick_matches_plant` fails for a grade, the delay is not a whole number of ticks in the way this plan assumes: stop and report the first tick that differs and by how much.
+- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat: controller plant model matching the simulator tick, reducing rollout"`
+
+---
+
+### Task 2: Feedback and observer gains
+
+**Files:**
+- Create: `src/npend/control/lqg.py`
+- Test: `tests/test_control_lqg.py`
+
+**Interfaces:**
+- Consumes: `linearize_tick`, `measure_matrix`, `delay_ticks`, `nominal`, `equilibrium`.
+- Produces (host-side, NumPy float64):
+
+```python
+def cost(n: int, f_max: float) -> tuple[np.ndarray, float]                          # Q (2n+3, 2n+3) diagonal, R scalar
+def noise(n: int, f_max: float, control_dt: float, cart_res: float, enc_res: float) -> tuple[np.ndarray, np.ndarray]   # W (2n+3, 2n+3), V (n+1, n+1)
+def steady(A, B, C, Q, R, W, V) -> tuple[np.ndarray, np.ndarray, np.ndarray]        # K (2n+3,), L (2n+3, n+1), P (2n+3, 2n+3)
+def lqr_along(As, Bs, Q, R, P_end) -> np.ndarray                                   # (K, 2n+3) feedback gains, backward Riccati
+def kalman_along(As, C, W, V, S0) -> np.ndarray                                    # (K+1, 2n+3, n+1) correction gains, forward Riccati
+```
+
+Conventions: the control is `u = u_ff − K · (z − z_ref)`. `steady` solves both discrete Riccati equations with `scipy.linalg.solve_discrete_are`; `K = (R + BᵀPB)⁻¹ BᵀPA`. The filter is in predict-then-correct form: with `S` the covariance of the prediction, `L = S Cᵀ (C S Cᵀ + V)⁻¹`, corrected covariance `(I − L C) S`, next prediction `A (·) Aᵀ + W`. `kalman_along` returns the gain used at each of ticks `0 … K`, starting from prediction covariance `S0`. `lqr_along` runs `P ← Q + AᵀPA − AᵀPB (R + BᵀPB)⁻¹ BᵀPA` from `P_end` backward; `K_k` uses the `P` of tick `k + 1`. `cost`: diagonal `1 / scale²` with the Tunables' scales in the order cart position, angles, cart speed, angle rates, applied force (`Q_FORCE · f_max`), and `R = 1 / (R_FORCE · f_max)²`. `noise`: `W` diagonal of squared standard deviations (`W_POS` for positions, `W_CART_RATE`, `W_ANGLE_RATE`, `W_FORCE · f_max`), each scaled by `control_dt / 1e-3`; `V` diagonal of `max(resolution / sqrt(12), V_FLOOR)²`.
+
+- [ ] **Step 1: Write the failing tests** in `tests/test_control_lqg.py` (`on_cpu`). A helper `eq_system(n, grade, config)` returns `(A, B, C, Q, R, W, V)` as NumPy arrays from `linearize_tick` at the equilibrium and the two functions above.
+
+```python
+ALL = [(n, g, c) for n in (1, 2, 3) for g in ("hobby", "mid", "lab") for c in itertools.product((0, 1), repeat=n)]
+
+@pytest.mark.parametrize("n, grade, config", ALL)
+def test_steady_gains_stabilize(n, grade, config):
+    A, B, C, Q, R, W, V = eq_system(n, grade, config)
+    K, L, P = steady(A, B, C, Q, R, W, V)
+    assert np.abs(np.linalg.eigvals(A - np.outer(B, K))).max() < 1
+    assert np.abs(np.linalg.eigvals((np.eye(len(A)) - L @ C) @ A)).max() < 1
+    assert K.shape == (2 * n + 3,) and L.shape == (2 * n + 3, n + 1) and np.allclose(P, P.T)
+
+def test_along_a_constant_system_converges_to_steady():
+    A, B, C, Q, R, W, V = eq_system(2, "mid", (1, 1)); K, L, P = steady(A, B, C, Q, R, W, V)
+    Ks = lqr_along([A] * 3000, [B] * 3000, Q, R, np.zeros_like(P))
+    Ls = kalman_along([A] * 3000, C, W, V, np.eye(len(A)) * 1e-2)
+    assert np.allclose(Ks[0], K, rtol=1e-6) and np.allclose(Ls[-1], L, rtol=1e-6)
+    assert not np.allclose(Ks[-1], K, rtol=1e-2)          # the last gains still feel P_end = 0
+
+def test_terminal_cost_makes_the_hand_over_seamless():
+    A, B, C, Q, R, W, V = eq_system(3, "lab", (1, 1, 1)); K, _, P = steady(A, B, C, Q, R, W, V)
+    assert np.allclose(lqr_along([A] * 5, [B] * 5, Q, R, P), np.tile(K, (5, 1)), rtol=1e-8)
+
+def test_cost_and_noise_values():
+    Q, R = cost(1, 10.0); W, V = noise(1, 10.0, 2e-3, 2.5e-5, 2 * np.pi / 4096)
+    assert np.allclose(np.diag(Q), [400, 400, 4, 1, 1e-8]) and R == pytest.approx(1 / 9)
+    assert np.allclose(np.sqrt(np.diag(W)), np.array([1e-6, 1e-6, 0.01, 0.05, 0.2]) * np.sqrt(2))
+    assert np.allclose(np.sqrt(np.diag(V)), [1e-5, 2 * np.pi / 4096 / np.sqrt(12)])
+```
+
+- [ ] **Step 2: Run them.** Expected: fail on import.
+- [ ] **Step 3: Implement `src/npend/control/lqg.py`.**
+- [ ] **Step 4: Run them again.** Expected: 45 passed. If a steady solve fails or a closed loop is unstable for some configuration, report which and its eigenvalues; do not change the Tunables here.
+- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat: feedback and observer gains along a reference"`
+
+---
+
+### Task 3: The tracking policy
+
+**Files:**
+- Create: `src/npend/control/tracker.py`
+- Test: `tests/test_control_tracker.py`
+
+**Interfaces:**
+- Consumes: Tasks 1 and 2; `npend.planner.library.load`, `Reference`; `rollout`, `rollout_reduce`, `reset`.
+- Produces:
+
+```python
+class Design(NamedTuple):         # tables for one reference followed by a hold; row K is the hold
+    z_ref: Array                  # (K+1, 2n+3): reference state and applied force at the start of each tick
+    u_ff: Array                   # (K+1,): feedforward motor target for each tick
+    K_fb: Array                   # (K+1, 2n+3)
+    L: Array                      # (K+1, 2n+3, n+1)
+    n_ticks: int                  # K
+    delay: int                    # command delay in ticks
+
+class TrackState(NamedTuple):
+    z: Array                      # (2n+3,) estimate of the state at the start of the coming tick, before its reading
+    queue: Array                  # (max(delay, 1),) commands issued and not yet acting, oldest first
+
+def design(n: int, grade: str, ref: Reference) -> Design
+def init_state(d: Design) -> TrackState
+def make_policy(n: int, grade: str, d: Design)    # -> policy(ps: TrackState, y, t) -> (TrackState, cmd)
+```
+
+`design`, with `cfg, p, hw = nominal(n, grade)`, `K` the reference's tick count and `a = 1 − (1 − α)^substeps` where `α = 1 − exp(−PHYS_DT / tau_motor)`:
+
+- Applied-force reference at tick starts: `fa[0] = fa[K] = 0`, `fa[k] = (ref.f[k−1] + ref.f[k]) / 2` between.
+- `z_ref[k] = [ref.x[k], fa[k]]` for `k = 0 … K`.
+- `u_ff[k] = fa[k] + (fa[k+1] − fa[k]) / a` for `k < K`, `u_ff[K] = 0`, then clipped to `±f_max`. This is the motor target that takes the lagged force from `fa[k]` to `fa[k+1]` in one tick.
+- `A_k, B_k = linearize_tick(cfg, p, hw, z_ref[k], u_ff[k])` for `k < K` (use `jax.vmap`), and `A_T, B_T` at `z_ref[K]` with zero input.
+- `K_T, L_T, P_T = steady(A_T, B_T, C, Q, R, W, V)`. `K_fb[:K] = lqr_along(As, Bs, Q, R, P_T)`, `K_fb[K] = K_T`. `L[:K+1] = kalman_along(As, C, W, V, S0)` with `S0` the steady filter's prediction covariance at the start equilibrium, and row `K` then replaced by `L_T`.
+
+`make_policy` returns a pure function. At tick `t`, with `i = min(t, K)`, `j = min(t + delay, K)` and `tick` from Task 1 on nominal parameters:
+
+1. Correct: `z = ps.z + L[i] @ (y − C @ ps.z)`.
+2. Predict across the delay: `zp = z`, then for each queued command, oldest first, `zp = tick(zp, command)`. With `delay = 0` there is nothing to do.
+3. Command: `cmd = clip(u_ff[j] − K_fb[j] @ (zp − z_ref[j]), −f_max, f_max)`.
+4. Advance the estimate one tick for the next call: with the oldest queued command if `delay > 0`, else with `cmd`. Push `cmd` onto the queue.
+
+`init_state`: `z = z_ref[0]`, queue of zeros.
+
+- [ ] **Step 1: Write the failing tests** in `tests/test_control_tracker.py` (`on_cpu`). `quiet(hw)` as before. A helper `run(n, grade, start, target, hw_edit=quiet, extra_s=3.0, d_edit=None)` loads the committed library, builds the design (optionally edited by `d_edit`), runs `rollout` on nominal parameters from `reset(cfg, key, start)` for `K + extra_s / control_dt` ticks and returns `(ref, design, trajectory)`.
+
+```python
+def test_design_tables():
+    ref, d, _ = run(1, "mid", (0,), (1,), extra_s=0.0); K = d.n_ticks
+    assert K == len(ref.f) and d.delay == 2
+    assert d.z_ref.shape == (K + 1, 5) and d.u_ff.shape == (K + 1,) and d.K_fb.shape == (K + 1, 5) and d.L.shape == (K + 1, 5, 2)
+    assert jnp.allclose(d.z_ref[:, :4], ref.x) and d.u_ff[K] == 0 and d.z_ref[K, 4] == 0
+    assert jnp.abs(d.K_fb[K - 1] - d.K_fb[K]).max() < 0.05 * jnp.abs(d.K_fb[K]).max()   # Review Focus 1: no jump at the hand-over
+
+@pytest.mark.parametrize("start, target", [((0,), (1,)), ((1,), (0,))])
+def test_one_link_tracks_and_holds(start, target):
+    ref, d, tr = run(1, "mid", start, target); K = d.n_ticks
+    err = jnp.abs(tr.x[: K + 1, :2] - ref.x[:, :2])
+    assert not tr.failed.any() and err.max() < 0.05
+    assert jnp.abs(tr.x[-1000:, 1] - ref.x[-1, 1]).max() < jnp.radians(1.0) and jnp.abs(tr.x[-1000:, 0]).max() < 0.02
+    assert jnp.abs(tr.cmd).max() <= nominal(1, "mid")[2].f_max
+
+def test_feedforward_alone_does_not_hold_upright():      # feedback is doing the work
+    off = lambda d: d._replace(K_fb=d.K_fb * 0)
+    ref, d, tr = run(1, "mid", (0,), (1,), d_edit=off)
+    assert tr.failed.any() or jnp.abs(tr.x[-1, 1] - ref.x[-1, 1]) > jnp.radians(20)
+
+def test_zero_delay_grade_works():                       # Review Focus 3
+    zero = lambda hw: quiet(hw)._replace(delay_steps=jnp.int32(0))
+    ref, d, tr = run(1, "lab", (0,), (1,), hw_edit=zero)   # design built for the edited hw: delay 0
+    assert d.delay == 0 and not tr.failed.any() and jnp.abs(tr.x[-1, 1] - ref.x[-1, 1]) < jnp.radians(1.0)
+
+def test_estimate_follows_the_true_state():
+    cfg, p, hw = nominal(2, "mid"); hw = quiet(hw); ref = load(2, "mid").reference((0, 0), (1, 1))
+    d = design(2, "mid", ref); policy = make_policy(2, "mid", d); m = d.delay
+    worst = lambda acc, t, s, ps, cmd: jnp.maximum(acc, jnp.abs(ps.z[:6] - s.x))
+    acc, _, _ = rollout_reduce(cfg, p, hw, reset(cfg, jax.random.key(0), (0, 0)), policy, init_state(d),
+                               d.n_ticks + 2000, jnp.zeros(6), worst)
+    assert acc[:3].max() < 5e-3 and acc[3:].max() < 0.3
+
+@pytest.mark.slow
+def test_three_links_track_on_a_quiet_lab_plant():
+    ref, d, tr = run(3, "lab", (0, 0, 0), (1, 1, 1))
+    assert not tr.failed.any() and jnp.abs(tr.x[-1000:, 1:4] - ref.x[-1, 1:4]).max() < jnp.radians(2.0)
+```
+
+`run` takes the `hw` to design for from `hw_edit(nominal hw)`, so `design` and `make_policy` need the edited hardware: give both an optional keyword `hw=None` that replaces the nominal `hw` when set.
+
+- [ ] **Step 2: Run them.** Expected: fail on import.
+- [ ] **Step 3: Implement `src/npend/control/tracker.py`.** The policy closes over the tables as JAX arrays; the delay loop is a Python loop over a static count.
+- [ ] **Step 4: Run them again, with the slow test.** Run: `./dev pytest tests/test_control_tracker.py -q` and `-m slow`. Expected: 6 passed, then 1 passed. If a tracking test fails, report the measured errors, the time of the largest error and whether the estimate or the control diverged first (from `rollout_reduce` on `ps.z − s.x`); do not change Tunables here.
+- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat: reference tracker with predictor and observer"`
+
+---
+
+### Task 4: Randomized trials scored inside the rollout
+
+**Files:**
+- Create: `src/npend/control/evaluate.py`
+- Test: `tests/test_control_evaluate.py`
+
+**Interfaces:**
+- Consumes: `design`, `make_policy`, `init_state`, `rollout_reduce`, `sample`, `uncertainty`, `reset`, `load`.
+- Produces:
+
+```python
+class TrialStats(NamedTuple):     # one entry per trial
+    success: np.ndarray           # bool
+    failed: np.ndarray            # bool: the plant failed (track end, non-finite state or command)
+    hold_err: np.ndarray          # rad: worst link-angle error in the hold window
+    settle_s: np.ndarray          # s after the reference ends until the links are inside the band for good; inf if never
+    track_use: np.ndarray         # peak |cart position| / track_half
+
+def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: int = 0,
+               root: str = "data/references", realism: str = "full", d_edit=None) -> TrialStats
+def summarize(stats: TrialStats) -> dict   # rate, n, median_settle_s, failed_track, failed_band, worst_hold_deg, max_track_use
+```
+
+Each trial: parameters from `sample(key_i, p, hw, uncertainty(grade))`, plant from `reset(cfg, key_i, start)`, policy from the nominal design, `K + (SETTLE_S + HOLD_S) / control_dt` ticks through `jax.vmap` of `rollout_reduce`. The reducer keeps: whether the plant ever failed; the worst link-angle error against the reference's final angles over the hold window (the last `HOLD_S`); the last tick at which a link was outside `BAND`; the peak cart excursion. `success = ~failed & (hold_err <= BAND)`. `realism` selects the trial conditions: `"full"` as above; `"nominal"` is nominal parameters with the grade's delay, lag and quantization but no pushes, jitter or encoder offset; `"ideal"` adds zero delay, a 1e-6 s motor lag and unquantized encoders (the design is then built for that hardware). `d_edit` edits the design, for tests.
+
+- [ ] **Step 1: Write the failing tests** in `tests/test_control_evaluate.py`.
+
+```python
+def test_one_link_is_reliable_on_mid():
+    for start, target in [((0,), (1,)), ((1,), (0,))]:
+        s = summarize(run_trials(1, "mid", start, target, trials=200))
+        assert s["rate"] >= 0.95 and s["n"] == 200 and s["median_settle_s"] < 2.0
+
+def test_trials_are_actually_randomized():
+    st = run_trials(1, "hobby", (0,), (1,), trials=64, seed=3)
+    assert np.unique(np.round(st.hold_err, 9)).size > 32 and np.unique(st.track_use).size > 32
+
+def test_weak_feedback_is_scored_as_failure():
+    weak = lambda d: d._replace(K_fb=d.K_fb * 0.0)
+    s = summarize(run_trials(1, "mid", (0,), (1,), trials=64, d_edit=weak))
+    assert s["rate"] < 0.2 and s["failed_track"] + s["failed_band"] == 64 - round(s["rate"] * 64)
+
+def test_frozen_failure_is_not_a_success():              # Review Focus 4
+    shove = lambda d: d._replace(u_ff=d.u_ff.at[-1].set(1e9), K_fb=d.K_fb.at[-1].set(0.0))   # full force once holding
+    st = run_trials(1, "mid", (1,), (0,), trials=16, realism="nominal", d_edit=shove)
+    assert st.failed.all() and not st.success.any()
+
+def test_band_is_measured_against_the_reference_end():   # Review Focus 5
+    lib = load(1, "mid"); ref = lib.reference((0,), (1,))
+    assert abs(ref.x[-1, 1]) > 1.0 or abs(ref.x[-1, 1]) < 1e-6      # ends at 0 or a whole turn away
+    st = run_trials(1, "mid", (0,), (1,), trials=16, realism="nominal")
+    assert st.success.all() and st.hold_err.max() < np.radians(1.0)
+
+def test_realism_levels_order():
+    ideal = summarize(run_trials(2, "mid", (0, 0), (1, 1), trials=32, realism="ideal"))
+    assert ideal["rate"] == 1.0 and ideal["worst_hold_deg"] < 0.5
+```
+
+- [ ] **Step 2: Run them.** Expected: fail on import.
+- [ ] **Step 3: Implement `src/npend/control/evaluate.py`.** Jit one batched function per `(n, grade, realism, K)`.
+- [ ] **Step 4: Run them again, then the whole suite.** Expected: all pass. If `test_one_link_is_reliable_on_mid` falls short, report `summarize` for `"ideal"`, `"nominal"` and `"full"` and stop.
+- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat: randomized tracker trials scored inside the rollout"`
+
+---
+
+### Task 5: Two and three links, tuning, and the demonstration
+
+**Files:**
+- Create: `scripts/tracker_ladder.py`, `scripts/demo_tracker.py`
+- Modify: `README.md`, `tests/test_control_evaluate.py`
+- Possibly modify: the Tunables in `src/npend/control/lqg.py`
+
+**Interfaces:**
+- Consumes: `run_trials`, `summarize`, `design`, `make_policy`, `rollout`, `render_mp4`, `load`.
+- Produces: `scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200]`, printing one `summarize` line for each realism level `ideal`, `nominal`, `full`; `scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]`, which runs one `full` trial with stored trajectory, prints whether it succeeded, and renders it with the reference (extended by the hold) as the ghost to `out/tracker/n3_lab_000_111_seed0.mp4`.
+
+- [ ] **Step 1: Add the slow tests** to `tests/test_control_evaluate.py`:
+
+```python
+@pytest.mark.slow
+@pytest.mark.parametrize("n, grade, start, target", [
+    (2, "mid", (0, 0), (1, 1)), (2, "mid", (1, 1), (0, 0)),
+    (3, "lab", (0, 0, 0), (1, 1, 1)), (3, "lab", (1, 1, 1), (0, 0, 0)), (3, "lab", (0, 1, 0), (1, 0, 1))])
+def test_multi_link_transitions_are_reliable(n, grade, start, target):
+    s = summarize(run_trials(n, grade, start, target, trials=200))
+    assert s["rate"] >= 0.95, s
+```
+
+- [ ] **Step 2: Write the two scripts** and run the ladder for the five cases above. Record every line in the report.
+- [ ] **Step 3: Tune, once, if a case is below 0.95 at `full`.** Use the ladder to see which level breaks it. Allowed changes, each recorded with before and after values and the ladder lines that justify it: any Tunable in `lqg.py` by up to a factor of 10 either way; per-grade values for the noise Tunables. Not allowed: changing `SETTLE_S`, `HOLD_S`, `BAND`, the trial conditions or the references. The one-link and stability tests of Tasks 2 to 4 must still pass afterwards (update `test_cost_and_noise_values` to the new numbers).
+- [ ] **Step 4: Run the slow tests and the whole suite.** Expected: all pass. If a three-link `lab` case is still below 0.95, do not weaken the test: mark the outcome in the report with the three ladder lines per case and the failure split, and stop with status DONE_WITH_CONCERNS. That is a finding about the hardware grade or the method.
+- [ ] **Step 5: Wider look.** Run the ladder (200 trials) for the three-link all-down to all-up transition on `mid` and `hobby` too. These are reported, not asserted.
+- [ ] **Step 6: Render demonstrations.** `./dev python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111`, the reverse, and one on each of `mid` and `hobby`. Record which succeeded.
+- [ ] **Step 7: README.** Add a "Classical tracker" section: what the controller sees and how it works in five sentences, the commands, the success definition, and a table of the measured rates (case, grade, realism level, rate, median settle time). State the limits: single transitions from rest only, 200 trials per figure, tuned on these cases.
+- [ ] **Step 8: Commit.** `git add -A && git commit -m "feat: three-link tracking under hardware realism, ladder and demo"`
+
+---
+
+## After this plan
+
+Stage 3a is done when a three-link transition has been tracked and held under full realism on at least one grade, with the measured rates in the README and a video Zach can watch, or when the ladder shows which realism effect prevents it. Stage 3b follows: chained runs across windings, the full classical feasibility map at 1,000 trials per transition, and the sensitivity hooks the later stages need.
