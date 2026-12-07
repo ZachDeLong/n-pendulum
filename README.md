@@ -146,6 +146,7 @@ Commands (run with `./dev`; both default to `--joint-friction 0.02` and run on t
 
     ./dev python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200] [--seed 0] [--levels full]
     ./dev python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]
+    ./dev python scripts/demo_tracker.py --n 3 --grade lab --route 101 000 111 --tracker adaptive --library-root data/references_jf0.02_selected_adaptive
 
 `tracker_ladder.py` prints one line per realism level: `ideal` (no delay, motor lag or quantization, no pushes or jitter), `nominal` (the grade's hardware at nominal parameters, no pushes or jitter), five single-effect levels that add one part of `full` to `nominal` (`pushes`, `spread` of masses, lengths, centres of mass and inertias, `friction` coefficients times 0.5 to 2, encoder `offsets`, timing `jitter`), and `full` (all of them, drawn per trial). Each line gives the rate, when the plant failures happened (during the reference, within 2 s after it, or later) and, over the successful trials, what the success rule does not judge: the median and 90th percentile of the hold error, the cart's peak excursion in the hold window and its position and speed at the end of the trial. At `ideal` and `nominal`, and at `nominal+jitter` on a grade without jitter (`lab`), every trial is the same run (nothing is drawn, no pushes, no jitter), so the ladder runs those levels once and marks them "deterministic, 1 run". `demo_tracker.py` runs the trial that `run_trials(..., trials=1, seed=seed)` would run, prints whether it succeeded and where the cart was, and renders it to `out/tracker/n3_lab_000_111_seed0.mp4` with the reference, extended by the hold, as the ghost.
 
@@ -257,6 +258,7 @@ Full account: [docs/reports/method-search/ppo-baseline.md](docs/reports/method-s
 
     ./dev python scripts/train_ppo.py --n 3 --grade lab --joint-friction 0.02 --library-root data/references_jf0.02_selected_adaptive --start 000 --target 111 --iterations 1500 --out out/ppo/n3_000_111
     ./dev python scripts/score_policy.py --run out/ppo/n3_000_111 --iteration 1500 --trials 1000 --seed 11
+    ./dev python scripts/demo_policy.py --run out/ppo/n3_000_111 --iteration 1500
 
 `npend.rl` trains one network per transition with PPO on 4,096 simulated rigs at once, each with its own `full`-realism hardware draw. The network sees encoder-reading errors against the reference over the last three steps, its last two actions and the reference; every 5 ms it outputs a correction that is added to the reference force. It is scored with the trackers' own trials. Training on the GPU takes about 25 minutes for 273 hours of simulated plant time.
 
