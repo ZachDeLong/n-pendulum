@@ -8,6 +8,7 @@ import pytest
 import npend  # noqa: F401  (enables float64)
 from npend.control.evaluate import (BAND, EFFECTS, HOLD_S, SETTLE_S, TRACKERS, TrialStats, _conditions,
                                     controller_settings, deterministic, nearest_planned, run_reference_trials,
+                                    run_reference_trials_from,
                                     run_trials, summarize, trial_params, trial_setup)
 from npend.control.tracker import init_state, make_policy
 from npend.env import reset, rollout_reduce
@@ -300,3 +301,19 @@ def test_trials_take_a_tracker():
         run_reference_trials(1, "mid", ref, trials=2, tracker="bogus")
     assert controller_settings("classical").keys() < controller_settings("adaptive").keys()
     assert controller_settings("adaptive")["Q_ANGLE_HOLD"] == 0.01
+
+
+def test_trials_from_a_given_state_continue_where_others_ended():
+    ref = load(1, "mid").reference((0,), (1,))
+    back = load(1, "mid").reference((1,), (0,))
+    cfg, _, _ = _conditions(1, "mid")
+    keys = jax.random.split(jax.random.key(3), 8)
+    s0 = jax.vmap(lambda k: reset(cfg, k, (0,)))(keys)
+    a, s_end = run_reference_trials_from(1, "mid", ref, keys, s0)
+    b = run_reference_trials(1, "mid", ref, trials=8, seed=3)
+    assert all(np.array_equal(x, y) for x, y in zip(a, b))                 # from rest it is the ordinary trial
+    assert s_end.x.shape == (8, 4) and np.allclose(s_end.x[:, 0], a.end_cart)
+    assert np.abs(np.asarray(s_end.x[:, 1]) - ref.x[-1, 1]).max() < BAND   # the link ended up
+    c, s_end2 = run_reference_trials_from(1, "mid", back, keys, s_end._replace(x=s_end.x.at[:, 1].add(-ref.x[-1, 1])))
+    assert c.success.mean() >= 0.75                                         # and comes down again from there
+    assert not np.allclose(s_end2.x[:, 0], s_end.x[:, 0])

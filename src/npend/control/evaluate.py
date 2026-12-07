@@ -146,7 +146,7 @@ def _tables(d) -> tuple:
 def _batched(n: int, grade: str, joint_friction: float, last_tip_mass: float, realism: str, K: int,
              tracker: str = "classical"):
     """Jitted fn(tables, target, keys, s0) -> (failed, hold_err, last_out, track_use, fail_tick,
-    hold_cart, end_cart, end_cart_speed), one entry per trial; `tables` are the arrays of the
+    hold_cart, end_cart, end_cart_speed, final plant state), one entry per trial; `tables` are the arrays of the
     tracker's design (`_tables`).  One per (n, grade, joint_friction, last_tip_mass, realism, K,
     tracker)."""
     cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass)
@@ -186,7 +186,7 @@ def _batched(n: int, grade: str, joint_friction: float, last_tip_mass: float, re
             acc0 = (jnp.zeros((), bool), jnp.zeros(()), jnp.full((), -1, jnp.int32), jnp.zeros(()),
                     jnp.full((), -1, jnp.int32), jnp.zeros(()))
             acc, s_end, _ = rollout_reduce(cfg, p_i, hw_i, s0_i, policy, first(p_i), K + S + H, acc0, reduce)
-            return acc + (s_end.x[0], s_end.x[n + 1])
+            return acc + (s_end.x[0], s_end.x[n + 1], s_end)
 
         return jax.vmap(one)(keys, s0)
 
@@ -253,10 +253,26 @@ def run_reference_trials(n: int, grade: str, ref: Reference, trials: int = TRIAL
                 realism, None, last_tip_mass, tracker)
 
 
+def run_reference_trials_from(n: int, grade: str, ref: Reference, keys, s0, joint_friction: float = 1.0,
+                              realism: str = "full", last_tip_mass: float = 0.0, tracker: str = "classical", d=None):
+    """`run_reference_trials` for trials that do not start from rest: trial i has the hardware draw of
+    `keys[i]` (as `trial_params` draws it) and starts from the plant state `s0[i]` (a batched
+    `PlantState`, for instance the one another call ended in), with the tracker started afresh at the
+    reference start.  Returns (TrialStats, the batched plant state at the end of the trials).  `d` is the
+    tracker's design for `ref` when the caller already has it."""
+    cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass)
+    if not math.isclose(ref.control_dt, cfg.control_dt):
+        raise ValueError(f"reference control_dt {ref.control_dt} != plant control_dt {cfg.control_dt}")
+    d = tracker_design(tracker, n, grade, ref, hw, p) if d is None else d
+    return _run(n, grade, cfg, ref, d, len(keys), 0, joint_friction, realism, None, last_tip_mass, tracker,
+                start=(keys, s0))
+
+
 def _run(n: int, grade: str, cfg, ref: Reference, d, trials: int, seed: int, joint_friction: float,
-         realism: str, d_edit, last_tip_mass: float, tracker: str = "classical") -> TrialStats:
-    """The trials of `run_trials` for the reference `ref` and its design `d`."""
-    start = tuple(ref.start)
+         realism: str, d_edit, last_tip_mass: float, tracker: str = "classical", start=None):
+    """The trials of `run_trials` for the reference `ref` and its design `d`.  With `start` = (keys, s0)
+    the trials use those keys and plant states in place of `seed`'s and rest, and the result is
+    (TrialStats, final plant states)."""
     K, delay = d.n_ticks, d.delay
     if d_edit is not None:
         d = d_edit(d)
@@ -266,19 +282,23 @@ def _run(n: int, grade: str, cfg, ref: Reference, d, trials: int, seed: int, joi
     if isinstance(d, AdaptiveDesign) != (tracker != "classical"):
         raise ValueError(f"the design is not one of the {tracker!r} tracker")
     fn, tail, dt = _batched(n, grade, float(joint_friction), float(last_tip_mass), realism, K, tracker)
-    keys = jax.random.split(jax.random.key(seed), trials)
-    s0 = jax.vmap(lambda k: reset(cfg, k, start))(keys)
+    if start is None:
+        keys = jax.random.split(jax.random.key(seed), trials)
+        s0 = jax.vmap(lambda k: reset(cfg, k, tuple(ref.start)))(keys)
+    else:
+        keys, s0 = start
     target_angles = jnp.asarray(ref.x[-1, 1:n + 1], dtype=jnp.float64)
-    out = fn(_tables(d), target_angles, keys, s0)
+    *out, s_end = fn(_tables(d), target_angles, keys, s0)
     failed, hold, last_out, peak, fail_t, hold_cart, end_cart, end_v = (np.asarray(a) for a in out)
 
     last_tick = K + tail - 1
     settle = np.where(last_out < K, 0.0, (last_out - K + 1) * dt)
     settle = np.where(failed | (last_out == last_tick), np.inf, settle)
     fail_s = np.where(failed, (fail_t + 1) * dt, np.inf)
-    return TrialStats(success=~failed & (hold <= BAND), failed=failed, hold_err=hold,
-                      settle_s=settle, track_use=peak, fail_s=fail_s, ref_s=np.full(failed.shape, K * dt),
-                      hold_cart=hold_cart, end_cart=end_cart, end_cart_speed=end_v)
+    stats = TrialStats(success=~failed & (hold <= BAND), failed=failed, hold_err=hold,
+                       settle_s=settle, track_use=peak, fail_s=fail_s, ref_s=np.full(failed.shape, K * dt),
+                       hold_cart=hold_cart, end_cart=end_cart, end_cart_speed=end_v)
+    return stats if start is None else (stats, s_end)
 
 
 def summarize(stats: TrialStats) -> dict:

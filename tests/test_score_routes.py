@@ -62,3 +62,20 @@ def test_library_identity_names_the_library_and_refuses_the_selection_seed(score
     assert score_routes.library_identity(root, 2, "lab", seed=1)["library_sha256"] != a["library_sha256"]
     with pytest.raises(SystemExit, match="selected on"):
         score_routes.library_identity(root, 2, "lab", seed=3)
+
+
+def test_chain_sequences_are_walks_that_always_move(monkeypatch):
+    import sys
+
+    import numpy as np
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))                      # score_chains imports score_routes by name
+    for name in ("JAX_PLATFORMS", "OMP_NUM_THREADS", "XLA_FLAGS"):
+        monkeypatch.setenv(name, os.environ.get(name, ""))
+    spec = importlib.util.spec_from_file_location("score_chains", SCRIPT.parent / "score_chains.py")
+    score_chains = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(score_chains)
+    monkeypatch.delitem(sys.modules, "score_routes", raising=False)
+    walk = score_chains.sequence(np.random.default_rng(0), 3, 200)
+    assert len(walk) == 201 and walk[0] == (0, 0, 0)
+    assert all(a != b for a, b in zip(walk, walk[1:])) and len(set(walk)) == 8
+    assert score_chains.sequence(np.random.default_rng(0), 3, 200) == walk

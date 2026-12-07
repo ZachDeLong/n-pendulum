@@ -8,7 +8,7 @@ Three links, `lab`, low-friction variant (joint friction 0.02), `full` realism, 
 
 33 transitions use one planned motion (2.5 or 4 s); 23 go through one or two other configurations (5.5 to 10 s). Of the 56,000 trials on seed 1, 334 fail: 115 because the plant fails (the cart leaves the track) and 219 because a link leaves the 5 degree band during the hold; on seed 11, 417: 161 and 256. The lowest rates are all transitions into 011, whose hold loses 2.5 to 3.8% of trials to the band (9 transitions are under 98% on either seed; 7 of them end at 011).
 
-These are single transitions from rest in simulation, on one hardware variant whose joint friction is an unverified estimate. Section 4 lists what the result does not cover, including two things that are the project owner's call: whether a route counts as the transition, and how far the cart may travel.
+These are single transitions from rest in simulation, on one hardware variant whose joint friction is an unverified estimate. Inside chained runs of 20 transitions in a row the transitions are as reliable as from rest (section 4). Section 5 lists what the result does not cover, including two things that are the project owner's call: whether a route counts as the transition, and how far the cart may travel.
 
 ## 2. What was tried, in order
 
@@ -46,7 +46,7 @@ Each row is all 56 transitions. "Selection seed" rates are the rates the motions
 | observer noise W_ANGLE_RATE 0.01 to 0.5 | no change |
 | R_FORCE 0.02 | 0.46 |
 
-Full transitions with the damping-estimating tracker (200 trials, seed 1), before and after: 000->011 0.715 to 0.970; 110->011 0.740 to 0.975; 000->111 0.965 to 0.995; 010->001 0.985 to 1.000; 000->101 0.860 to 0.860; 111->000 1.000 to 1.000. Weighting only the first link was a little better at 011 but hurt 000->101 (0.76) and 010->001 (0.85), so the uniform scale was adopted. The cost is cart travel: the cart's peak distance from the centre during the hold rose from 0.20-0.24 m to 0.39-0.70 m in those cases, on a track of 1 m half-length (see section 4). On other plants the change is equal or better at `full` (one link `mid` 0.98 to 1.00, `hobby` 0.43 to 0.49, `lab` 1.00 to 1.00; two links `lab` at default friction 00->11 0.00 to 0.23 and 00->01 0.10 to 0.50; two links `lab` at joint friction 0.02 1.00 to 1.00; three links at default friction 0 to 0). One test limit moved: the one-link `mid` nominal hold error is now 1.11 degrees (was 0.51), and `test_band_is_measured_against_the_reference_end` allows 1.5 degrees instead of 1.
+Full transitions with the damping-estimating tracker (200 trials, seed 1), before and after: 000->011 0.715 to 0.970; 110->011 0.740 to 0.975; 000->111 0.965 to 0.995; 010->001 0.985 to 1.000; 000->101 0.860 to 0.860; 111->000 1.000 to 1.000. Weighting only the first link was a little better at 011 but hurt 000->101 (0.76) and 010->001 (0.85), so the uniform scale was adopted. The cost is cart travel: the cart's peak distance from the centre during the hold rose from 0.20-0.24 m to 0.39-0.70 m in those cases, on a track of 1 m half-length (see section 5). On other plants the change is equal or better at `full` (one link `mid` 0.98 to 1.00, `hobby` 0.43 to 0.49, `lab` 1.00 to 1.00; two links `lab` at default friction 00->11 0.00 to 0.23 and 00->01 0.10 to 0.50; two links `lab` at joint friction 0.02 1.00 to 1.00; three links at default friction 0 to 0). One test limit moved: the one-link `mid` nominal hold error is now 1.11 degrees (was 0.51), and `test_band_is_measured_against_the_reference_end` allows 1.5 degrees instead of 1.
 
 After the hold change the selection was run again: 37 transitions at 95% on the selection seed, and no transition loses more than 3 of 200 trials to the band. What remains is the motion itself: 19 transitions whose best direct motion falls short, the worst being 101->111 at 0.19 and four more transitions into 111 at 0.60 to 0.83.
 
@@ -129,10 +129,27 @@ Columns: "stored, classical" is the stored motion with the classical tracker and
 | 111->101 | 0.690 | 0.745 | 0.850 (2.5) | 111>010>101 | 7 | 1.000 | 1.000 | 0/0/0, 0 |
 | 111->110 | 1.000 | 1.000 | 1.000 (2.5) | direct | 2.5 | 1.000 | 1.000 | 0/0/0, 0 |
 
-## 4. What this costs and what is not established
+## 4. Chained runs
+
+Added 2026-12-07 after the scoring above. The design also asks that each transition be reliable inside chained runs of 20 random transitions in a row, each starting from the state the last one ended in. `scripts/score_chains.py`: 24 random sequences of 20 transitions (random walks over the 8 configurations from all-down), 50 rigs per sequence, seed 1, the same routes, tracker and trial rule. Each transition is tracked and then held for 2 s plus the 10 s window; the next one starts from that plant state as it is (cart position and speed, motor force, delay line), with whole turns taken off the link angles, the planned reference (which starts at the track centre) and a freshly started tracker. A rig's chain stops at its first failed transition.
+
+| | |
+|---|---|
+| attempted transitions that succeed | 22,968 of 23,073 (0.9954) |
+| failures: plant / band | 35 / 70 |
+| transitions at 0.95 or above inside chains | 56 of 56 (lowest 110->011 at 0.953, 181 of 190) |
+| rigs that finish all 20 | 1,095 of 1,200 (0.9125) |
+| rate by position in the chain: transitions 1-5, 6-10, 11-15, 16-20 | 0.9960, 0.9957, 0.9953, 0.9948 |
+| cart at the start of a transition: median over steps of the median, largest distance from the centre, largest speed | 0.05 m, 0.48 m, 0.49 m/s |
+
+So a transition does end in a state the next one can start from: the rate inside chains (0.9954) is the rate from rest (0.9940 and 0.9926), and it does not fall along the chain. With the design's definition, three links are feasible on this grade and variant in simulation, subject to the limits below. Attempts per transition range from 98 (111->100) to 729, fewer than the 1,000 of the from-rest scoring, and the seven transitions into 011 are again the lowest (0.953 to 0.983). Choices made here that the design does not fix: the next reference is not shifted to where the cart is, the tracker forgets its damping estimate between transitions, and a chain stops at its first failure.
+
+    ./dev python scripts/score_chains.py --n 3 --grade lab --joint-friction 0.02 --library-root data/references_jf0.02_selected_adaptive --tracker adaptive --sequences 24 --rigs 50 --length 20 --seed 1 --out out/score_chains_s1.jsonl
+
+## 5. What this costs and what is not established
 
 - **A route is not one motion.** 23 transitions pass through other configurations, stop there for 0.5 s and take up to 10 s. The design says the time limit is generous and does not say whether waypoints are allowed. Without routes, 37 of the 56 direct motions reach 95% on the selection seed, and the direct motions of the other 19 were not scored at 1,000 trials. Whether a route counts is the project owner's decision.
-- **The cart is not judged, and it travels far.** The success rule only requires the cart to stay on the track. With the tighter hold the cart's peak distance from the centre during the hold is typically 0.11 m but reaches 0.75 m (seed 1) and 0.92 m (seed 11) in successful trials, on a track of 1 m half-length, and the cart can still be moving at the end of the trial (up to 0.78 m/s). The design asks for the cart at rest near the centre; that criterion, and chained runs that start where the last transition ended, would lower these rates by an amount not measured here.
+- **The cart is not judged, and it travels far.** (Chained runs, section 4, show that the cart's state at the end of a transition does not stop the next one; they do not make the cart criterion pass.) The success rule only requires the cart to stay on the track. With the tighter hold the cart's peak distance from the centre during the hold is typically 0.11 m but reaches 0.75 m (seed 1) and 0.92 m (seed 11) in successful trials, on a track of 1 m half-length, and the cart can still be moving at the end of the trial (up to 0.78 m/s). The design asks for the cart at rest near the centre; that criterion would lower these rates by an amount not measured here.
 - **Seed 1 is not fully independent of the tuning.** The motions and routes were chosen on seed 3, but the hold scale was chosen from hold-only and full-transition runs on seed 1 (200 trials). Seed 11 was used for nothing before its scoring run.
 - **Selection-seed rates read high**, as expected: for example the direct 000->011 motion is 0.985 on the selection seed and 0.967 and 0.958 at 1,000 trials. Routes are chosen by the product of such rates, which also assumes the legs fail independently; the scored rates of the 23 routes are within 0.03 of that product.
 - **One variant, one grade.** Low-friction joints (2e-5 N m, an unverified estimate), `lab` grade. `mid` and `hobby`, the default joint friction and design B were not tried with the new tracker, the tighter hold (beyond the check in section 2) or routes. `full` does not randomize motor lag, delay, force scale or encoder resolution.
@@ -142,7 +159,7 @@ Columns: "stored, classical" is the stored motion with the classical tracker and
 - **Nothing here is a new method.** Augmenting a Kalman filter's state with a parameter and feeding the estimate back, choosing among motions by simulated trials, and chaining library motions through reliable waypoints are all established ideas. No literature check was made for the routing step.
 - **The before-and-after columns mix changes.** No transition scores lower at 1,000 trials than its stored motion did with the classical tracker at 200, but that comparison changes the motion, the tracker, the hold scale and the trial count at once. The rows of the table in section 2 separate them as far as was measured.
 
-## 5. Reproduce
+## 6. Reproduce
 
     ./dev python scripts/plan_trackable.py --n 3 --grade lab --joint-friction 0.02
     ./dev python scripts/select_by_trials.py --n 3 --grade lab --joint-friction 0.02 --trials 200 --seed 3 --tracker adaptive
