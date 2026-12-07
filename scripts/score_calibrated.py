@@ -11,6 +11,12 @@ the library's, planned for the nominal rig.  Encoder offsets stay unknown to the
 measures what a perfect calibration of the rig's constants would be worth to the tracker; it is
 not something a rig can run.  One JSON line per trial is appended to --out; trials already there
 are skipped.  The rate with the nominal design on the same trials is printed for comparison.
+
+With --replan the motion is planned again for each trial's parameters as well: the library
+motion's polish solve (`npend.planner.nlp.polish`) repeated for the rig's model, warm-started from
+the library motion, then checked against that model (`npend.planner.verify.check`).  A trial whose
+replanning fails or does not verify is recorded as a failure with `replan` saying why.  --first N
+runs only the first N of the --trials trials (the same trials as a run without it).
 """
 
 import os
@@ -46,8 +52,12 @@ def _task(job):
     from npend.control.tracker import design, init_state, make_policy
     from npend.env import reset, rollout_reduce
     from npend.params import uncertainty, variant_root
-    from npend.planner.library import load
+    import dataclasses
+
+    from npend.planner.library import Reference, load
     from npend.planner.model import from_nominal
+    from npend.planner.nlp import MARGIN, Attempt, polish
+    from npend.planner.verify import check, resample
 
     _, spec, indices = job
     n, grade, jf, tip = spec["n"], spec["grade"], spec["joint_friction"], spec["last_tip_mass"]
@@ -55,15 +65,34 @@ def _task(job):
     try:
         cfg, p, hw = _conditions(n, grade, jf, "full", tip)
         root = variant_root(jf, tip) if spec["library_root"] is None else spec["library_root"]
-        ref = load(n, grade, root, model=from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip)).reference(
-            tuple(spec["start"]), tuple(spec["target"]))
-        K, dt = len(ref.f), cfg.control_dt
+        model = from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip)
+        lib = load(n, grade, root, model=model)
+        stored = lib.results[(tuple(spec["start"]), tuple(spec["target"]))]
+        ref0 = lib.reference(tuple(spec["start"]), tuple(spec["target"]))
+        dt = cfg.control_dt
         S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
-        target = jnp.asarray(ref.x[-1, 1:n + 1], jnp.float64)
+
+        def tup(a):
+            return tuple(float(v) for v in a)
         keys = jax.random.split(jax.random.key(spec["seed"]), spec["trials"])
         records = []
         for i in indices:
             p_i, hw_i = trial_params("full", keys[i], p, hw, uncertainty(grade))
+            ref, note = ref0, None
+            if spec["replan"]:
+                rig = dataclasses.replace(model, m_cart=float(p_i.m_cart), m=tup(p_i.m), l=tup(p_i.l), c=tup(p_i.c),
+                                          J=tup(p_i.J), b_joint=tup(p_i.b_joint), mu_joint=tup(p_i.mu_joint),
+                                          b_cart=float(p_i.b_cart), mu_cart=float(p_i.mu_cart))
+                a = polish(rig, Attempt(True, "stored", 0.0, 0.0, 0, 0.0, stored.knots, MARGIN), time_limit=180.0)
+                note = a.status if not a.ok else ("verified" if check(rig, a.knots).ok else "not verified")
+                if note != "verified":
+                    records.append(dict(trial=i, success=False, failed=True, hold_err_deg=None, track_use=None,
+                                        replan=note, **spec["line"]))
+                    continue
+                x, f = resample(a.knots, dt)
+                ref = Reference(ref0.start, ref0.target, ref0.net, x, f, dt)
+            K = len(ref.f)
+            target = jnp.asarray(ref.x[-1, 1:n + 1], jnp.float64)
             d = design(n, grade, ref, hw=hw, p=p_i)
             policy = make_policy(n, grade, d, hw=hw, p=p_i)
 
@@ -77,7 +106,7 @@ def _task(job):
                                                     (jnp.zeros((), bool), jnp.zeros(()), jnp.zeros(())), reduce)[0])
             failed, hold, peak = (float(v) for v in run(reset(cfg, keys[i], tuple(spec["start"]))))
             records.append(dict(trial=i, success=bool(not failed and hold <= BAND), failed=bool(failed),
-                                hold_err_deg=float(jnp.degrees(hold)), track_use=peak, **spec["line"]))
+                                hold_err_deg=float(jnp.degrees(hold)), track_use=peak, replan=note, **spec["line"]))
             jax.clear_caches()
     except Exception as exc:
         return 0, dict(error=f"{type(exc).__name__}: {exc}", seconds=time.perf_counter() - t0), False
@@ -95,6 +124,8 @@ def main():
     ap.add_argument("--target", type=_config, required=True)
     ap.add_argument("--trials", type=int, required=True)
     ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--replan", action="store_true", help="also plan the motion again for each trial's parameters")
+    ap.add_argument("--first", type=int, default=None, help="run only the first N trials")
     ap.add_argument("--workers", type=int, default=MAX_WORKERS, help=f"at most {MAX_WORKERS} (default)")
     ap.add_argument("--out", required=True, help="JSON lines file, appended to")
     args = ap.parse_args()
@@ -102,7 +133,7 @@ def main():
         ap.error(f"--workers must be 1 to {MAX_WORKERS}")
     settings = dict(n=args.n, grade=args.grade, joint_friction=args.joint_friction, last_tip_mass=args.last_tip_mass,
                     library_root=args.library_root, start=list(args.start), target=list(args.target), trials=args.trials,
-                    seed=args.seed, realism="full", design="true physical parameters",
+                    seed=args.seed, realism="full", design="true physical parameters", replan=args.replan,
                     controller=controller_settings("classical"))
     done = {}
     if os.path.exists(args.out):
@@ -112,7 +143,8 @@ def main():
                 if other:
                     ap.error(f"{args.out} holds a run with other settings ({other}); give this run its own --out")
                 done[rec["trial"]] = rec
-    todo = [i for i in range(args.trials) if i not in done]
+    count = args.trials if args.first is None else min(args.first, args.trials)
+    todo = [i for i in range(count) if i not in done]
     print(f"n={args.n} {args.grade} jf {args.joint_friction:g} {''.join(map(str, args.start))}>"
           f"{''.join(map(str, args.target))}: {args.trials} trials on seed {args.seed}, {len(done)} in {args.out}, "
           f"{len(todo)} to run", flush=True)
@@ -139,16 +171,21 @@ def main():
             ok_n = sum(r["success"] for r in done.values())
             print(f"[{time.perf_counter() - t0:.0f} s] {len(done)} trials, {ok_n} succeeded", flush=True)
 
-    from npend.control.evaluate import run_trials, summarize
-    base = summarize(run_trials(args.n, args.grade, args.start, args.target, trials=args.trials, seed=args.seed,
-                                joint_friction=args.joint_friction, last_tip_mass=args.last_tip_mass,
-                                library_root=args.library_root))
+    from npend.control.evaluate import run_trials
+    import numpy as np
+    stats = run_trials(args.n, args.grade, args.start, args.target, trials=args.trials, seed=args.seed,
+                       joint_friction=args.joint_friction, last_tip_mass=args.last_tip_mass,
+                       library_root=args.library_root)
+    ran = sorted(done)
+    base = float(np.asarray(stats.success)[ran].mean()) if ran else float("nan")
     rate = sum(r["success"] for r in done.values()) / max(len(done), 1)
-    fails = sum(r["failed"] for r in done.values())
-    print(f"done, {time.perf_counter() - t0:.0f} s; designed for the true parameters: {rate:.3f} of {len(done)} "
-          f"({fails} plant failures, {len(done) - fails - round(rate * len(done))} band failures); designed for the "
-          f"nominal parameters, same trials: {base['rate']:.3f} ({base['failed_track']} plant failures, "
-          f"{base['failed_band']} band failures)", flush=True)
+    unplanned = sum(r.get("replan") not in (None, "verified") for r in done.values())
+    fails = sum(r["failed"] for r in done.values()) - unplanned
+    what = "planned and designed" if args.replan else "designed"
+    print(f"done, {time.perf_counter() - t0:.0f} s; {what} for the true parameters: {rate:.3f} of {len(done)} "
+          f"({fails} plant failures, {len(done) - fails - unplanned - round(rate * len(done))} band failures, "
+          f"{unplanned} not replanned); designed for the nominal parameters, the same {len(done)} trials: {base:.3f}",
+          flush=True)
 
 
 if __name__ == "__main__":

@@ -123,3 +123,12 @@ Written 2026-12-07, before any run.
 - Both predictions were wrong. Knowing every physical constant of the rig moves `mid` by 0.07 (8 trials of 120, within what 120 trials can resolve) and `hobby` not at all.
 - The drop criterion's first condition is met: calibrating the tracker alone does not make mid-grade hardware work. So on these grades the tracker's ignorance of the constants is not what fails; what remains is the reference, which is still the motion planned for the nominal rig and so is not a motion of the drawn rig, and the grade's own limits (rate, delay, encoder resolution, jitter).
 - The second tier named beforehand, replanning the motion for each rig, has not been run. It is the test that would decide the calibration direction; until then the direction is neither kept nor dropped.
+
+**Second tier, written before its run.** `scripts/score_calibrated.py --replan`: as above, and the motion is also planned again for each rig's true parameters (the stored motion's solve repeated for the rig's model, warm-started from the stored motion, then verified against that model), so the reference is a motion of the rig the trial draws. The first 60 of the same 120 trials per grade. A rig whose replanning fails or does not verify counts as a failed trial and is reported separately.
+
+Prediction: `mid` reaches 0.6 or more. Given the record of the predictions above, low confidence.
+
+Drop criterion: if `mid` stays below 0.5, the calibration direction is dropped for making cheaper hardware work: with the rig's constants known to both the planner and the tracker, what remains on `mid` is its electronics (1 kHz, 16-bit encoders, delay) and the pushes. If it passes 0.8, calibration is worth building as a method: identify the constants from a short free swing, then plan and design for them.
+
+**Second-tier result.** (to be filled in)
+
