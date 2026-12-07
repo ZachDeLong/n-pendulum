@@ -35,3 +35,22 @@ On a fresh seed (11) at 1,000 trials the corrected tracker scores 0.895 with the
 - Prediction 2 holds: from 4 hours on the rate is 0.18 to 0.30 above the tracker alone.
 - The idea survives its drop criterion. What the probe shows beyond it: at 4 plant hours the corrected tracker is at 0.880 where learning from scratch is at 0.165, and the from-scratch learner has not caught up by 20 hours (0.745). What it does not show: reaching the 0.95 bar. The corrected tracker levels off between 0.80 and 0.92 and its failures are still mostly during the motion, so on this motion the route through all-down (0.991 with no training) is still better than the learned correction.
 - Not established: more than one seed; any other motion; whether the plateau comes from the correction's limit (0.3 of the force limit), from what the policy sees, or from the learner's instability, which the baseline shows too; whether seeding the policy with the tracker's gains would avoid the early dip.
+
+## Probe 2: can a learned controller work at the default joint friction, where the model-based tracker fails?
+
+Written 2026-12-07, before any run.
+
+**Where it comes from.** Every reliable three-link result in this project is for the low-friction joint variant (2e-5 N m, an unverified estimate, 0.02 times the default). At the default joint friction (1e-3 N m) no linear hold that was tried keeps three links up: the nominal plant falls within 2 s after the reference, and `full` succeeds in 0.000 of trials. That assumption about the bearings is the largest hardware assumption behind the feasibility result. Friction of this size is a nonlinear effect, which is where a learned controller could do something a linear design cannot. In simulation the model-based pipeline already needs no training samples on the low-friction variant, so this is also the place where learning would add capability and not only match it.
+
+**Setup.** Three links, `lab`, joint friction 1.0 (default), the stored reference 000->111 of `data/references`, `full` realism, TQC as in the baseline, 20 plant hours each, 200 trials on seed 1 every 2 hours:
+- (a) from scratch on the bare reference (`scripts/train_tqc.py --joint-friction 1`);
+- (b) a correction on the damping-estimating tracker (`--base adaptive`), which alone scores 0 here.
+
+**The doubt.** Is the low-friction requirement a property of the rig, or of the linear controller?
+
+**Predictions.** Uncertain, which is why it is worth an hour and a half. (a) reaches at least 0.5 within 20 hours: the hold needs to stay inside 5 degrees against stick-slip, which a policy that dithers the cart could do. (b) stays near 0: a correction of 0.3 of the force limit on a tracker that falls is unlikely to be enough.
+
+**Drop criterion.** If neither run reaches 0.2 at any evaluation, the idea that a standard learned controller removes the low-friction requirement at this budget is dropped, and the requirement stays a property of the rig as far as this project knows. If (a) passes 0.5, the next step is more seeds and the other transitions at default friction, since that would change what hardware the project needs.
+
+**Result.** (to be filled in)
+
