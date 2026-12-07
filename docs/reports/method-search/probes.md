@@ -130,5 +130,15 @@ Prediction: `mid` reaches 0.6 or more. Given the record of the predictions above
 
 Drop criterion: if `mid` stays below 0.5, the calibration direction is dropped for making cheaper hardware work: with the rig's constants known to both the planner and the tracker, what remains on `mid` is its electronics (1 kHz, 16-bit encoders, delay) and the pushes. If it passes 0.8, calibration is worth building as a method: identify the constants from a short free swing, then plan and design for them.
 
-**Second-tier result.** (to be filled in)
+**Second-tier result** (2026-12-07; the first 60 of the same trials per grade).
+
+| grade | nominal motion and design | tracker designed for the rig (first tier, 120 trials) | motion planned and tracker designed for the rig |
+|---|---|---|---|
+| `mid` | 0.333 (20 of 60) | 0.333 | 1.000 (60 of 60) |
+| `hobby` | 0.000 | 0.000 | 0.467 (28 of 60) |
+
+- On `mid` every one of the 60 replanned motions verified and every trial succeeded (worst hold error 4.82 degrees, median 2.58; track use at most 0.70). The prediction (0.6 or more) held, and the result passes the 0.8 line: by the criterion written beforehand, calibration is worth building as a method.
+- On `hobby`, 12 of the 60 replanned motions did not verify against their own rig (counted as failures); of the 48 that did, 28 succeeded, with 16 plant failures and 4 band failures. From 0.000 that is a large change, and not enough.
+- Together with the first tier this locates the problem exactly: the tracker can be designed for the wrong rig or the right one and it makes little difference, but the motion has to be one the rig can actually do. A reference planned for nominal parameters is not a motion of a rig whose parts are 5% off, and its feedforward force is wrong all the way through.
+- What this is not: a method. The rig's constants were given, exactly. A real version has to identify them, from a free swing or a short excitation, to some accuracy that has not been measured here, and the replanning took 1 to 3 seconds per rig warm-started from the stored motion. Not established: other transitions, more than 60 trials, how accurate the identification has to be, the same test on `lab` (where it might remove the need for trial-selected motions and routes), and whether the remaining `hobby` failures are its electronics or its replanning.
 

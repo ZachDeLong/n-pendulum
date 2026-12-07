@@ -6,14 +6,14 @@ A simulation study of one question: can a controller move an n-link pendulum on 
 
 Everything here is simulation. Nothing has been built or measured on hardware. Last updated 2026-12-07.
 
-**In one paragraph.** A three-link pendulum on a cart can be moved between all eight of its equilibria and held there, in simulation, on `lab`-grade hardware with low-friction joints: every one of the 56 transitions succeeds in at least 95% of randomized trials, from rest and inside chains of 20 transitions in a row. The controller that does it is model-based and needs no training. Standard reinforcement learning reaches the same bar on the swing-up after 6 to 12 hours of simulated plant time (TQC) or about 200 (PPO), and nothing learned has yet beaten the model-based controller on any case. The result depends on joints about 50 times smoother than the project's starting value, and on better-than-hobby hardware. No new method has come out of this so far; what may be new is listed under "Open".
+**In one paragraph.** A three-link pendulum on a cart can be moved between all eight of its equilibria and held there, in simulation, on `lab`-grade hardware with low-friction joints: every one of the 56 transitions succeeds in at least 95% of randomized trials, from rest and inside chains of 20 transitions in a row. The controller that does it is model-based and needs no training. Standard reinforcement learning reaches the same bar on the swing-up after 6 to 12 hours of simulated plant time (TQC) or about 200 (PPO), and nothing learned has yet beaten the model-based controller on any case. The result depends on joints about 50 times smoother than the project's starting value, and on precisely made hardware unless the rig's constants are known. No new method has come out of this so far; what may be new is listed under "Open".
 
 | Stage | What it is | State |
 |---|---|---|
 | 1 | Simulator in JAX with a hardware realism layer: friction, motor force limits and lag, command delay, quantized encoders with no velocity signal, random pushes, three hardware grades (`hobby`, `mid`, `lab`) | Done |
 | 2 | Trajectory planner (direct collocation, CasADi and IPOPT): a reference motion for every transition, verified by replay in the simulator | Done |
 | 3 | Model-based tracker following those references from encoder readings, scored over randomized trials, from rest and in chains | Done for three links on `lab` with low-friction joints: 56 of 56 transitions at 95% or above. Not done: other grades, the default joint friction, the cart-at-centre criterion |
-| 4 to 5 | Learned controller | Baselines (PPO, TQC) for one three-link transition, and four probes for a method that needs fewer samples: one partial, three negative |
+| 4 to 5 | Learned controller | Baselines (PPO, TQC) for one three-link transition, and four probes: three for a learned method (one partial, two negative) and one on calibration (positive, as an oracle) |
 | 6 | Sensitivity sweeps, final report | Not started |
 
 **What works**
@@ -32,12 +32,14 @@ Everything here is simulation. Nothing has been built or measured on hardware. L
 **What the result depends on**
 
 - **Low-friction joints.** Every reliable figure is for joint Coulomb friction of 2e-5 N m, an unverified estimate for small open bearings; the project's starting value is 1e-3. At the starting value no controller tried, model-based or learned, holds three links. A heavier last link ("design B") is not a free fix: it helps one transition and ruins another. See [Classical tracker](#classical-tracker) and [Design B](#design-b-a-heavier-last-link).
-- **`lab`-grade hardware.** On `mid` and `hobby` (parts within 5% and 10% of nominal, slower and coarser electronics) the three-link swing-up succeeds in about a quarter of trials and in none. Designing the tracker for each rig's true constants barely changes that (27% to 33% on `mid`), so it is not only a matter of calibrating the tracker.
+- **`lab`-grade hardware, unless the rig is calibrated.** On `mid` and `hobby` (parts within 5% and 10% of nominal, slower and coarser electronics) the three-link swing-up succeeds in about a third of trials and in none. Designing the tracker for each rig's true constants barely changes that. Planning the motion for the rig's true constants as well does: 60 of 60 trials on `mid` and 28 of 60 on `hobby`. That is an oracle, with the constants given exactly; identifying them on a rig is not built. It is the first result here that changes what hardware the project needs.
 - **The success rule.** The cart is not required to end at the centre, and with the stiffer hold it travels up to 92 cm of a 100 cm half-track. A route passes through other configurations and takes up to 10 s. Whether either is acceptable is the project owner's decision.
 
 **Open**
 
-- No new control method has been found. The four probes are in [docs/reports/method-search/probes.md](docs/reports/method-search/probes.md), each with the prediction and drop criterion written before its run; of the eight predictions made, four were wrong and one was only partly right.
+- No new control method has been found. The four probes are in [docs/reports/method-search/probes.md](docs/reports/method-search/probes.md), each with the prediction and drop criterion written before its run; of the nine predictions made, four were wrong and one was only partly right.
+- **Calibrate, then plan** is the one direction that passed its test: with a rig's constants known, planning the motion for that rig makes mid-grade hardware work (60 of 60). Building it means identifying the constants from the rig, which is not done.
+- **Four links** is the direction chosen next (2026-12-07).
 - Possibly new, as far as one pass through the literature can tell: the measured spread of tracking success across many valid motions of one transition; and nothing was found on moving a four-link pendulum between all of its equilibria, which this pipeline has not been tried on (the code supports up to three links).
 - A physical triple pendulum doing all its transitions has been published by others (Koo et al., Electronics 2026); this project has no hardware.
 
@@ -288,7 +290,7 @@ Full account: [docs/reports/method-search/ppo-baseline.md](docs/reports/method-s
 - **Probe: a learned correction on top of the damping-estimating tracker** ([probes.md](docs/reports/method-search/probes.md), criteria written before the run). On the direct motion 100 to 111, which the tracker alone follows in 0.587 of 1,000 trials, the corrected tracker scores 0.89 after 10 and 20 plant hours and is at 0.88 after 4, where TQC from scratch is at 0.17. It does not reach the bar. Two more seeds agree (0.70 to 0.92 from 4 hours on); one seed of three dips below the tracker at 2 hours.
 - **Probe: learned control at the default joint friction**, where the model-based tracker scores 0. TQC from scratch and as a correction on the tracker both score 0.000 at every evaluation up to 20 plant hours (one seed each). The low-friction joints stay a requirement as far as this project knows.
 - **Probe: why the correction stalls.** Showing the policy every drawn parameter of the rig gives 0.60 to 0.81, no better than without; letting the correction use the whole force range gives 0.000 for 10 to 12 plant hours and 0.72 at 20. The limit is the learner or the motion, not information or authority.
-- **Probe: calibration as an oracle.** The classical tracker designed for each trial's true physical parameters, reference unchanged, three-link swing-up: `mid` 0.333 against 0.267 with the nominal design, `hobby` 0.000 against 0.000 (120 trials). Replanning the motion for each rig was not tried.
+- **Probe: calibration as an oracle** (`scripts/score_calibrated.py`). The classical tracker designed for each trial's true physical parameters, reference unchanged, three-link swing-up: `mid` 0.333 against 0.267 with the nominal design, `hobby` 0.000 against 0.000 (120 trials). With the motion also planned again for each rig (`--replan`, 60 trials): `mid` 1.000 against 0.333, `hobby` 0.467 against 0.000. The motion, not the tracker, is what has to fit the rig.
 - Not established: more seeds, other transitions, one network for all transitions, any tuning of either recipe.
 
 ## Known limits of the model
