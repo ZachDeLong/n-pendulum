@@ -69,6 +69,7 @@ class TrackEnv(NamedTuple):
     observation: callable   # (k, hist, acts) -> obs
     reading_error: callable  # (y, k) -> reading error at tick k
     conditions: tuple   # (cfg, p, hw) nominal
+    trial_policy: callable = None   # (act(obs) -> action) -> (policy, pstate0); None: `rl.evaluate` builds it
 
 
 def make_env(n: int, grade: str, ref: Reference, joint_friction: float = 1.0, last_tip_mass: float = 0.0,
