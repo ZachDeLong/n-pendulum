@@ -17,6 +17,12 @@ motion's polish solve (`npend.planner.nlp.polish`) repeated for the rig's model,
 the library motion, then checked against that model (`npend.planner.verify.check`).  A trial whose
 replanning fails or does not verify is recorded as a failure with `replan_status` saying why.  --first N
 runs only the first N of the --trials trials (the same trials as a run without it).
+
+With --identify SECONDS nothing is given: the rig first does a calibration run of that length
+(`npend.control.identify`: links hanging, the cart on a sum of sines, encoder readings and commands
+recorded), its constants are fitted to the record, and the motion is planned and the tracker
+designed for the fitted constants.  The trial itself is unchanged.  This is something a rig could
+do; a calibration that drives the cart off the track counts as a failed trial.
 """
 
 import os
@@ -48,11 +54,14 @@ def _task(job):
     import jax
     import jax.numpy as jnp
 
+    from npend.control import identify as ident
     from npend.control.evaluate import _conditions, trial_params
     from npend.control.tracker import design, init_state, make_policy
     from npend.env import reset, rollout_reduce
     from npend.params import uncertainty, variant_root
     import dataclasses
+
+    import numpy as np
 
     from npend.planner.library import Reference, load
     from npend.planner.model import from_nominal
@@ -74,27 +83,42 @@ def _task(job):
 
         def tup(a):
             return tuple(float(v) for v in a)
+
+        fit_fn = (ident.make_identify(cfg, p, hw, uncertainty(grade), spec["identify"])
+                  if spec["identify"] is not None else None)
         keys = jax.random.split(jax.random.key(spec["seed"]), spec["trials"])
         records = []
         for i in indices:
             p_i, hw_i = trial_params("full", keys[i], p, hw, uncertainty(grade))
-            ref, note = ref0, None
+            ref, note, extra = ref0, None, {}
+            p_d = p_i                                      # the parameters the planner and tracker are given
+            if fit_fn is not None:
+                rec = ident.calibration_run(cfg, p, p_i, hw_i, jax.random.fold_in(keys[i], 1), spec["identify"])
+                if rec.failed:
+                    records.append(dict(trial=i, success=False, failed=True, hold_err_deg=None, track_use=None,
+                                        replan_status="calibration left the track", **spec["line"]))
+                    continue
+                fit = fit_fn(rec)
+                p_d = fit.p
+                extra = dict(fit_cost0=fit.cost0, fit_cost=fit.cost, fit_dropped=fit.dropped,
+                             theta_error=[float(v) for v in fit.theta - np.concatenate(
+                                 [np.log(np.asarray(getattr(p_i, f) / getattr(p, f))).ravel() for f in ident.FIELDS])])
             if spec["replan"]:
-                rig = dataclasses.replace(model, m_cart=float(p_i.m_cart), m=tup(p_i.m), l=tup(p_i.l), c=tup(p_i.c),
-                                          J=tup(p_i.J), b_joint=tup(p_i.b_joint), mu_joint=tup(p_i.mu_joint),
-                                          b_cart=float(p_i.b_cart), mu_cart=float(p_i.mu_cart))
+                rig = dataclasses.replace(model, m_cart=float(p_d.m_cart), m=tup(p_d.m), l=tup(p_d.l), c=tup(p_d.c),
+                                          J=tup(p_d.J), b_joint=tup(p_d.b_joint), mu_joint=tup(p_d.mu_joint),
+                                          b_cart=float(p_d.b_cart), mu_cart=float(p_d.mu_cart))
                 a = polish(rig, Attempt(True, "stored", 0.0, 0.0, 0, 0.0, stored.knots, MARGIN), time_limit=180.0)
                 note = a.status if not a.ok else ("verified" if check(rig, a.knots).ok else "not verified")
                 if note != "verified":
                     records.append(dict(trial=i, success=False, failed=True, hold_err_deg=None, track_use=None,
-                                        replan_status=note, **spec["line"]))
+                                        replan_status=note, **extra, **spec["line"]))
                     continue
                 x, f = resample(a.knots, dt)
                 ref = Reference(ref0.start, ref0.target, ref0.net, x, f, dt)
             K = len(ref.f)
             target = jnp.asarray(ref.x[-1, 1:n + 1], jnp.float64)
-            d = design(n, grade, ref, hw=hw, p=p_i)
-            policy = make_policy(n, grade, d, hw=hw, p=p_i)
+            d = design(n, grade, ref, hw=hw, p=p_d)
+            policy = make_policy(n, grade, d, hw=hw, p=p_d)
 
             def reduce(acc, t, s, ps, cmd):
                 failed, hold, peak = acc
@@ -106,7 +130,8 @@ def _task(job):
                                                     (jnp.zeros((), bool), jnp.zeros(()), jnp.zeros(())), reduce)[0])
             failed, hold, peak = (float(v) for v in run(reset(cfg, keys[i], tuple(spec["start"]))))
             records.append(dict(trial=i, success=bool(not failed and hold <= BAND), failed=bool(failed),
-                                hold_err_deg=float(jnp.degrees(hold)), track_use=peak, replan_status=note, **spec["line"]))
+                                hold_err_deg=float(jnp.degrees(hold)), track_use=peak, replan_status=note, **extra,
+                                **spec["line"]))
             jax.clear_caches()
     except Exception as exc:
         return 0, dict(error=f"{type(exc).__name__}: {exc}", seconds=time.perf_counter() - t0), False
@@ -126,14 +151,19 @@ def main():
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--replan", action="store_true", help="also plan the motion again for each trial's parameters")
     ap.add_argument("--first", type=int, default=None, help="run only the first N trials")
+    ap.add_argument("--identify", type=float, default=None,
+                    help="s of calibration run: fit the rig's constants from it instead of being given them (implies --replan)")
     ap.add_argument("--workers", type=int, default=MAX_WORKERS, help=f"at most {MAX_WORKERS} (default)")
     ap.add_argument("--out", required=True, help="JSON lines file, appended to")
     args = ap.parse_args()
     if not 1 <= args.workers <= MAX_WORKERS:
         ap.error(f"--workers must be 1 to {MAX_WORKERS}")
+    if args.identify is not None:
+        args.replan = True
     settings = dict(n=args.n, grade=args.grade, joint_friction=args.joint_friction, last_tip_mass=args.last_tip_mass,
                     library_root=args.library_root, start=list(args.start), target=list(args.target), trials=args.trials,
-                    seed=args.seed, realism="full", design="true physical parameters", replan=args.replan,
+                    seed=args.seed, realism="full", replan=args.replan, identify=args.identify,
+                    design="true physical parameters" if args.identify is None else "parameters fitted to a calibration run",
                     controller=controller_settings("classical"))
     done = {}
     if os.path.exists(args.out):
@@ -182,7 +212,8 @@ def main():
     unplanned = sum(r.get("replan_status") not in (None, "verified") for r in done.values())
     fails = sum(r["failed"] for r in done.values()) - unplanned
     what = "planned and designed" if args.replan else "designed"
-    print(f"done, {time.perf_counter() - t0:.0f} s; {what} for the true parameters: {rate:.3f} of {len(done)} "
+    whose = "true" if args.identify is None else "identified"
+    print(f"done, {time.perf_counter() - t0:.0f} s; {what} for the {whose} parameters: {rate:.3f} of {len(done)} "
           f"({fails} plant failures, {len(done) - fails - unplanned - round(rate * len(done))} band failures, "
           f"{unplanned} not replanned); designed for the nominal parameters, the same {len(done)} trials: {base:.3f}",
           flush=True)

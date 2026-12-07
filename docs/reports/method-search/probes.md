@@ -167,3 +167,20 @@ Written 2026-12-07, before any run. Zach chose four links as the next direction 
 - Joint friction is part of it and not all: at joint friction 0 and 0.005, all-up holds in 0.205 and 0.225.
 - A weight at the end of the last link is not a fix: all-up scores 0.235, 0.185, 0.120 and 0.055 with 20, 50, 100 and 300 g, against 0.045 with none. A small weight helps 0001 much more (0.280 to 0.815 with 20 g).
 - **The drop criterion is met.** With this rig design and this tracker, four links cannot be held with the last link up under the project's disturbances, so the four-link direction stops at its first step with that answer. What would reopen it is a decision that is the project owner's: a different fourth link or link proportions, smaller pushes, or a hold controller of another kind. Only one family of linear hold designs was tried, as for the default-friction finding on three links.
+
+## Probe 6: identify the rig from a 10-second calibration run, then plan for it
+
+Written 2026-12-07, before the scoring run (after a first look at the fit on three rigs, which is reported below as such).
+
+**Where it comes from.** Probe 4's oracle: with a rig's constants given exactly, planning the motion for that rig makes `mid` hardware work (60 of 60 against 20 of 60). The constants were handed over. This probe replaces the oracle with something a rig could do.
+
+**Setup.** `npend.control.identify`: the rig starts with its links hanging at rest; the cart follows a sum of four sines (0.4 to 1.9 Hz, 30% of the track half-length) under a plain position loop for 10 s, with pushes, encoder quantization and unknown encoder offsets as in `full`. Only encoder readings and the commands sent are recorded. The simulator's physical parameters are then fitted to that record: 0.25 s windows simulated open loop from the recorded state, mismatch at the encoders minimized over 21 multipliers on the nominal values, a weak prior at nominal, windows hit by a push dropped. Then, as in probe 4's second tier, the motion is planned again and the tracker designed for the fitted rig, and the usual trial is run on the true rig (`scripts/score_calibrated.py --identify 10`). The same first 60 trials per grade as probe 4. Samples used per rig: 10 s of calibration, no training.
+
+**First look, before this was written** (three `mid` rigs): the fit brings the mean squared mismatch from 250 to 700 down to 0.02 to 0.03; masses, the first two lengths, centres of mass and viscous friction come out within about 1% (logs within 0.01), the last link's length and the inertias are not identifiable from this data and stay at nominal, joint Coulomb friction is rough. The calibration is violent: the last link spins through many turns.
+
+**Predictions.** `mid`: at least 0.8 (the oracle gave 1.000; the unidentified inertias and last length are the risk). `hobby`: at least 0.3 (the oracle gave 0.467 and its 12-bit encoders make the fit worse).
+
+**Drop criterion.** If `mid` is below 0.5, identification as built is not accurate enough; the next step would be to measure how much error the plan tolerates by perturbing the oracle, before trying a better experiment. If `mid` is at 0.8 or above, this is a working method for that grade: 10 s of data per rig against the learned baseline's 6 to 12 hours on `lab` (a TQC run on `mid` is started alongside for a like-for-like figure).
+
+**Result.** (to be filled in)
+
