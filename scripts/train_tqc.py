@@ -51,6 +51,8 @@ def main():
     ap.add_argument("--base", default="reference", choices=["reference", "adaptive"],
                     help="what the action is added to: the reference force, or the command of the damping-estimating "
                          "tracker (npend.rl.residual_env; episodes then start at rest only)")
+    ap.add_argument("--privileged", action="store_true",
+                    help="with --base adaptive: the policy also sees the episode's drawn hardware (a diagnostic)")
     ap.add_argument("--act-scale", type=float, default=None,
                     help="the action's range as a share of f_max (default 1 on the reference, 0.3 on the tracker)")
     ap.add_argument("--hours", type=float, default=math.inf, help="stop after this much plant time")
@@ -83,8 +85,11 @@ def main():
     ref = join([lib.reference(a, b) for a, b in zip(route, route[1:])])
     if args.act_scale is None:
         args.act_scale = 1.0 if args.base == "reference" else 0.3
+    if args.privileged and args.base != "adaptive":
+        ap.error("--privileged needs --base adaptive")
+    extra = dict(privileged=True) if args.privileged else {}
     make = make_env if args.base == "reference" else make_residual_env
-    env = make(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=args.decim, act_scale=args.act_scale)
+    env = make(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=args.decim, act_scale=args.act_scale, **extra)
     cfg = tqc.Config(n_envs=args.envs, updates=args.updates, batch=args.batch, buffer=args.buffer, lr=args.lr,
                      gamma=args.gamma, init_log_std=args.init_log_std)
     init, iterate = tqc.make_trainer(env, cfg, chunk=args.chunk)

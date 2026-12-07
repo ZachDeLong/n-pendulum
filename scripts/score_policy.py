@@ -41,7 +41,8 @@ def main():
     route = [tuple(c) for c in st.get("route", [st["start"], st["target"]])]
     ref = join([lib.reference(a, b) for a, b in zip(route, route[1:])])
     make = make_residual_env if st.get("base") == "adaptive" else make_env
-    env = make(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=st["decim"], act_scale=st["act_scale"])
+    extra = dict(privileged=True) if st.get("privileged") else {}
+    env = make(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=st["decim"], act_scale=st["act_scale"], **extra)
     algo = tqc if st.get("algo") == "tqc" else ppo
     cfg = algo.Config(**{**st["config"], "hidden": tuple(st["config"]["hidden"])})
     params, norm = algo.load_policy(os.path.join(args.run, f"policy_{args.iteration}.npz"), env.obs_dim, cfg)

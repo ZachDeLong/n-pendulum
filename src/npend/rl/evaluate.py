@@ -16,11 +16,12 @@ from npend.rl import ppo
 from npend.rl.track_env import HIST, TrackEnv
 
 
-def make_policy(env: TrackEnv, decim: int, params, norm: ppo.Norm, act=ppo.act_mean):
+def make_policy(env: TrackEnv, decim: int, params, norm: ppo.Norm, act=ppo.act_mean, draw=None):
     """(policy, pstate0) for `env.rollout`: policy(pstate, y, tick) -> (pstate, force command).
-    `act(params, norm, obs)` is the algorithm's action without exploration noise (PPO's by default)."""
+    `act(params, norm, obs)` is the algorithm's action without exploration noise (PPO's by default).
+    `draw` = (p_i, hw_i), the trial's drawn hardware, is passed on only to an environment that is `privileged`."""
     if env.trial_policy is not None:
-        return env.trial_policy(lambda obs: act(params, norm, obs))
+        return env.trial_policy(lambda obs: act(params, norm, obs), draw if env.privileged else None)
     _, _, hw = env.conditions
     n = hw.enc_offset.shape[0]
 
@@ -49,8 +50,8 @@ def make_trials(env: TrackEnv, decim: int, ref: Reference, grade: str, realism: 
     target = jnp.asarray(ref.x[-1, 1:n + 1], jnp.float64)
 
     def one(params, norm, key, s0_i):
-        policy, ps0 = make_policy(env, decim, params, norm, act)
         p_i, hw_i = trial_params(realism, key, p, hw, frac)
+        policy, ps0 = make_policy(env, decim, params, norm, act, (p_i, hw_i))
 
         def reduce(acc, t, s, ps, cmd):
             failed, hold, last_out, peak, fail_t, hold_cart = acc

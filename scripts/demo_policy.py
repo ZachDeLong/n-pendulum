@@ -45,7 +45,8 @@ def main():
     route = [tuple(c) for c in st.get("route", [st["start"], st["target"]])]
     ref = join([lib.reference(a, b) for a, b in zip(route, route[1:])])
     make = make_residual_env if st.get("base") == "adaptive" else make_env
-    env = make(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=st["decim"], act_scale=st["act_scale"])
+    extra = dict(privileged=True) if st.get("privileged") else {}
+    env = make(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=st["decim"], act_scale=st["act_scale"], **extra)
     algo = tqc if st.get("algo") == "tqc" else ppo
     cfg_algo = algo.Config(**{**st["config"], "hidden": tuple(st["config"]["hidden"])})
     params, norm = algo.load_policy(os.path.join(args.run, f"policy_{args.iteration}.npz"), env.obs_dim, cfg_algo)
@@ -55,7 +56,7 @@ def main():
     p_i, hw_i = trial_params("full", key, p, hw, uncertainty(grade))
     K, dt = len(ref.f), cfg.control_dt
     S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
-    policy, ps0 = make_policy(env, st["decim"], params, norm, algo.act_mean)
+    policy, ps0 = make_policy(env, st["decim"], params, norm, algo.act_mean, (p_i, hw_i))
     tr, _, _ = rollout(cfg, p_i, hw_i, reset(cfg, key, route[0]), policy, ps0, K + S + H)
 
     x, failed = np.asarray(tr.x), np.asarray(tr.failed)

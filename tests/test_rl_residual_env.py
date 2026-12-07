@@ -69,3 +69,23 @@ def test_make_residual_env_checks_its_arguments(ref):
         make_residual_env(1, "lab", ref)
     with pytest.raises(ValueError, match="decim"):
         make_residual_env(1, "mid", ref, decim=0)
+
+
+def test_a_privileged_environment_shows_the_draw_and_scores_with_it(ref):
+    plain = make_residual_env(1, "mid", ref, decim=DECIM)
+    env = make_residual_env(1, "mid", ref, decim=DECIM, privileged=True)
+    assert env.privileged and not plain.privileged and env.obs_dim == plain.obs_dim + 10
+    s, obs = env.reset(jax.random.key(0))
+    s2, obs2 = env.reset(jax.random.key(1))
+    assert np.array_equal(obs[:plain.obs_dim], plain.reset(jax.random.key(0))[1])
+    assert np.isfinite(obs).all() and not np.allclose(obs[plain.obs_dim:], obs2[plain.obs_dim:])   # another rig
+    assert np.abs(obs[plain.obs_dim:plain.obs_dim + 5]).max() <= 1.0 + 1e-6                        # within the spread
+    quiet = make_residual_env(1, "mid", ref, realism="nominal", decim=DECIM, privileged=True)
+    assert not np.any(quiet.reset(jax.random.key(0))[1][plain.obs_dim:])                           # nominal: no draw
+    seen = []
+    def act(params, norm, obs):                                                                    # noqa: E306
+        seen.append(obs.shape)
+        return jnp.zeros(())
+    mine = run_policy_trials(env, DECIM, ref, "mid", None, None, trials=4, seed=3, act=act)
+    theirs = run_reference_trials(1, "mid", ref, trials=4, seed=3, tracker="adaptive")
+    assert seen[0] == (env.obs_dim,) and all(np.array_equal(a, b) for a, b in zip(mine, theirs))

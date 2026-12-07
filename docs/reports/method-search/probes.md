@@ -70,3 +70,20 @@ Written 2026-12-07, before any run.
 - Prediction (a) was wrong and prediction (b) was right. The drop criterion is met: neither run reaches 0.2 at any evaluation, so the idea that a standard learned controller removes the low-friction requirement at this budget is dropped. As far as this project knows, the requirement is a property of the rig, not only of the linear controller.
 - Limits of that conclusion: one seed, 20 plant hours, one transition (the swing-up, with a reference planned for the default friction), the reward and observations of the baseline. On the low-friction variant the same learner needed 6 to 12 hours, so the budget was not short by its own standard. It does not show that no controller can do it: a hold-only task, a longer budget, or a reward that tolerates a small limit cycle were not tried.
 
+## Probe 3: why does the correction on the tracker stall near 0.9?
+
+Written 2026-12-07, before any run.
+
+**Where it comes from.** Probe 1: over three seeds the corrected tracker reaches 0.70 to 0.92 on the direct motion 100->111 within 4 plant hours and then stops improving; its failures are still during the motion. Which of the possible limits it is decides what a method built on this would need.
+
+**Three explanations, one run each** (same case, learner, budget and scoring as probe 1, one seed):
+- (a) **It does not know the hardware.** `--privileged`: the policy also sees every drawn parameter of the episode's rig (masses, lengths, friction, encoder offsets). No rig has this; it is a ceiling. Beforehand, on the CPU: the `known` tracker (the model-based tracker given the true joint damping, no learning) on the same motion.
+- (b) **It lacks authority.** `--act-scale 1`: the correction may use the whole force range, not 0.3 of it.
+- (c) Both together.
+
+**Predictions.** (a) is the likely limit: the model-based failures on this variant were traced to the damping draw, and the tracker's own damping estimate comes too late in a 4 s motion. So (a) should reach 0.95 or above within 20 hours and (b) should not beat probe 1.
+
+**What each outcome means.** If (a) or (c) reaches 0.95 at two or more evaluations and (b) does not: the limit is information, and the direction is identifying the hardware (before or during the motion), learned or model-based. If (b) alone gets there: the limit is authority and the method is the plain correction with a wider range. If none does: the limit is the learner or the motion itself (some rigs in the spread may not be able to follow this motion at all), and for such motions routes remain the answer; the correction idea is then kept only as a way to start learning from the tracker's level, not as a way to reach the bar.
+
+**Result.** (to be filled in)
+

@@ -12,6 +12,10 @@ per episode.  The observation adds to `track_env`'s reference features what the 
 reading error now, the tracker's estimate of the state error and its damping estimates.  The reward
 is `track_env`'s.
 
+With `privileged=True` the observation also holds the episode's drawn hardware (every drawn
+parameter relative to its nominal value).  No rig has that: it is a diagnostic that measures what
+knowing the hardware would be worth, like the trackers' "known" variant.
+
 The returned `TrackEnv` carries `trial_policy`, which builds the per-tick policy for the trackers'
 trials, so `npend.rl.evaluate` scores it like any other policy.  With a zero action it is the
 tracker alone.
@@ -27,7 +31,7 @@ from jax import Array
 
 from npend.control import adaptive
 from npend.control.evaluate import _conditions, tracker_design, trial_params
-from npend.params import uncertainty
+from npend.params import ENC_OFFSET_MAX, uncertainty
 from npend.planner.library import Reference
 from npend.realism import PlantState, observe, plant_init, plant_step
 from npend.rl.track_env import (D_ANGLE, D_CART, E_ANGLE, E_CART, PREVIEW, R_ANGLE, R_CART, R_RATE, RATE_SCALE,
@@ -47,7 +51,7 @@ class ResidualState(NamedTuple):
 
 def make_residual_env(n: int, grade: str, ref: Reference, joint_friction: float = 1.0, last_tip_mass: float = 0.0,
                       realism: str = "full", decim: int = 10, act_scale: float = 0.3, hold_s: float = 12.0,
-                      term_angle: float = 0.6, term_cart: float = 0.5) -> TrackEnv:
+                      term_angle: float = 0.6, term_cart: float = 0.5, privileged: bool = False) -> TrackEnv:
     cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass)
     if not math.isclose(ref.control_dt, cfg.control_dt):
         raise ValueError(f"reference control_dt {ref.control_dt} != plant control_dt {cfg.control_dt}")
@@ -78,15 +82,27 @@ def make_residual_env(n: int, grade: str, ref: Reference, joint_friction: float 
         x = x_at(k)
         return jnp.concatenate([jnp.sin(x[1:n + 1]), jnp.cos(x[1:n + 1]), x[n + 1:] / RATE_SCALE])
 
-    def observation(k, ts, y, acts):
+    def drawn(p_i, hw_i):
+        """The episode's hardware relative to nominal: logs of the friction ratios, the other ratios in
+        units of the grade's spread, the encoder offsets in units of their range."""
+        ratio = [p_i.m / p.m, p_i.l / p.l, p_i.c / p.c, p_i.J / p.J, (p_i.m_cart / p.m_cart)[None]]
+        logs = [p_i.b_joint / p.b_joint, p_i.mu_joint / p.mu_joint, (p_i.b_cart / p.b_cart)[None],
+                (p_i.mu_cart / p.mu_cart)[None]]
+        return jnp.concatenate([(r - 1.0) / max(frac, 1e-9) for r in ratio] + [jnp.log(r) for r in logs]
+                               + [hw_i.enc_offset / ENC_OFFSET_MAX])
+
+    def observation(k, ts, y, acts, draw=None):
         i = jnp.minimum(k, K)
         parts = [(y - ref_y[i]) / e_scale, (ts.z[:2 * n + 2] - d.z_ref[i, :2 * n + 2]) / z_scale, ts.theta, acts,
                  _ref_features(k), x_at(k)[:1] / hw.track_half, jnp.stack([f_at(k), f_at(k + decim)]) / hw.f_max]
         parts += [_ref_features(k + ahead) for ahead in PREVIEW]
         parts.append(jnp.stack([jnp.minimum(k / K, 1.0), jnp.where(k >= K, 1.0, 0.0)]))
+        if privileged:
+            parts.append(drawn(*draw))
         return jnp.concatenate(parts).astype(jnp.float32)
 
-    obs_dim = (n + 1) + (2 * n + 2) + nq + 2 + (3 * n + 1) + 1 + 2 + len(PREVIEW) * (3 * n + 1) + 2
+    obs_dim = ((n + 1) + (2 * n + 2) + nq + 2 + (3 * n + 1) + 1 + 2 + len(PREVIEW) * (3 * n + 1) + 2
+               + ((7 * n + 3) if privileged else 0))
 
     def one_tick(ts, y, k, action):
         """The tracker's tick with the correction added: (tracker state, command sent)."""
@@ -100,7 +116,7 @@ def make_residual_env(n: int, grade: str, ref: Reference, joint_friction: float 
         plant = plant_init(cfg, ref_x[0], k_plant)
         ts, y, acts = adaptive.init_state(d), observe(hw_i, plant.x), jnp.zeros(2)
         zero = jnp.zeros((), jnp.int32)
-        return ResidualState(plant, p_i, hw_i, zero, zero, ts, y, acts), observation(zero, ts, y, acts)
+        return ResidualState(plant, p_i, hw_i, zero, zero, ts, y, acts), observation(zero, ts, y, acts, (p_i, hw_i))
 
     def step(s: ResidualState, action):
         action = jnp.clip(jnp.asarray(action, jnp.float64).reshape(()), -1.0, 1.0)
@@ -121,14 +137,15 @@ def make_residual_env(n: int, grade: str, ref: Reference, joint_friction: float 
         terminated = plant.failed | (jnp.abs(angle).max() > term_angle) | (jnp.abs(cart) > term_cart)
         truncated = ~terminated & (k + decim > end)
         s2 = ResidualState(plant, s.p, s.hw, k, s.t + 1, ts, y, acts)
-        return s2, Step(observation(k, ts, y, acts), jnp.where(terminated, 0.0, reward).astype(jnp.float32),
+        return s2, Step(observation(k, ts, y, acts, (s.p, s.hw)), jnp.where(terminated, 0.0, reward).astype(jnp.float32),
                         terminated, truncated)
 
-    def trial_policy(act):
-        """(policy, pstate0) for `env.rollout` from `act(obs) -> action`."""
+    def trial_policy(act, draw=None):
+        """(policy, pstate0) for `env.rollout` from `act(obs) -> action`; `draw` = (p_i, hw_i) of the trial
+        when the environment is privileged."""
         def policy(ps, y, t):
             ts, acts, held = ps
-            a = jnp.clip(act(observation(t, ts, y, acts)), -1.0, 1.0).astype(jnp.float64)
+            a = jnp.clip(act(observation(t, ts, y, acts, draw)), -1.0, 1.0).astype(jnp.float64)
             decide = t % decim == 0
             held = jnp.where(decide, a, held)
             acts = jnp.where(decide, jnp.stack([a, acts[0]]), acts)
@@ -139,4 +156,4 @@ def make_residual_env(n: int, grade: str, ref: Reference, joint_friction: float 
 
     return TrackEnv(reset=reset, step=step, obs_dim=obs_dim, step_s=decim * cfg.control_dt, n_ticks=K,
                     command=None, observation=None, reading_error=None, conditions=(cfg, p, hw),
-                    trial_policy=trial_policy)
+                    trial_policy=trial_policy, privileged=privileged)
