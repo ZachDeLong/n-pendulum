@@ -11,7 +11,8 @@ PHYS_DT = 2.5e-4
 G = 9.81
 D_MAX = 64
 PUSH_STEPS = 80
-LINK_LENGTHS = (0.30, 0.25, 0.20)
+# The fourth length continues the pattern of the first three; like them it is a starting value, not a design.
+LINK_LENGTHS = (0.30, 0.25, 0.20, 0.15)
 ROD_DENSITY = 0.1
 TIP_MASS = 0.05
 
@@ -146,8 +147,8 @@ def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float
     is a point mass at the far end of the last link (for one link, the only link); the other
     links and every length are unchanged, and the force limit follows the new total mass.
     """
-    if n not in (1, 2, 3):
-        raise ValueError(f"n must be 1, 2 or 3, got {n!r}")
+    if n not in (1, 2, 3, 4):
+        raise ValueError(f"n must be 1, 2, 3 or 4, got {n!r}")
     if not joint_friction >= 0:
         raise ValueError(f"joint_friction must be >= 0, got {joint_friction!r}")
     if not last_tip_mass >= 0:

@@ -142,3 +142,17 @@ Drop criterion: if `mid` stays below 0.5, the calibration direction is dropped f
 - Together with the first tier this locates the problem exactly: the tracker can be designed for the wrong rig or the right one and it makes little difference, but the motion has to be one the rig can actually do. A reference planned for nominal parameters is not a motion of a rig whose parts are 5% off, and its feedforward force is wrong all the way through.
 - What this is not: a method. The rig's constants were given, exactly. A real version has to identify them, from a free swing or a short excitation, to some accuracy that has not been measured here, and the replanning took 1 to 3 seconds per rig warm-started from the stored motion. Not established: other transitions, more than 60 trials, how accurate the identification has to be, the same test on `lab` (where it might remove the need for trial-selected motions and routes), and whether the remaining `hobby` failures are its electronics or its replanning.
 
+## Probe 5: can four links be held at all?
+
+Written 2026-12-07, before any run. Zach chose four links as the next direction the same day.
+
+**Where it comes from.** The only four-link result found in the literature is swing-up and balance (2025); nothing was found on moving between all 16 equilibria. Before a planner or any learning is extended to four links, the cheapest question is whether this project's hold works there, because for three links the hold decided what hardware was needed.
+
+**Setup.** The simulator and tracker are general in the number of links; only the parameter table stopped at three. A fourth link is added by continuing the pattern (0.15 m rod, no end mass, so 15 g; the third link now carries a joint's 50 g and weighs 70 g). That fourth link is a starting value chosen here, not a design. `scripts/score_hold.py`: for each of the 16 configurations, trials that start at rest in it and must hold it (2 s plus the 10 s window, 5 degree band), `lab` grade, joint friction 0.02, classical tracker with the committed gains, on the nominal plant (one run) and under `full` realism (200 trials, seed 1).
+
+**Predictions.** The nominal plant holds all 16. Under `full`, all-up (1111) holds in at least 0.8 of trials; the configurations with the light last link up above a hanging link are the weakest, as 011 was for three links.
+
+**Drop criterion.** If all-up fails on the nominal plant, or holds in fewer than 0.5 of `full` trials and one bounded pass over the hold's angle scale does not bring it above 0.8, the four-link direction stops here with that answer: the limit would be this rig design, and the next question would be a different fourth link, which is the project owner's call. If it passes, the next step is planning: do the 240 transitions have motions within the limits.
+
+**Result.** (to be filled in)
+

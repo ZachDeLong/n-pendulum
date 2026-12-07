@@ -27,8 +27,8 @@ from npend.planner.verify import (USE_SLACK, WINDOW_S, WINDOW_TOL_ANGLE, WINDOW_
 
 T_LADDER = (1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0)   # s; all multiples of every control period
 T_START = {1: 1.0, 2: 1.5, 3: 2.0}
-SOLVE_S = {1: 10.0, 2: 30.0, 3: 90.0}                  # wall-clock limit per solve
-BUDGET_S = {1: 120.0, 2: 600.0, 3: 1800.0}             # wall-clock budget per transition
+SOLVE_S = {1: 10.0, 2: 30.0, 3: 90.0, 4: 240.0}                  # wall-clock limit per solve
+BUDGET_S = {1: 120.0, 2: 600.0, 3: 1800.0, 4: 3600.0}             # wall-clock budget per transition
 HOLD_S = 1.0
 MAX_ROUNDS = 4            # distinct initial guesses tried per winding and duration
 POLISH_FACTOR = 2.0       # polish time limit, in multiples of SOLVE_S[n]
