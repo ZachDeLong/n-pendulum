@@ -2,6 +2,7 @@
 
     python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]
     python scripts/demo_tracker.py --n 3 --grade lab --start 010 --target 101 --library-root data/references_jf0.02_trackable
+    python scripts/demo_tracker.py --n 3 --grade lab --route 101 000 111 --tracker adaptive         --library-root data/references_jf0.02_selected_adaptive
 
 Runs the trial `run_trials(..., trials=1, seed=seed, realism="full")` would run (the same
 parameter draw and plant key), stores its trajectory, prints whether it succeeded, the cart's
@@ -15,7 +16,11 @@ n3_lab_000_111_seed0.mp4 (with _jf<value>, e.g. n3_lab_000_111_jf1_seed0.mp4, wh
 not 0: design B gives n3_lab_000_111_jf0.3_tip0.3_seed0.mp4), then, with --library-root, an
 underscore and the library directory's name (..._references_jf0.02_trackable_seed0.mp4).  The
 reference comes from the variant with a planned library, the same tip mass and the nearest joint
-friction, read from --library-root when given.  Runs on the CPU unless JAX_PLATFORMS is set.
+friction, read from --library-root when given.  --tracker picks the controller (TRACKERS; "known"
+is started at the trial's true joint damping).  --route, in place of --start and --target, joins
+the library transitions along a chain of configurations into one reference
+(`npend.planner.route.join`); the file is then named after the chain, with the tracker's name when
+it is not the classical one.  Runs on the CPU unless JAX_PLATFORMS is set.
 """
 
 import os
@@ -27,11 +32,15 @@ import argparse  # noqa: E402
 import jax  # noqa: E402
 import numpy as np  # noqa: E402
 
-from npend.control.evaluate import (BAND, HOLD_S, SETTLE_S, nearest_planned, trial_params,  # noqa: E402
-                                    trial_setup)
+from npend.control import adaptive  # noqa: E402
+from npend.control.evaluate import (BAND, HOLD_S, SETTLE_S, TRACKERS, _conditions, nearest_planned,  # noqa: E402
+                                    tracker_design, trial_params)
 from npend.control.tracker import init_state, make_policy  # noqa: E402
 from npend.env import reset, rollout  # noqa: E402
-from npend.params import LOW_JOINT_FRICTION, uncertainty  # noqa: E402
+from npend.params import LOW_JOINT_FRICTION, uncertainty, variant_root  # noqa: E402
+from npend.planner.library import load  # noqa: E402
+from npend.planner.model import from_nominal  # noqa: E402
+from npend.planner.route import join  # noqa: E402
 from npend.render import render_mp4  # noqa: E402
 
 
@@ -45,8 +54,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--n", type=int, required=True, choices=[1, 2, 3])
     ap.add_argument("--grade", required=True, choices=["lab", "mid", "hobby"])
-    ap.add_argument("--start", required=True, help="e.g. 000")
-    ap.add_argument("--target", required=True, help="e.g. 111")
+    ap.add_argument("--start", default=None, help="e.g. 000")
+    ap.add_argument("--target", default=None, help="e.g. 111")
+    ap.add_argument("--route", nargs="+", default=None,
+                    help="instead of --start and --target: a chain of configurations, e.g. 101 000 111")
+    ap.add_argument("--tracker", default="classical", choices=TRACKERS)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="out/tracker")
     ap.add_argument("--joint-friction", type=float, default=LOW_JOINT_FRICTION,
@@ -58,19 +70,33 @@ def main():
                          "instead of the planned variant's default; it must be saved for that variant's model")
     args = ap.parse_args()
     n, grade, jf, tip = args.n, args.grade, args.joint_friction, args.last_tip_mass
-    start, target = config(args.start, n, "start"), config(args.target, n, "target")
+    if (args.route is None) == (args.start is None or args.target is None):
+        ap.error("give --start and --target, or --route")
+    names = [args.start, args.target] if args.route is None else args.route
+    if len(names) < 2:
+        ap.error("--route needs at least two configurations")
+    chain = [config(text, n, "route" if args.route else "start/target") for text in names]
+    start = chain[0]
     try:
         ref_jf = nearest_planned(jf, tip)
     except ValueError as e:
         raise SystemExit(str(e)) from None
 
-    cfg, p, hw, ref, d = trial_setup(n, grade, start, target, jf, "full", ref_jf, tip, args.library_root)
+    cfg, p, hw = _conditions(n, grade, jf, "full", tip)
+    root = variant_root(ref_jf, tip) if args.library_root is None else args.library_root
+    lib = load(n, grade, root, model=from_nominal(n, grade, joint_friction=ref_jf, last_tip_mass=tip))
+    ref = join([lib.reference(a, b) for a, b in zip(chain, chain[1:])])
+    d = tracker_design(args.tracker, n, grade, ref, hw, p)
     key = jax.random.split(jax.random.key(args.seed), 1)[0]           # trial 0 of run_trials(trials=1, seed)
     p_i, hw_i = trial_params("full", key, p, hw, uncertainty(grade))
     K, dt = d.n_ticks, cfg.control_dt
     S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
-    policy = make_policy(n, grade, d, hw=hw, p=p)
-    tr, _, _ = rollout(cfg, p_i, hw_i, reset(cfg, key, start), policy, init_state(d), K + S + H)
+    if args.tracker == "classical":
+        policy, ps0 = make_policy(n, grade, d, hw=hw, p=p), init_state(d)
+    else:
+        policy = adaptive.make_policy(n, grade, d, hw=hw, p=p)
+        ps0 = adaptive.init_state(d, adaptive.theta_of(p, p_i, d.joints) if args.tracker == "known" else None)
+    tr, _, _ = rollout(cfg, p_i, hw_i, reset(cfg, key, start), policy, ps0, K + S + H)
 
     x, failed = np.asarray(tr.x), np.asarray(tr.failed)
     goal = np.asarray(ref.x[-1, 1:n + 1])
@@ -83,7 +109,7 @@ def main():
     else:
         what = f"worst hold error {np.degrees(hold):.2f} deg"
     tip_text = f" last_tip_mass={tip:g}" if tip != 0.0 else ""
-    print(f"n={n} {grade} {args.start}->{args.target} joint_friction={jf:g}{tip_text} "
+    print(f"n={n} {grade} {'->'.join(names)} {args.tracker} joint_friction={jf:g}{tip_text} "
           f"references={ref_jf:g} seed={args.seed}: "
           f"{'success' if ok else 'FAILURE'}, {what}, peak track use "
           f"{np.abs(x[:, 0]).max() / float(hw_i.track_half):.2f}, cart in hold window peak "
@@ -93,7 +119,9 @@ def main():
     suffix = ("" if jf == LOW_JOINT_FRICTION else f"_jf{jf:g}") + ("" if tip == 0.0 else f"_tip{tip:g}")
     if args.library_root is not None:
         suffix += "_" + os.path.basename(os.path.normpath(args.library_root))
-    path = os.path.join(args.out, f"n{n}_{grade}_{args.start}_{args.target}{suffix}_seed{args.seed}.mp4")
+    if args.tracker != "classical":
+        suffix += "_" + args.tracker
+    path = os.path.join(args.out, f"n{n}_{grade}_{'_'.join(names)}{suffix}_seed{args.seed}.mp4")
     render_mp4(p_i, x, path, dt, hw_i.track_half, ghost=ghost)
     print(f"wrote {path}")
 
