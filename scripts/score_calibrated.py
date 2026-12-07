@@ -1,0 +1,155 @@
+"""Score a transition with the tracker designed for each trial's true physical parameters (an oracle).
+
+usage (from the repository root):
+  ./dev python scripts/score_calibrated.py --n 3 --grade mid --joint-friction 0.02 --start 000 --target 111 \
+      --trials 120 --seed 1 --out out/calibrated_mid.jsonl
+
+Each trial is the trial `run_trials` would run on that seed (the same hardware draw, plant key and
+scoring) with one change: the classical tracker's gains, filter and internal model are designed
+for the trial's drawn physical parameters instead of the grade's nominal ones.  The reference is
+the library's, planned for the nominal rig.  Encoder offsets stay unknown to the tracker.  This
+measures what a perfect calibration of the rig's constants would be worth to the tracker; it is
+not something a rig can run.  One JSON line per trial is appended to --out; trials already there
+are skipped.  The rate with the nominal design on the same trials is printed for comparison.
+"""
+
+import os
+
+os.environ["JAX_PLATFORMS"] = "cpu"
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+flag = "--xla_cpu_multi_thread_eigen=false"
+if flag not in os.environ.get("XLA_FLAGS", ""):
+    os.environ["XLA_FLAGS"] = (os.environ.get("XLA_FLAGS", "") + " " + flag).strip()
+del flag
+
+import argparse  # noqa: E402
+import contextlib  # noqa: E402
+import json  # noqa: E402
+import time  # noqa: E402
+
+from npend.control.evaluate import BAND, HOLD_S, SETTLE_S, controller_settings  # noqa: E402
+from npend.planner.batch import _worker_env, _Workers  # noqa: E402
+
+MAX_WORKERS = 6
+
+
+def _config(text: str) -> tuple:
+    return tuple(int(c) for c in text)
+
+
+def _task(job):
+    """A share of the trials in a worker: (0, list of per-trial records, ok)."""
+    import jax
+    import jax.numpy as jnp
+
+    from npend.control.evaluate import _conditions, trial_params
+    from npend.control.tracker import design, init_state, make_policy
+    from npend.env import reset, rollout_reduce
+    from npend.params import uncertainty, variant_root
+    from npend.planner.library import load
+    from npend.planner.model import from_nominal
+
+    _, spec, indices = job
+    n, grade, jf, tip = spec["n"], spec["grade"], spec["joint_friction"], spec["last_tip_mass"]
+    t0 = time.perf_counter()
+    try:
+        cfg, p, hw = _conditions(n, grade, jf, "full", tip)
+        root = variant_root(jf, tip) if spec["library_root"] is None else spec["library_root"]
+        ref = load(n, grade, root, model=from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip)).reference(
+            tuple(spec["start"]), tuple(spec["target"]))
+        K, dt = len(ref.f), cfg.control_dt
+        S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
+        target = jnp.asarray(ref.x[-1, 1:n + 1], jnp.float64)
+        keys = jax.random.split(jax.random.key(spec["seed"]), spec["trials"])
+        records = []
+        for i in indices:
+            p_i, hw_i = trial_params("full", keys[i], p, hw, uncertainty(grade))
+            d = design(n, grade, ref, hw=hw, p=p_i)
+            policy = make_policy(n, grade, d, hw=hw, p=p_i)
+
+            def reduce(acc, t, s, ps, cmd):
+                failed, hold, peak = acc
+                err = jnp.abs(s.x[1:n + 1] - target).max()
+                return (failed | s.failed, jnp.where(t >= K + S, jnp.maximum(hold, err), hold),
+                        jnp.maximum(peak, jnp.abs(s.x[0]) / hw_i.track_half))
+
+            run = jax.jit(lambda s0: rollout_reduce(cfg, p_i, hw_i, s0, policy, init_state(d), K + S + H,
+                                                    (jnp.zeros((), bool), jnp.zeros(()), jnp.zeros(())), reduce)[0])
+            failed, hold, peak = (float(v) for v in run(reset(cfg, keys[i], tuple(spec["start"]))))
+            records.append(dict(trial=i, success=bool(not failed and hold <= BAND), failed=bool(failed),
+                                hold_err_deg=float(jnp.degrees(hold)), track_use=peak, **spec["line"]))
+            jax.clear_caches()
+    except Exception as exc:
+        return 0, dict(error=f"{type(exc).__name__}: {exc}", seconds=time.perf_counter() - t0), False
+    return 0, dict(records=records, seconds=time.perf_counter() - t0), True
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--n", type=int, required=True, choices=[1, 2, 3])
+    ap.add_argument("--grade", required=True, choices=["lab", "mid", "hobby"])
+    ap.add_argument("--joint-friction", type=float, default=1.0)
+    ap.add_argument("--last-tip-mass", type=float, default=0.0)
+    ap.add_argument("--library-root", default=None, help="default: the variant's stored library")
+    ap.add_argument("--start", type=_config, required=True)
+    ap.add_argument("--target", type=_config, required=True)
+    ap.add_argument("--trials", type=int, required=True)
+    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--workers", type=int, default=MAX_WORKERS, help=f"at most {MAX_WORKERS} (default)")
+    ap.add_argument("--out", required=True, help="JSON lines file, appended to")
+    args = ap.parse_args()
+    if not 1 <= args.workers <= MAX_WORKERS:
+        ap.error(f"--workers must be 1 to {MAX_WORKERS}")
+    settings = dict(n=args.n, grade=args.grade, joint_friction=args.joint_friction, last_tip_mass=args.last_tip_mass,
+                    library_root=args.library_root, start=list(args.start), target=list(args.target), trials=args.trials,
+                    seed=args.seed, realism="full", design="true physical parameters",
+                    controller=controller_settings("classical"))
+    done = {}
+    if os.path.exists(args.out):
+        with open(args.out, encoding="utf-8") as fh:
+            for rec in map(json.loads, filter(str.strip, fh)):
+                other = {k: rec.get(k) for k in settings if rec.get(k) != settings[k]}
+                if other:
+                    ap.error(f"{args.out} holds a run with other settings ({other}); give this run its own --out")
+                done[rec["trial"]] = rec
+    todo = [i for i in range(args.trials) if i not in done]
+    print(f"n={args.n} {args.grade} jf {args.joint_friction:g} {''.join(map(str, args.start))}>"
+          f"{''.join(map(str, args.target))}: {args.trials} trials on seed {args.seed}, {len(done)} in {args.out}, "
+          f"{len(todo)} to run", flush=True)
+    spec = dict(settings, line=settings)
+    workers = min(args.workers, max(len(todo), 1))
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    t0 = time.perf_counter()
+    with contextlib.ExitStack() as stack:
+        jobs = [(0, spec, todo[w::workers * 4]) for w in range(workers * 4) if todo[w::workers * 4]]
+        if workers > 1 and len(jobs) > 1:
+            stack.enter_context(_worker_env())
+            outputs = stack.enter_context(_Workers(workers, _task)).run(jobs)
+        else:
+            outputs = map(_task, jobs)
+        for _, out, ok in outputs:
+            if not ok:
+                print(f"[{time.perf_counter() - t0:.0f} s] ERROR {out['error'] if isinstance(out, dict) else out.message}",
+                      flush=True)
+                continue
+            with open(args.out, "a", encoding="utf-8", newline="\n") as fh:
+                for rec in out["records"]:
+                    fh.write(json.dumps(rec) + "\n")
+                    done[rec["trial"]] = rec
+            ok_n = sum(r["success"] for r in done.values())
+            print(f"[{time.perf_counter() - t0:.0f} s] {len(done)} trials, {ok_n} succeeded", flush=True)
+
+    from npend.control.evaluate import run_trials, summarize
+    base = summarize(run_trials(args.n, args.grade, args.start, args.target, trials=args.trials, seed=args.seed,
+                                joint_friction=args.joint_friction, last_tip_mass=args.last_tip_mass,
+                                library_root=args.library_root))
+    rate = sum(r["success"] for r in done.values()) / max(len(done), 1)
+    fails = sum(r["failed"] for r in done.values())
+    print(f"done, {time.perf_counter() - t0:.0f} s; designed for the true parameters: {rate:.3f} of {len(done)} "
+          f"({fails} plant failures, {len(done) - fails - round(rate * len(done))} band failures); designed for the "
+          f"nominal parameters, same trials: {base['rate']:.3f} ({base['failed_track']} plant failures, "
+          f"{base['failed_band']} band failures)", flush=True)
+
+
+if __name__ == "__main__":
+    main()

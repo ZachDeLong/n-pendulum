@@ -100,3 +100,18 @@ The model-based trackers on this motion, no learning, 1,000 trials on seed 11 (2
 - A wider correction is worse, not better: with the whole force range the learner first destroys the tracker's performance (0.000 for 10 to 12 plant hours) and has only partly recovered by 20. The small range is what made probe 1 start from the tracker's level.
 - By what was written beforehand, this is the third outcome: the limit is the learner or the motion, not information or authority. For motions like this one, routes remain the answer (100->000->111: 0.991 with no training), and the correction on the tracker is kept only as a way to start learning from the tracker's level, not as a way to reach the bar.
 - Not established: whether some rigs in the spread cannot follow this motion at all (a per-trial analysis of which draws fail under every controller was not made); more than one seed per variant; why seeing the hardware hurts (more inputs for the same learner and budget is one plain possibility).
+
+## Probe 4: would knowing the rig's constants make cheaper hardware work?
+
+Written 2026-12-07, before any run.
+
+**Where it comes from.** Three links work on `lab` hardware (parts within 2% of nominal) and fail the swing-up on `mid` (5%; 0.200 of 200 trials) and `hobby` (10%; 0.000). The earlier single-effect ladders say parameter spread is what breaks the tracker. Masses, lengths and friction of a built rig are constants that can be measured, so the spread may be a calibration problem and not a hardware limit. The grades also differ in control rate, delay, encoder resolution and jitter, which calibration cannot change. This probe separates the two before any identification method is built.
+
+**Setup.** `scripts/score_calibrated.py`: three links, joint friction 0.02, the stored reference 000->111 of each grade, `full` realism, the classical tracker with its gains, filter and internal model designed for each trial's true physical parameters (masses, lengths, centres of mass, inertias, friction coefficients). The reference is unchanged: it is still the motion planned for the nominal rig. Encoder offsets are not given. 120 trials on seed 1 per grade, against the same trials with the nominal design. This is an oracle: it measures what perfect calibration of the tracker would be worth, not a method.
+
+**Predictions.** `mid` rises from about 0.2 to 0.8 or more. `hobby` rises from 0 to at least 0.3; its 12-bit encoders, 500 Hz rate and 4 ms delay may still be too coarse.
+
+**Drop criterion.** If `mid` stays below 0.5 with the true-parameter design, calibrating the tracker alone does not make mid-grade hardware work. One more tier would then be tested on about 20 rigs, replanning the motion for the rig as well, before the calibration direction is dropped. If `mid` passes 0.8, the direction is worth building: identify the constants from a short free swing and design for them.
+
+**Result.** (to be filled in)
+
