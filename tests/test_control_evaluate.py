@@ -1,4 +1,5 @@
 import functools
+import shutil
 
 import jax
 import numpy as np
@@ -179,6 +180,15 @@ def test_default_trial_setup_is_unchanged_by_the_tip_mass_argument():
         assert np.array_equal(np.asarray(x), np.asarray(y))
     sa, sb = (run_trials(1, "mid", (0,), (1,), trials=1, seed=2, **k) for k in ({}, dict(last_tip_mass=0.0)))
     assert all(np.array_equal(x, y) for x, y in zip(sa, sb))
+
+
+def test_library_root_reads_the_references_from_there(tmp_path):
+    shutil.copy("data/references/n1_mid.npz", tmp_path / "n1_mid.npz")
+    a = run_trials(1, "mid", (0,), (1,), trials=4, seed=2)
+    b = run_trials(1, "mid", (0,), (1,), trials=4, seed=2, library_root=str(tmp_path))
+    assert all(np.array_equal(x, y) for x, y in zip(a, b))
+    with pytest.raises(FileNotFoundError):
+        run_trials(1, "mid", (0,), (1,), trials=4, seed=2, library_root=str(tmp_path / "missing"))
 
 
 def test_default_joint_friction_defeats_two_links():      # pins the Task 3 finding

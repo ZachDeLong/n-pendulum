@@ -148,15 +148,19 @@ def _batched(n: int, grade: str, joint_friction: float, last_tip_mass: float, re
 
 
 def trial_setup(n: int, grade: str, start, target, joint_friction: float = 1.0, realism: str = "full",
-                ref_joint_friction: float | None = None, last_tip_mass: float = 0.0):
+                ref_joint_friction: float | None = None, last_tip_mass: float = 0.0,
+                library_root: str | None = None):
     """(cfg, p, hw, ref, d) shared by every trial of `run_trials`: the realism level's nominal
     conditions (`_conditions`) of the variant (`joint_friction`, `last_tip_mass`), the reference
     start -> target from the library of the variant with the same tip mass and joint friction
-    `ref_joint_friction` (default: `joint_friction`) and the design for it."""
+    `ref_joint_friction` (default: `joint_friction`) and the design for it.  The library is read
+    from `library_root` when given (it must have been saved for that variant's model, as
+    `scripts/plan_trackable.py` saves its libraries), else from the variant's `variant_root`."""
     cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass)
     ref_jf = joint_friction if ref_joint_friction is None else ref_joint_friction
     model = from_nominal(n, grade, joint_friction=ref_jf, last_tip_mass=last_tip_mass)
-    ref = load(n, grade, variant_root(ref_jf, last_tip_mass), model=model).reference(tuple(start), tuple(target))
+    root = variant_root(ref_jf, last_tip_mass) if library_root is None else library_root
+    ref = load(n, grade, root, model=model).reference(tuple(start), tuple(target))
     if not math.isclose(ref.control_dt, cfg.control_dt):
         raise ValueError(f"reference control_dt {ref.control_dt} != plant control_dt {cfg.control_dt}")
     return cfg, p, hw, ref, design(n, grade, ref, hw=hw, p=p)
@@ -175,16 +179,18 @@ def nearest_planned(joint_friction: float, last_tip_mass: float = 0.0) -> float:
 
 def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: int = 0,
                joint_friction: float = 1.0, realism: str = "full", d_edit=None,
-               ref_joint_friction: float | None = None, last_tip_mass: float = 0.0) -> TrialStats:
+               ref_joint_friction: float | None = None, last_tip_mass: float = 0.0,
+               library_root: str | None = None) -> TrialStats:
     """`trials` randomized runs of the variant's reference start -> target, each tracked and then
     held for SETTLE_S + HOLD_S.  Trial i uses key i of `split(key(seed), trials)` for its
     parameters (`trial_params`) and its plant.  The design is built on the realism level's nominal
     hardware; `d_edit`, when given, edits it before the policy is built (for tests).
     `ref_joint_friction` takes the reference from the library of the variant with that joint
-    friction and the same `last_tip_mass` (see `trial_setup`)."""
+    friction and the same `last_tip_mass`; `library_root` reads that library from another
+    directory than the variant's default (see `trial_setup`)."""
     start, target = tuple(start), tuple(target)
     cfg, p, hw, ref, d = trial_setup(n, grade, start, target, joint_friction, realism, ref_joint_friction,
-                                     last_tip_mass)
+                                     last_tip_mass, library_root)
     K, delay = d.n_ticks, d.delay
     if d_edit is not None:
         d = d_edit(d)

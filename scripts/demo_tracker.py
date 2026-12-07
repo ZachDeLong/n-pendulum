@@ -1,6 +1,7 @@
 """Render one full-realism tracker trial to MP4.
 
     python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]
+    python scripts/demo_tracker.py --n 3 --grade lab --start 010 --target 101 --library-root data/references_jf0.02_trackable
 
 Runs the trial `run_trials(..., trials=1, seed=seed, realism="full")` would run (the same
 parameter draw and plant key), stores its trajectory, prints whether it succeeded, the cart's
@@ -11,9 +12,10 @@ differences can grow in a hunting hold (to 2 mm of cart position by the end of o
 one-link trial), so its figures can differ slightly from run_trials'.  The file is named like
 n3_lab_000_111_seed0.mp4 (with _jf<value>, e.g. n3_lab_000_111_jf1_seed0.mp4, when
 --joint-friction is not the default LOW_JOINT_FRICTION, then _tip<value> when --last-tip-mass is
-not 0: design B gives n3_lab_000_111_jf0.3_tip0.3_seed0.mp4).  The reference comes from the
-variant with a planned library, the same tip mass and the nearest joint friction.  Runs on the
-CPU unless JAX_PLATFORMS is set.
+not 0: design B gives n3_lab_000_111_jf0.3_tip0.3_seed0.mp4), then, with --library-root, an
+underscore and the library directory's name (..._references_jf0.02_trackable_seed0.mp4).  The
+reference comes from the variant with a planned library, the same tip mass and the nearest joint
+friction, read from --library-root when given.  Runs on the CPU unless JAX_PLATFORMS is set.
 """
 
 import os
@@ -51,6 +53,9 @@ def main():
                     help=f"joint Coulomb friction as a multiple of the default (default {LOW_JOINT_FRICTION})")
     ap.add_argument("--last-tip-mass", type=float, default=0.0,
                     help="point mass at the far end of the last link, kg (default 0)")
+    ap.add_argument("--library-root", default=None,
+                    help="read the reference from this directory (e.g. data/references_jf0.02_trackable) "
+                         "instead of the planned variant's default; it must be saved for that variant's model")
     args = ap.parse_args()
     n, grade, jf, tip = args.n, args.grade, args.joint_friction, args.last_tip_mass
     start, target = config(args.start, n, "start"), config(args.target, n, "target")
@@ -59,7 +64,7 @@ def main():
     except ValueError as e:
         raise SystemExit(str(e)) from None
 
-    cfg, p, hw, ref, d = trial_setup(n, grade, start, target, jf, "full", ref_jf, tip)
+    cfg, p, hw, ref, d = trial_setup(n, grade, start, target, jf, "full", ref_jf, tip, args.library_root)
     key = jax.random.split(jax.random.key(args.seed), 1)[0]           # trial 0 of run_trials(trials=1, seed)
     p_i, hw_i = trial_params("full", key, p, hw, uncertainty(grade))
     K, dt = d.n_ticks, cfg.control_dt
@@ -86,6 +91,8 @@ def main():
 
     ghost = np.concatenate([np.asarray(ref.x), np.repeat(np.asarray(ref.x[-1:]), S + H, axis=0)])
     suffix = ("" if jf == LOW_JOINT_FRICTION else f"_jf{jf:g}") + ("" if tip == 0.0 else f"_tip{tip:g}")
+    if args.library_root is not None:
+        suffix += "_" + os.path.basename(os.path.normpath(args.library_root))
     path = os.path.join(args.out, f"n{n}_{grade}_{args.start}_{args.target}{suffix}_seed{args.seed}.mp4")
     render_mp4(p_i, x, path, dt, hw_i.track_half, ghost=ghost)
     print(f"wrote {path}")

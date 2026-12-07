@@ -4,6 +4,7 @@
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --joint-friction 0.1
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --seed 1 --levels full
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --joint-friction 0.3 --last-tip-mass 0.3
+    python scripts/tracker_ladder.py --n 3 --grade lab --start 010 --target 101 --library-root data/references_jf0.02_trackable
 
 Prints one `summarize` line per level: ideal, nominal, the five single-effect levels (nominal
 plus one part of full: pushes, spread, friction, offsets, jitter) and full.  A level whose trials
@@ -14,7 +15,9 @@ cart's peak excursion in the hold window and its position and speed at the end o
 (median and maximum).  --joint-friction and --last-tip-mass
 pick the hardware variant (default LOW_JOINT_FRICTION and no tip mass); the reference comes from
 the variant with a planned library, the same tip mass and the nearest joint friction, named in
-the first line.  Runs on the CPU unless JAX_PLATFORMS is set.
+the first line, read from --library-root when given (for instance the trackable library
+data/references_jf0.02_trackable of scripts/plan_trackable.py).  Runs on the CPU unless
+JAX_PLATFORMS is set.
 """
 
 import os
@@ -61,6 +64,9 @@ def main():
                     help=f"joint Coulomb friction as a multiple of the default (default {LOW_JOINT_FRICTION})")
     ap.add_argument("--last-tip-mass", type=float, default=0.0,
                     help="point mass at the far end of the last link, kg (default 0)")
+    ap.add_argument("--library-root", default=None,
+                    help="read the references from this directory (e.g. data/references_jf0.02_trackable) "
+                         "instead of the planned variant's default; it must be saved for that variant's model")
     args = ap.parse_args()
     start, target = config(args.start, args.n, "start"), config(args.target, args.n, "target")
     jf, tip = args.joint_friction, args.last_tip_mass
@@ -69,14 +75,15 @@ def main():
     except ValueError as e:
         raise SystemExit(str(e)) from None
     tip_text = f" last_tip_mass={tip:g}" if tip != 0.0 else ""
+    root_text = f" library_root={args.library_root}" if args.library_root is not None else ""
     print(f"n={args.n} {args.grade} {args.start}->{args.target} joint_friction={jf:g}{tip_text} "
-          f"references={ref_jf:g} trials={args.trials} seed={args.seed}")
+          f"references={ref_jf:g}{root_text} trials={args.trials} seed={args.seed}")
     for level in args.levels:
         t0 = time.perf_counter()
         once = deterministic(args.grade, level)
         s = summarize(run_trials(args.n, args.grade, start, target, trials=1 if once else args.trials,
                                  seed=args.seed, joint_friction=jf, realism=level, ref_joint_friction=ref_jf,
-                                 last_tip_mass=tip))
+                                 last_tip_mass=tip, library_root=args.library_root))
         note = "  (deterministic, 1 run)" if once else ""
         print(f"{level:17s} {fmt(s)}{note}  ({time.perf_counter() - t0:.0f} s)", flush=True)
 
