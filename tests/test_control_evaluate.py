@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 
 import npend  # noqa: F401  (enables float64)
-from npend.control.evaluate import (BAND, EFFECTS, HOLD_S, SETTLE_S, TrialStats, _conditions, deterministic,
-                                    nearest_planned, run_trials, summarize, trial_params, trial_setup)
+from npend.control.evaluate import (BAND, EFFECTS, HOLD_S, SETTLE_S, TRACKERS, TrialStats, _conditions,
+                                    controller_settings, deterministic, nearest_planned, run_reference_trials,
+                                    run_trials, summarize, trial_params, trial_setup)
 from npend.control.tracker import init_state, make_policy
 from npend.env import reset, rollout_reduce
 from npend.params import DESIGN_B, LOW_JOINT_FRICTION, nominal, uncertainty
@@ -276,3 +277,26 @@ def test_design_b_swing_up_mostly_fails_under_full_realism():
     # If a controller is found that does better, update this test with the new measurement; do not delete it.
     s = summarize(run_trials(3, "lab", *_DESIGN_B[0], trials=200, seed=1, **DESIGN_B))
     assert s["rate"] < 0.5, s
+
+
+def test_reference_trials_are_the_library_trials_for_the_library_reference():
+    ref = load(1, "mid").reference((0,), (1,))
+    a = run_trials(1, "mid", (0,), (1,), trials=16, seed=3)
+    b = run_reference_trials(1, "mid", ref, trials=16, seed=3)
+    assert all(np.array_equal(x, y) for x, y in zip(a, b))
+    with pytest.raises(ValueError, match="control_dt"):
+        run_reference_trials(1, "lab", ref, trials=2)
+
+
+def test_trials_take_a_tracker():
+    assert TRACKERS == ("classical", "adaptive", "known")
+    ref = load(1, "mid").reference((0,), (1,))
+    classical = run_reference_trials(1, "mid", ref, trials=16, seed=3)
+    for tracker in ("adaptive", "known"):
+        st = run_reference_trials(1, "mid", ref, trials=16, seed=3, tracker=tracker)
+        assert st.success.shape == (16,) and st.success.mean() >= 0.9
+        assert not np.array_equal(st.hold_err, classical.hold_err)             # another controller ran
+    with pytest.raises(ValueError, match="unknown tracker"):
+        run_reference_trials(1, "mid", ref, trials=2, tracker="bogus")
+    assert controller_settings("classical").keys() < controller_settings("adaptive").keys()
+    assert controller_settings("adaptive")["Q_ANGLE_HOLD"] == 0.01
