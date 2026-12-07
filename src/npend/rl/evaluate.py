@@ -16,8 +16,11 @@ from npend.rl import ppo
 from npend.rl.track_env import HIST, TrackEnv
 
 
-def make_policy(env: TrackEnv, decim: int, params: ppo.Params, norm: ppo.Norm):
-    """(policy, pstate0) for `env.rollout`: policy(pstate, y, tick) -> (pstate, force command)."""
+def make_policy(env: TrackEnv, decim: int, params, norm: ppo.Norm, act=ppo.act_mean):
+    """(policy, pstate0) for `env.rollout`: policy(pstate, y, tick) -> (pstate, force command).
+    `act(params, norm, obs)` is the algorithm's action without exploration noise (PPO's by default)."""
+    if env.trial_policy is not None:
+        return env.trial_policy(lambda obs: act(params, norm, obs))
     _, _, hw = env.conditions
     n = hw.enc_offset.shape[0]
 
@@ -25,7 +28,7 @@ def make_policy(env: TrackEnv, decim: int, params: ppo.Params, norm: ppo.Norm):
         hist, acts, held = ps
         e = env.reading_error(y, t)
         hist_new = jnp.where(t == 0, jnp.tile(e, (HIST, 1)), jnp.concatenate([e[None], hist[:-1]]))
-        a = jnp.clip(ppo.act_mean(params, norm, env.observation(t, hist_new, acts)), -1.0, 1.0).astype(jnp.float64)
+        a = jnp.clip(act(params, norm, env.observation(t, hist_new, acts)), -1.0, 1.0).astype(jnp.float64)
         decide = t % decim == 0
         hist = jnp.where(decide, hist_new, hist)
         held = jnp.where(decide, a, held)
@@ -35,7 +38,7 @@ def make_policy(env: TrackEnv, decim: int, params: ppo.Params, norm: ppo.Norm):
     return policy, (jnp.zeros((HIST, n + 1)), jnp.zeros(2), jnp.zeros(()))
 
 
-def make_trials(env: TrackEnv, decim: int, ref: Reference, grade: str, realism: str = "full"):
+def make_trials(env: TrackEnv, decim: int, ref: Reference, grade: str, realism: str = "full", act=ppo.act_mean):
     """fn(params, norm, trials=TRIALS, seed=0) -> TrialStats: runs of `ref` under the policy, scored as
     `control.evaluate.run_reference_trials` scores a tracker (compiled once per trial count).  `env` must
     have been made for `ref`, `grade` and `decim`."""
@@ -46,7 +49,7 @@ def make_trials(env: TrackEnv, decim: int, ref: Reference, grade: str, realism: 
     target = jnp.asarray(ref.x[-1, 1:n + 1], jnp.float64)
 
     def one(params, norm, key, s0_i):
-        policy, ps0 = make_policy(env, decim, params, norm)
+        policy, ps0 = make_policy(env, decim, params, norm, act)
         p_i, hw_i = trial_params(realism, key, p, hw, frac)
 
         def reduce(acc, t, s, ps, cmd):
@@ -67,7 +70,7 @@ def make_trials(env: TrackEnv, decim: int, ref: Reference, grade: str, realism: 
 
     batched = jax.jit(jax.vmap(one, in_axes=(None, None, 0, 0)))
 
-    def run(params: ppo.Params, norm: ppo.Norm, trials: int = TRIALS, seed: int = 0) -> TrialStats:
+    def run(params, norm: ppo.Norm, trials: int = TRIALS, seed: int = 0) -> TrialStats:
         keys = jax.random.split(jax.random.key(seed), trials)
         s0 = jax.vmap(lambda k: reset(cfg, k, tuple(ref.start)))(keys)
         out = batched(params, norm, keys, s0)
@@ -83,7 +86,7 @@ def make_trials(env: TrackEnv, decim: int, ref: Reference, grade: str, realism: 
     return run
 
 
-def run_policy_trials(env: TrackEnv, decim: int, ref: Reference, grade: str, params: ppo.Params, norm: ppo.Norm,
-                      trials: int = TRIALS, seed: int = 0, realism: str = "full") -> TrialStats:
+def run_policy_trials(env: TrackEnv, decim: int, ref: Reference, grade: str, params, norm: ppo.Norm,
+                      trials: int = TRIALS, seed: int = 0, realism: str = "full", act=ppo.act_mean) -> TrialStats:
     """One call of `make_trials`' function (compiles each time: keep the function for repeated scoring)."""
-    return make_trials(env, decim, ref, grade, realism)(params, norm, trials, seed)
+    return make_trials(env, decim, ref, grade, realism, act)(params, norm, trials, seed)

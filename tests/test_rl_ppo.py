@@ -100,3 +100,42 @@ def test_a_saved_policy_loads_back(ref, tmp_path):
         ppo.load_policy(path, env.obs_dim + 1, SMALL)
     with pytest.raises(ValueError, match="arrays"):
         ppo.load_policy(path, env.obs_dim, SMALL._replace(hidden=(16, 16)))
+
+
+def test_quantile_huber_is_zero_on_a_point_mass_and_weights_by_the_quantile():
+    from npend.rl import tqc
+    pred = jnp.full((3, 5), 2.0)
+    assert float(tqc.quantile_huber(pred, jnp.full((3, 7), 2.0))) == 0.0
+    low, high = jnp.zeros((1, 1)), jnp.zeros((1, 1))                 # one quantile, tau = 0.5: symmetric
+    assert np.isclose(tqc.quantile_huber(low, jnp.array([[0.5]])), tqc.quantile_huber(high, jnp.array([[-0.5]])))
+    two = jnp.zeros((1, 2))                                          # tau = 0.25, 0.75
+    over, under = tqc.quantile_huber(two, jnp.array([[1.0]])), tqc.quantile_huber(two, jnp.array([[-1.0]]))
+    assert np.isclose(over, under) and np.isclose(over, 0.5 * (0.25 + 0.75) * 0.5)
+
+
+def test_tqc_collects_then_learns_and_its_policy_scores(ref, tmp_path):
+    from npend.rl import tqc
+    env = make_env(1, "mid", ref, decim=DECIM)
+    cfg = tqc.Config(n_envs=4, updates=2, batch=8, buffer=64, warmup=16, hidden=(16,), n_quantiles=5, drop=1)
+    init, iterate = tqc.make_trainer(env, cfg, chunk=3)
+    s0 = init(jax.random.key(0))
+    s1, m1 = iterate(s0)                                             # 12 transitions: below the warm-up
+    assert int(s1.steps) == 12 and int(s1.buffer.filled) == 12 and float(m1["critic_loss"]) == 0.0
+    assert np.array_equal(s1.params.actor[0][0], s0.params.actor[0][0])
+    s2, m2 = iterate(s1)                                             # 24: learning
+    assert int(s2.buffer.filled) == 24 and all(np.isfinite(float(v)) for v in m2.values())
+    assert not np.array_equal(s2.params.actor[0][0], s1.params.actor[0][0])
+    assert not np.array_equal(s2.target[0][0][0], s2.params.critics[0][0][0])       # the target lags
+    for _ in range(20):
+        s2, _ = iterate(s2)
+    assert int(s2.buffer.filled) == 64 and int(s2.buffer.ptr) == (22 * 12) % 64      # the buffer wraps
+    path = str(tmp_path / "policy.npz")
+    tqc.save_policy(path, s2.params, s2.norm, cfg)
+    policy, norm = tqc.load_policy(path, env.obs_dim, cfg)
+    obs = jnp.linspace(-1.0, 1.0, env.obs_dim)
+    a = float(tqc.act_mean(policy, norm, obs))
+    assert -1.0 <= a <= 1.0 and a == float(tqc.act_mean((s2.params.actor, cfg.init_log_std), s2.norm, obs))
+    stats = run_policy_trials(env, DECIM, ref, "mid", policy, norm, trials=2, seed=0, act=tqc.act_mean)
+    assert stats.success.shape == (2,)
+    with pytest.raises(ValueError, match="warmup"):
+        tqc.make_trainer(env, cfg._replace(warmup=4))

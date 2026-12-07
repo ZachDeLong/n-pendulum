@@ -25,8 +25,9 @@ from npend.planner.library import load  # noqa: E402
 from npend.planner.model import from_nominal  # noqa: E402
 from npend.planner.route import join  # noqa: E402
 from npend.render import render_mp4  # noqa: E402
-from npend.rl import ppo  # noqa: E402
+from npend.rl import ppo, tqc  # noqa: E402
 from npend.rl.evaluate import make_policy  # noqa: E402
+from npend.rl.residual_env import make_residual_env  # noqa: E402
 from npend.rl.track_env import make_env  # noqa: E402
 
 
@@ -43,16 +44,18 @@ def main():
     lib = load(n, grade, st["library_root"], model=from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip))
     route = [tuple(c) for c in st.get("route", [st["start"], st["target"]])]
     ref = join([lib.reference(a, b) for a, b in zip(route, route[1:])])
-    env = make_env(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=st["decim"], act_scale=st["act_scale"])
-    cfg_ppo = ppo.Config(**{**st["config"], "hidden": tuple(st["config"]["hidden"])})
-    params, norm = ppo.load_policy(os.path.join(args.run, f"policy_{args.iteration}.npz"), env.obs_dim, cfg_ppo)
+    make = make_residual_env if st.get("base") == "adaptive" else make_env
+    env = make(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=st["decim"], act_scale=st["act_scale"])
+    algo = tqc if st.get("algo") == "tqc" else ppo
+    cfg_algo = algo.Config(**{**st["config"], "hidden": tuple(st["config"]["hidden"])})
+    params, norm = algo.load_policy(os.path.join(args.run, f"policy_{args.iteration}.npz"), env.obs_dim, cfg_algo)
 
     cfg, p, hw = env.conditions
     key = jax.random.split(jax.random.key(args.seed), 1)[0]           # trial 0 of the scoring with trials=1
     p_i, hw_i = trial_params("full", key, p, hw, uncertainty(grade))
     K, dt = len(ref.f), cfg.control_dt
     S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
-    policy, ps0 = make_policy(env, st["decim"], params, norm)
+    policy, ps0 = make_policy(env, st["decim"], params, norm, algo.act_mean)
     tr, _, _ = rollout(cfg, p_i, hw_i, reset(cfg, key, route[0]), policy, ps0, K + S + H)
 
     x, failed = np.asarray(tr.x), np.asarray(tr.failed)

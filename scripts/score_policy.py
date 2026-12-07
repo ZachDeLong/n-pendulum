@@ -19,8 +19,9 @@ from npend.control.evaluate import REALISM, summarize
 from npend.planner.library import load
 from npend.planner.model import from_nominal
 from npend.planner.route import join
-from npend.rl import ppo
+from npend.rl import ppo, tqc
 from npend.rl.evaluate import make_trials
+from npend.rl.residual_env import make_residual_env
 from npend.rl.track_env import make_env
 
 
@@ -39,10 +40,12 @@ def main():
     lib = load(n, grade, st["library_root"], model=from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip))
     route = [tuple(c) for c in st.get("route", [st["start"], st["target"]])]
     ref = join([lib.reference(a, b) for a, b in zip(route, route[1:])])
-    env = make_env(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=st["decim"], act_scale=st["act_scale"])
-    cfg = ppo.Config(**{**st["config"], "hidden": tuple(st["config"]["hidden"])})
-    params, norm = ppo.load_policy(os.path.join(args.run, f"policy_{args.iteration}.npz"), env.obs_dim, cfg)
-    trials = make_trials(env, st["decim"], ref, grade, args.realism)
+    make = make_residual_env if st.get("base") == "adaptive" else make_env
+    env = make(n, grade, ref, joint_friction=jf, last_tip_mass=tip, decim=st["decim"], act_scale=st["act_scale"])
+    algo = tqc if st.get("algo") == "tqc" else ppo
+    cfg = algo.Config(**{**st["config"], "hidden": tuple(st["config"]["hidden"])})
+    params, norm = algo.load_policy(os.path.join(args.run, f"policy_{args.iteration}.npz"), env.obs_dim, cfg)
+    trials = make_trials(env, st["decim"], ref, grade, args.realism, act=algo.act_mean)
     for seed in args.seed:
         s = summarize(trials(params, norm, args.trials, seed))
         print(f"{args.run} iteration {args.iteration} {args.realism} seed {seed}: rate {s['rate']:.3f} of {s['n']}  "
