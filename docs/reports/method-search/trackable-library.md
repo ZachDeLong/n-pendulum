@@ -131,18 +131,21 @@ Columns: "stored, classical" is the stored motion with the classical tracker and
 
 ## 4. Chained runs
 
-Added 2026-12-07 after the scoring above. The design also asks that each transition be reliable inside chained runs of 20 random transitions in a row, each starting from the state the last one ended in. `scripts/score_chains.py`: 24 random sequences of 20 transitions (random walks over the 8 configurations from all-down), 50 rigs per sequence, seed 1, the same routes, tracker and trial rule. Each transition is tracked and then held for 2 s plus the 10 s window; the next one starts from that plant state as it is (cart position and speed, motor force, delay line), with whole turns taken off the link angles, the planned reference (which starts at the track centre) and a freshly started tracker. A rig's chain stops at its first failed transition.
+Added 2026-12-07 after the scoring above. The design also asks that each transition be reliable inside chained runs of 20 random transitions in a row, each starting from the state the last one ended in. `scripts/score_chains.py`: 24 random sequences of 20 transitions (random walks over the 8 configurations from all-down), 50 rigs per sequence, seeds 1 and 11, the same routes, tracker and trial rule. Each transition is tracked and then held for 2 s plus the 10 s window; the next one starts from that plant state as it is (cart position and speed, motor force, delay line), with whole turns taken off the link angles, the planned reference (which starts at the track centre) and a freshly started tracker. A rig's chain stops at its first failed transition.
 
-| | |
-|---|---|
-| attempted transitions that succeed | 22,968 of 23,073 (0.9954) |
-| failures: plant / band | 35 / 70 |
-| transitions at 0.95 or above inside chains | 56 of 56 (lowest 110->011 at 0.953, 181 of 190) |
-| rigs that finish all 20 | 1,095 of 1,200 (0.9125) |
-| rate by position in the chain: transitions 1-5, 6-10, 11-15, 16-20 | 0.9960, 0.9957, 0.9953, 0.9948 |
-| cart at the start of a transition: median over steps of the median, largest distance from the centre, largest speed | 0.05 m, 0.48 m, 0.49 m/s |
+| | seed 1 | seed 11 |
+|---|---|---|
+| attempted transitions that succeed | 22,968 of 23,073 (0.9954) | 22,600 of 22,729 (0.9943) |
+| failures: plant / band | 35 / 70 | 41 / 88 |
+| transitions at 0.95 or above inside chains | 56 of 56 (lowest 110->011, 0.953) | 56 of 56 (lowest 000->011, 0.961) |
+| rigs that finish all 20 | 1,095 of 1,200 (0.9125) | 1,071 of 1,200 (0.8925) |
+| rate by position in the chain: transitions 1-5, 6-10, 11-15, 16-20 | 0.9960, 0.9957, 0.9953, 0.9948 | 0.9944, 0.9952, 0.9927, 0.9950 |
+| attempts per transition, fewest and most | 98, 729 | 185, 825 |
+| cart at the start of a transition: largest distance from the centre, largest speed | 0.48 m, 0.49 m/s | 0.46 m, 0.73 m/s |
 
-So a transition does end in a state the next one can start from: the rate inside chains (0.9954) is the rate from rest (0.9940 and 0.9926), and it does not fall along the chain. With the design's definition, three links are feasible on this grade and variant in simulation, subject to the limits below. Attempts per transition range from 98 (111->100) to 729, fewer than the 1,000 of the from-rest scoring, and the seven transitions into 011 are again the lowest (0.953 to 0.983). Choices made here that the design does not fix: the next reference is not shifted to where the cart is, the tracker forgets its damping estimate between transitions, and a chain stops at its first failure.
+The seed-11 run was added later the same day with the same command and `--seed 11`.
+
+So a transition does end in a state the next one can start from: the rate inside chains (0.9954 and 0.9943) is the rate from rest (0.9940 and 0.9926), and it does not fall along the chain. With the design's definition, three links are feasible on this grade and variant in simulation, subject to the limits below. Attempts per transition are fewer than the 1,000 of the from-rest scoring, and the seven transitions into 011 are again the lowest (0.953 to 0.983 on seed 1, 0.961 to 0.978 on seed 11). Choices made here that the design does not fix: the next reference is not shifted to where the cart is, the tracker forgets its damping estimate between transitions, and a chain stops at its first failure.
 
     ./dev python scripts/score_chains.py --n 3 --grade lab --joint-friction 0.02 --library-root data/references_jf0.02_selected_adaptive --tracker adaptive --sequences 24 --rigs 50 --length 20 --seed 1 --out out/score_chains_s1.jsonl
 
