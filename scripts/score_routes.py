@@ -13,8 +13,10 @@ one reference of its legs with --dwell seconds at rest at each waypoint, and tha
 tracked and held in `--trials` runs at `full` realism like any other (`run_reference_trials`).
 One JSON line per transition is appended to --out as it finishes: the route, its number of legs
 and duration, the product of the legs' selection-seed rates, the run's settings and the summary.
-Transitions already in --out are skipped; a file holding lines of a run with other settings is
-refused.  Score on another seed than the selection's: the selection-seed rates read high.
+Transitions already in --out are skipped; a file holding lines of a run with other settings, or of
+another library under the same root (the settings carry the library file's hash and the
+selection's seed and trial count), is refused.  --seed must differ from the selection's seed:
+rates on the trials the motions were chosen on read high.
 """
 
 import os
@@ -28,6 +30,7 @@ del flag
 
 import argparse  # noqa: E402
 import contextlib  # noqa: E402
+import hashlib  # noqa: E402
 import json  # noqa: E402
 import math  # noqa: E402
 import time  # noqa: E402
@@ -70,6 +73,18 @@ def direct_rates(root: str, n: int, grade: str, tracker: str) -> dict:
         start, target = (tuple(int(c) for c in part) for part in tid.split("_"))
         rate[(start, target)] = float(t["candidates"][t["chosen"]]["rate"])
     return rate
+
+
+def library_identity(root: str, n: int, grade: str, seed: int) -> dict:
+    """What identifies the selected library a run scores: the hash of its file and the selection's
+    seed and trial count.  SystemExit when `seed` is the selection's seed."""
+    with open(os.path.join(root, CANDIDATES_JSON), encoding="utf-8") as fh:
+        group = json.load(fh)[f"n{n}_{grade}"]
+    if seed == group["seed"]:
+        raise SystemExit(f"--seed {seed} is the seed the motions were selected on; score on another one")
+    with open(os.path.join(root, f"n{n}_{grade}.npz"), "rb") as fh:
+        digest = hashlib.sha256(fh.read()).hexdigest()[:16]
+    return dict(library_sha256=digest, selection_seed=group["seed"], selection_trials=group["trials"])
 
 
 def _task(job):
@@ -125,7 +140,8 @@ def main():
 
     settings = dict(seed=args.seed, trials=args.trials, library_root=root, joint_friction=jf, last_tip_mass=tip,
                     realism="full", tracker=args.tracker, controller=controller_settings(args.tracker),
-                    max_legs=args.max_legs, min_gain=args.min_gain, dwell=args.dwell)
+                    max_legs=args.max_legs, min_gain=args.min_gain, dwell=args.dwell,
+                    **library_identity(root, n, grade, args.seed))
     done = set()
     if os.path.exists(args.out):         # one file holds one run: lines of another run are never taken as this one's
         with open(args.out, encoding="utf-8") as fh:
@@ -177,10 +193,11 @@ def main():
                   f"(direct at selection {direct}, legs' product {out['legs_rate_product']:.3f})  fail ref/settle/hold "
                   f"{out['fail_ref']}/{out['fail_settle']}/{out['fail_hold']}  band {out['failed_band']}  "
                   f"({out['seconds']:.0f} s)", flush=True)
-    rates = []
-    if os.path.exists(args.out):
+    rates = {}
+    if os.path.exists(args.out):                 # the latest line of each transition counts
         with open(args.out, encoding="utf-8") as fh:
-            rates = [rec["rate"] for rec in map(json.loads, filter(str.strip, fh)) if "error" not in rec]
+            rates = {rec["transition"]: rec["rate"] for rec in map(json.loads, filter(str.strip, fh)) if "error" not in rec}
+    rates = list(rates.values())
     print(f"done, {time.perf_counter() - t0:.0f} s; in {args.out}: {len(rates)} transitions, "
           f"{sum(r >= 0.95 for r in rates)} at 0.95 or above, lowest {min(rates, default=math.nan):.3f}", flush=True)
 

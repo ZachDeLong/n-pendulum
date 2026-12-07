@@ -51,3 +51,14 @@ def test_direct_rates_refuses_a_missing_table_or_group(score_routes, tmp_path):
     root = _table(tmp_path, tracker="classical", controller=controller_settings("classical"))
     with pytest.raises(SystemExit, match="has no n3_lab"):
         score_routes.direct_rates(root, 3, "lab", "classical")
+
+
+def test_library_identity_names_the_library_and_refuses_the_selection_seed(score_routes, tmp_path):
+    root = _table(tmp_path, tracker="adaptive", controller=controller_settings("adaptive"), seed=3, trials=200)
+    (tmp_path / "n2_lab.npz").write_bytes(b"one library")
+    a = score_routes.library_identity(root, 2, "lab", seed=1)
+    assert (a["selection_seed"], a["selection_trials"]) == (3, 200) and len(a["library_sha256"]) == 16
+    (tmp_path / "n2_lab.npz").write_bytes(b"another library")
+    assert score_routes.library_identity(root, 2, "lab", seed=1)["library_sha256"] != a["library_sha256"]
+    with pytest.raises(SystemExit, match="selected on"):
+        score_routes.library_identity(root, 2, "lab", seed=3)

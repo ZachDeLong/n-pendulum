@@ -65,8 +65,8 @@ class TrackEnv(NamedTuple):
     obs_dim: int
     step_s: float       # s of plant time per policy step
     n_ticks: int        # control ticks of the reference
-    command: callable   # (hw, k, action) -> force command at tick k
-    observation: callable   # (hw, k, hist, acts) -> obs
+    command: callable   # (k, action) -> force command at tick k
+    observation: callable   # (k, hist, acts) -> obs
     reading_error: callable  # (y, k) -> reading error at tick k
     conditions: tuple   # (cfg, p, hw) nominal
 
@@ -103,18 +103,18 @@ def make_env(n: int, grade: str, ref: Reference, joint_friction: float = 1.0, la
         x = x_at(k)
         return jnp.concatenate([jnp.sin(x[1:n + 1]), jnp.cos(x[1:n + 1]), x[n + 1:] / RATE_SCALE])
 
-    def observation(hw_i, k, hist, acts):
+    def observation(k, hist, acts):      # scaled by the nominal hardware: a trial's draw is not the policy's to see
         parts = [(hist / e_scale).ravel(), (hist[0] - hist[1]) / d_scale, acts,
-                 _ref_features(k), x_at(k)[:1] / hw_i.track_half,
-                 jnp.stack([f_at(k), f_at(k + decim)]) / hw_i.f_max]
+                 _ref_features(k), x_at(k)[:1] / hw.track_half,
+                 jnp.stack([f_at(k), f_at(k + decim)]) / hw.f_max]
         parts += [_ref_features(k + ahead) for ahead in PREVIEW]
         parts.append(jnp.stack([jnp.minimum(k / K, 1.0), jnp.where(k >= K, 1.0, 0.0)]))
         return jnp.concatenate(parts).astype(jnp.float32)
 
     obs_dim = HIST * (n + 1) + (n + 1) + 2 + (3 * n + 1) + 1 + 2 + len(PREVIEW) * (3 * n + 1) + 2
 
-    def command(hw_i, k, action):
-        return f_at(k) + act_scale * hw_i.f_max * jnp.clip(action, -1.0, 1.0)
+    def command(k, action):
+        return f_at(k) + act_scale * hw.f_max * jnp.clip(action, -1.0, 1.0)
 
     def reset(key):
         k_hw, k_plant, k_where, k_tick, k_noise = jax.random.split(key, 5)
@@ -132,13 +132,13 @@ def make_env(n: int, grade: str, ref: Reference, joint_friction: float = 1.0, la
         hist = jnp.tile(e0, (HIST, 1))
         acts = jnp.zeros(2)
         s = EnvState(plant, p_i, hw_i, k0, jnp.zeros((), jnp.int32), hist, acts)
-        return s, observation(hw_i, k0, hist, acts)
+        return s, observation(k0, hist, acts)
 
     def step(s: EnvState, action):
         action = jnp.clip(jnp.asarray(action, jnp.float64).reshape(()), -1.0, 1.0)
 
         def tick(plant, j):
-            plant, y = plant_step(cfg, s.p, s.hw, plant, command(s.hw, s.k + j, action))
+            plant, y = plant_step(cfg, s.p, s.hw, plant, command(s.k + j, action))
             return plant, y
 
         plant, ys = jax.lax.scan(tick, s.plant, jnp.arange(decim, dtype=jnp.int32))
@@ -153,7 +153,7 @@ def make_env(n: int, grade: str, ref: Reference, joint_friction: float = 1.0, la
         t = s.t + 1
         truncated = ~terminated & ((k + decim > end) | (t >= max_steps))
         s2 = EnvState(plant, s.p, s.hw, k, t, hist, acts)
-        return s2, Step(observation(s.hw, k, hist, acts), jnp.where(terminated, 0.0, reward).astype(jnp.float32),
+        return s2, Step(observation(k, hist, acts), jnp.where(terminated, 0.0, reward).astype(jnp.float32),
                         terminated, truncated)
 
     return TrackEnv(reset=reset, step=step, obs_dim=obs_dim, step_s=decim * cfg.control_dt, n_ticks=K,

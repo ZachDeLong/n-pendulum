@@ -25,12 +25,12 @@ def make_policy(env: TrackEnv, decim: int, params: ppo.Params, norm: ppo.Norm):
         hist, acts, held = ps
         e = env.reading_error(y, t)
         hist_new = jnp.where(t == 0, jnp.tile(e, (HIST, 1)), jnp.concatenate([e[None], hist[:-1]]))
-        a = jnp.clip(ppo.act_mean(params, norm, env.observation(hw, t, hist_new, acts)), -1.0, 1.0).astype(jnp.float64)
+        a = jnp.clip(ppo.act_mean(params, norm, env.observation(t, hist_new, acts)), -1.0, 1.0).astype(jnp.float64)
         decide = t % decim == 0
         hist = jnp.where(decide, hist_new, hist)
         held = jnp.where(decide, a, held)
         acts = jnp.where(decide, jnp.stack([a, acts[0]]), acts)
-        return (hist, acts, held), env.command(hw, t, held)
+        return (hist, acts, held), env.command(t, held)
 
     return policy, (jnp.zeros((HIST, n + 1)), jnp.zeros(2), jnp.zeros(()))
 
