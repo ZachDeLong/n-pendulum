@@ -22,6 +22,20 @@ R_FORCE = 0.05         # fraction of f_max
 # is not established.  What it cost (final fix wave, 000->111, 64 trials, seed 7): the cart's peak
 # excursion in the hold window of successful trials went from median 0.036 m, max 0.063 m to median
 # 0.104 m, max 0.204 m.  The success rule does not look at the cart.
+Q_ANGLE_HOLD = 0.01    # rad: the angle scale of the gain that holds the target after the reference
+# Hold study (three links, lab, joint friction 0.02, 200 trials, seed 1): with Q_ANGLE the hold of a
+# target whose last link is up leaves little of the 5 deg band.  The largest error is on the link
+# below the upright ones, which tilts when the cart moves to catch a push (no motor saturation).
+# Hold-only at 011, full realism: 0.760 with 0.05, 0.955 with 0.02, 0.980 with 0.01, 0.940 with 0.005
+# (plant failures appear).  Whole transitions with the adaptive tracker: 000->011 0.715 -> 0.970,
+# 110->011 0.740 -> 0.975, 000->111 0.965 -> 0.995, 010->001 0.985 -> 1.000, 000->101 and 111->000
+# unchanged.  What it costs: the cart's peak excursion in the hold window, largest of 200 trials,
+# went from 0.20-0.24 m to 0.39-0.70 m (track half-length 1 m).  The filter's noise scales
+# (W_ANGLE_RATE 0.01 .. 0.5) made no difference to the hold.
+# On other plants (0.05 -> 0.01; nominal hold error of one run, and full realism over 100 trials, seed 1):
+# one link mid 0.51 -> 1.11 deg, 0.98 -> 1.00; one link hobby 2.25 -> 1.30 deg, 0.43 -> 0.49; one link
+# lab 1.64 -> 1.15 deg, 1.00 -> 1.00; two links lab at the default joint friction 00->11 0.00 -> 0.23,
+# 00->01 0.10 -> 0.50; two links lab at joint friction 0.02 00->11 1.00 -> 1.00.
 # process noise per tick, as standard deviations, scaled by sqrt(control_dt / 1e-3)
 W_POS = 1e-6           # m and rad
 W_CART_RATE = 0.01     # m/s
@@ -30,9 +44,10 @@ W_FORCE = 0.02         # fraction of f_max
 V_FLOOR = 1e-5         # m and rad, floor on the measurement standard deviation (resolution / sqrt(12))
 
 
-def cost(n: int, f_max: float) -> tuple[np.ndarray, float]:
-    """Diagonal state cost Q (2n+3, 2n+3) and scalar input cost R."""
-    scales = np.concatenate([[Q_CART], np.full(n, Q_ANGLE), [Q_CART_RATE], np.full(n, Q_ANGLE_RATE), [Q_FORCE * f_max]])
+def cost(n: int, f_max: float, hold: bool = False) -> tuple[np.ndarray, float]:
+    """Diagonal state cost Q (2n+3, 2n+3) and scalar input cost R; `hold`: of the gain that holds the target."""
+    angle = Q_ANGLE_HOLD if hold else Q_ANGLE
+    scales = np.concatenate([[Q_CART], np.full(n, angle), [Q_CART_RATE], np.full(n, Q_ANGLE_RATE), [Q_FORCE * f_max]])
     return np.diag(1.0 / scales**2), 1.0 / (R_FORCE * f_max) ** 2
 
 

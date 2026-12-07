@@ -5,11 +5,13 @@
         --library-root data/references_jf0.02_trackable --trials 1000 --seed 1 --out out/score_trackable.jsonl
 
 Runs `run_trials(n, grade, start, target, trials, seed, joint_friction, last_tip_mass,
-library_root)` for each transition of the library whose start and target differ, one transition
+library_root, tracker)` for each transition of the library whose start and target differ, one transition
 per worker process (CPU, one XLA thread each; at most MAX_WORKERS), and appends one JSON line per
 transition to --out as it finishes: the transition, its net and duration, the run's settings, the
 `summarize` fields (NaN written as null) and the wall time.  Transitions already in --out are
-skipped, so an interrupted run continues where it stopped.  --library-root defaults to the
+skipped, so an interrupted run continues where it stopped; a file holding lines of a run with
+another seed, trial count, library, variant or tracker is refused (a line without a tracker is a
+"classical" one).  --library-root defaults to the
 variant's own library (`params.variant_root`); a library elsewhere must have been saved for the
 variant's model.
 """
@@ -29,7 +31,7 @@ import json  # noqa: E402
 import math  # noqa: E402
 import time  # noqa: E402
 
-from npend.control.evaluate import run_trials, summarize  # noqa: E402
+from npend.control.evaluate import TRACKERS, controller_settings, run_trials, summarize  # noqa: E402
 from npend.params import variant_root  # noqa: E402
 from npend.planner.batch import _worker_env, _Workers  # noqa: E402
 from npend.planner.library import USABLE, load, transition_id  # noqa: E402
@@ -50,7 +52,7 @@ def _task(job):
     try:
         s = summarize(run_trials(spec["n"], spec["grade"], start, target, trials=spec["trials"], seed=spec["seed"],
                                  joint_friction=spec["joint_friction"], last_tip_mass=spec["last_tip_mass"],
-                                 library_root=spec["library_root"]))
+                                 library_root=spec["library_root"], tracker=spec["tracker"]))
     except Exception as exc:
         return 0, dict(line, error=f"{type(exc).__name__}: {exc}", seconds=time.perf_counter() - t0), False
     return 0, dict(line, **_clean(s), seconds=time.perf_counter() - t0), True
@@ -63,6 +65,7 @@ def main():
     ap.add_argument("--joint-friction", type=float, default=1.0)
     ap.add_argument("--last-tip-mass", type=float, default=0.0)
     ap.add_argument("--library-root", default=None, help="default: the variant's own library")
+    ap.add_argument("--tracker", default="classical", choices=TRACKERS)
     ap.add_argument("--trials", type=int, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--workers", type=int, default=MAX_WORKERS, help=f"at most {MAX_WORKERS} (default)")
@@ -78,24 +81,29 @@ def main():
     if args.only is not None:
         moves = {k: r for k, r in moves.items() if transition_id(*k) in set(args.only)}
 
+    settings = dict(seed=args.seed, trials=args.trials, library_root=root, joint_friction=jf, last_tip_mass=tip,
+                    realism="full", tracker=args.tracker, controller=controller_settings(args.tracker))
     done = set()
-    if os.path.exists(args.out):
+    if os.path.exists(args.out):         # one file holds one run: lines of another run are never taken as this one's
         with open(args.out, encoding="utf-8") as fh:
             for text in fh:
                 if text.strip():
                     rec = json.loads(text)
+                    rec.setdefault("tracker", "classical")
+                    other = {k: rec.get(k) for k in settings if rec.get(k) != settings[k]}
+                    if other:
+                        ap.error(f"{args.out} holds a run with other settings ({other}); give this run its own --out")
                     if "error" not in rec:
                         done.add(rec["transition"])
     todo = [k for k in moves if transition_id(*k) not in done]
-    print(f"n={n} {grade} jf {jf:g} tip {tip:g} library {root}: {len(moves)} transitions, {len(done)} in "
+    print(f"n={n} {grade} jf {jf:g} tip {tip:g} library {root} tracker {args.tracker}: {len(moves)} transitions, {len(done)} in "
           f"{args.out}, {len(todo)} to score, {args.trials} trials, seed {args.seed}", flush=True)
     spec = dict(n=n, grade=grade, joint_friction=jf, last_tip_mass=tip, library_root=args.library_root,
-                trials=args.trials, seed=args.seed)
+                trials=args.trials, seed=args.seed, tracker=args.tracker)
 
     def job(k):
         r = moves[k]
-        line = dict(net=list(r.net), T=r.T, seed=args.seed, trials=args.trials, library_root=root,
-                    joint_friction=jf, last_tip_mass=tip, realism="full")
+        line = dict(net=list(r.net), T=r.T, **settings)
         return 0, dict(spec, line=line), k[0], k[1], None
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
