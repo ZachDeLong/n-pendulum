@@ -15,7 +15,7 @@ are skipped.  The rate with the nominal design on the same trials is printed for
 With --replan the motion is planned again for each trial's parameters as well: the library
 motion's polish solve (`npend.planner.nlp.polish`) repeated for the rig's model, warm-started from
 the library motion, then checked against that model (`npend.planner.verify.check`).  A trial whose
-replanning fails or does not verify is recorded as a failure with `replan` saying why.  --first N
+replanning fails or does not verify is recorded as a failure with `replan_status` saying why.  --first N
 runs only the first N of the --trials trials (the same trials as a run without it).
 """
 
@@ -87,7 +87,7 @@ def _task(job):
                 note = a.status if not a.ok else ("verified" if check(rig, a.knots).ok else "not verified")
                 if note != "verified":
                     records.append(dict(trial=i, success=False, failed=True, hold_err_deg=None, track_use=None,
-                                        replan=note, **spec["line"]))
+                                        replan_status=note, **spec["line"]))
                     continue
                 x, f = resample(a.knots, dt)
                 ref = Reference(ref0.start, ref0.target, ref0.net, x, f, dt)
@@ -106,7 +106,7 @@ def _task(job):
                                                     (jnp.zeros((), bool), jnp.zeros(()), jnp.zeros(())), reduce)[0])
             failed, hold, peak = (float(v) for v in run(reset(cfg, keys[i], tuple(spec["start"]))))
             records.append(dict(trial=i, success=bool(not failed and hold <= BAND), failed=bool(failed),
-                                hold_err_deg=float(jnp.degrees(hold)), track_use=peak, replan=note, **spec["line"]))
+                                hold_err_deg=float(jnp.degrees(hold)), track_use=peak, replan_status=note, **spec["line"]))
             jax.clear_caches()
     except Exception as exc:
         return 0, dict(error=f"{type(exc).__name__}: {exc}", seconds=time.perf_counter() - t0), False
@@ -179,7 +179,7 @@ def main():
     ran = sorted(done)
     base = float(np.asarray(stats.success)[ran].mean()) if ran else float("nan")
     rate = sum(r["success"] for r in done.values()) / max(len(done), 1)
-    unplanned = sum(r.get("replan") not in (None, "verified") for r in done.values())
+    unplanned = sum(r.get("replan_status") not in (None, "verified") for r in done.values())
     fails = sum(r["failed"] for r in done.values()) - unplanned
     what = "planned and designed" if args.replan else "designed"
     print(f"done, {time.perf_counter() - t0:.0f} s; {what} for the true parameters: {rate:.3f} of {len(done)} "
