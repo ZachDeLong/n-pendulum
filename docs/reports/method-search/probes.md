@@ -113,5 +113,13 @@ Written 2026-12-07, before any run.
 
 **Drop criterion.** If `mid` stays below 0.5 with the true-parameter design, calibrating the tracker alone does not make mid-grade hardware work. One more tier would then be tested on about 20 rigs, replanning the motion for the rig as well, before the calibration direction is dropped. If `mid` passes 0.8, the direction is worth building: identify the constants from a short free swing and design for them.
 
-**Result.** (to be filled in)
+**Result** (2026-12-07; 120 trials on seed 1 per grade, all failures are plant failures).
 
+| grade | designed for the nominal parameters | designed for the trial's true parameters |
+|---|---|---|
+| `mid` | 0.267 | 0.333 |
+| `hobby` | 0.000 | 0.000 |
+
+- Both predictions were wrong. Knowing every physical constant of the rig moves `mid` by 0.07 (8 trials of 120, within what 120 trials can resolve) and `hobby` not at all.
+- The drop criterion's first condition is met: calibrating the tracker alone does not make mid-grade hardware work. So on these grades the tracker's ignorance of the constants is not what fails; what remains is the reference, which is still the motion planned for the nominal rig and so is not a motion of the drawn rig, and the grade's own limits (rate, delay, encoder resolution, jitter).
+- The second tier named beforehand, replanning the motion for each rig, has not been run. It is the test that would decide the calibration direction; until then the direction is neither kept nor dropped.
