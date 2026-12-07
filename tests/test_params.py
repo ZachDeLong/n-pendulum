@@ -31,9 +31,18 @@ def test_length_scale():
     assert jnp.allclose(nominal(3, "mid", 0.5)[1].l, jnp.array([0.15, 0.125, 0.10]))
 
 
+def test_four_links_continue_the_pattern():
+    cfg, p, hw = nominal(4, "lab")
+    assert cfg.n == 4 and p.m.shape == (4,)
+    assert jnp.allclose(p.l, jnp.array([0.30, 0.25, 0.20, 0.15]))
+    assert jnp.allclose(p.m[:2], nominal(3, "lab")[1].m[:2])              # the first two links are unchanged
+    assert float(p.m[2]) > float(nominal(3, "lab")[1].m[2])               # the third now carries a joint
+    assert float(hw.f_max) > float(nominal(3, "lab")[2].f_max)            # the force limit follows the total mass
+
+
 def test_bad_arguments():
     with pytest.raises(ValueError):
-        nominal(4, "mid")
+        nominal(5, "mid")
     with pytest.raises(ValueError):
         nominal(3, "pro")
     with pytest.raises(ValueError):
