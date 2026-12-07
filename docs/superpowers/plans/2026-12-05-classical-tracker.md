@@ -522,6 +522,54 @@ Added on 2026-12-06 after the stage's final review, on Zach's go-ahead for the l
 
 ---
 
+### Task 8: Choose the planned motion for trackability
+
+Added on 2026-12-06 on Zach's go-ahead for the method search. Background: `docs/reports/method-search/motion-variety.md`. For one three-link transition, 113 distinct verified motions scored from 1.5% to 100% under full realism with the same tracker; the planner's stored, lowest-effort motion scored 37%. An indicator computed from the tracker's gains, with no trials, picked a 99% motion. This task turns that into a selection step, builds a second library for the low-friction variant chosen that way, and measures every three-link `lab` transition at 1,000 trials for both libraries.
+
+**Files:**
+- Create: `src/npend/control/trackability.py`, `src/npend/planner/alternatives.py`, `scripts/plan_trackable.py`, `scripts/score_library.py`, `data/references_jf0.02_trackable/` (outputs), `docs/reports/method-search/trackable-library.md`
+- Modify: `src/npend/control/evaluate.py` (a library-root override), `scripts/tracker_ladder.py`, `scripts/demo_tracker.py`, `README.md`
+- Test: `tests/test_control_trackability.py`, `tests/test_planner_alternatives.py`, `tests/test_control_evaluate.py`
+
+**Interfaces:**
+- Produces:
+
+```python
+# npend/control/trackability.py
+WINDOW_S = 0.25
+def feedback_demand(d: Design, f_max: float) -> float
+    # largest over ticks and links of abs(K_fb[k, 1 + i]) * 0.01 / f_max: the share of the force limit a 0.01 rad link error asks for
+def closed_loop_window_growth(n, grade, d: Design, hw=None, p=None, window_s=WINDOW_S) -> float
+    # largest, over windows of window_s along the reference, of log of the largest singular value of the product of the
+    # closed-loop tick maps (A_k - B_k K_k) across the window, with the state scaled by the controller's error scales
+def trackability(n, grade, ref, hw=None, p=None) -> dict      # {"feedback_demand", "closed_loop_window_growth"} from design(n, grade, ref, hw, p)
+
+# npend/planner/alternatives.py
+ALT_DURATIONS = (2.5, 4.0)
+ALT_GUESSES = 3            # linear_guess, then wiggle keys 0 and 1
+def alternatives(model, start, target, durations=ALT_DURATIONS, guesses=ALT_GUESSES, extended=False,
+                 solve_s=None, budget_s=None) -> list[Result]
+    # every distinct verified motion found: for each winding from candidates(start, target, extended), each duration and each
+    # guess: solve under MARGIN, polish, check; keep polished attempts whose verdict is ok; drop a motion within 0.05 rad of a
+    # kept one everywhere (keep the cheaper). Each Result has status "planned" and its own knots, net, T, verdict.
+```
+
+The definitions are the ones the study used; port them from `.superpowers/sdd/motion_variety/predict.py` and `gen.py` / `dedup.py` (throwaway scripts on this machine, not in the repository) and say in the module docstrings where they came from.
+
+`scripts/plan_trackable.py --n 3 --grades lab --joint-friction 0.02 [--last-tip-mass 0] [--only IDS] [--workers 6]`: for each transition of the group (holds are copied from the variant's existing library), compute `alternatives`, add the variant's existing stored motion as a candidate, score every candidate with `trackability`, and store the candidate with the smallest `closed_loop_window_growth` (ties broken by smaller `feedback_demand`). Results go to `variant_root(...) + "_trackable"` through `library.save` with the variant's own model, so `library.load(n, grade, root, model=...)` reads it. One transition per worker process, at most 6 workers, resumable per transition from run files under `out/plan_runs_trackable.../`; a JSON next to the library records, per transition, every candidate's net, T, guess, cost and the two indicator values, and which was chosen. `run_trials`, `trial_setup` and the two tracker scripts take `library_root=None` / `--library-root` to read references from a given root instead of the variant's default.
+
+`scripts/score_library.py --n 3 --grade lab --joint-friction 0.02 [--library-root ROOT] --trials 1000 --seed 1 [--workers 6] --out FILE`: every non-hold transition of the library at `full`, one `summarize` line each, written to FILE (JSON lines) and resumable.
+
+- [ ] **Step 1: Tests first.** `tests/test_control_trackability.py`: for the committed low-friction three-link `lab` 010→101 reference, `feedback_demand` is 0.948 within 0.002 (the figure recorded in `docs/reports/stage-3a/task-5-report.md` and the study); both indicators are finite and positive for a one-link `mid` reference; `closed_loop_window_growth` of a `hold` reference is at most that of the same grade's swing-up; scaling `K_fb` up scales `feedback_demand` by the same factor. `tests/test_planner_alternatives.py`: for one link on `mid`, 0→1, `alternatives` returns at least two motions, all with `verdict.ok`, pairwise more than 0.05 rad apart somewhere, sorted or not as you document; with `durations=(2.0,)` and `guesses=1` it returns at least one. `tests/test_control_evaluate.py`: `run_trials` with `library_root` pointing at a temporary copy of a library gives the same result as without it.
+- [ ] **Step 2: Implement, run the tests and the fast suite.** Commit: `git add -A && git commit -m "feat: trackability indicators and alternative motions for a transition"`.
+- [ ] **Step 3: Build the trackable library, in the background.** `./dev python -u scripts/plan_trackable.py --n 3 --grades lab --joint-friction 0.02 --workers 6 2>&1 | tee out/plan_trackable.log`. Expect two to three hours. Record how many candidates each transition had and how often the stored motion was the one chosen.
+- [ ] **Step 4: Score both libraries.** `score_library.py` for the low-friction three-link `lab` library and for the trackable one: 1,000 trials, seed 1, then seed 7. Record every line.
+- [ ] **Step 5: Report.** `docs/reports/method-search/trackable-library.md`: per transition, the stored motion's rate and the chosen motion's rate on both seeds, side by side, with the indicator values and durations; how many of the 56 transitions reach 95% in each library on each seed; the transitions that got worse; the cart and link-hunt statistics; what is not established (one variant, one grade, the indicator chosen after seeing one transition's data, the tracker tuned on three cases, the success rule not judging the cart). A short README subsection with the headline counts and a pointer.
+- [ ] **Step 6: Tests that pin the result.** Slow tests: the trackable library loads with the variant's model and every stored motion passes `check`; for three transitions of your choice that improved by more than 20 points, a floor five points under the measured 200-trial rate on seed 1.
+- [ ] **Step 7: Fast suite, slow control tests, commit.** `git add -A && git commit -m "feat: trackable reference library for three links, scored at 1,000 trials"`.
+
+---
+
 ## After this plan
 
 Stage 3a is done when a three-link transition has been tracked and held under full realism on at least one grade, with the measured rates in the README and a video Zach can watch, or when the ladder shows which realism effect prevents it. Stage 3b follows: chained runs across windings, the full classical feasibility map at 1,000 trials per transition, and the sensitivity hooks the later stages need.
