@@ -27,6 +27,13 @@ def test_feedback_demand_of_the_low_friction_three_link_case():
     assert feedback_demand(d, float(hw.f_max)) == pytest.approx(0.948, abs=0.002)
 
 
+def test_window_growth_of_the_low_friction_three_link_case():
+    # 4.216 is the study's value for the same motion (predict_L.json, motion 0: 4.21623); pins the
+    # error scaling, the 0.25 s window and the stride
+    d, hw, p = _design(3, "lab", (0, 1, 0), (1, 0, 1), LOW_JOINT_FRICTION)
+    assert closed_loop_window_growth(3, "lab", d, hw=hw, p=p) == pytest.approx(4.216, abs=0.005)
+
+
 def test_indicators_are_finite_and_positive_for_one_link():
     _, p, hw = nominal(1, "mid")
     t = trackability(1, "mid", load(1, "mid").reference((0,), (1,)), hw=hw, p=p)

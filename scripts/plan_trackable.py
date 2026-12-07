@@ -33,14 +33,17 @@ if _XLA_CAP not in os.environ.get("XLA_FLAGS", "").split():
 import argparse  # noqa: E402
 import contextlib  # noqa: E402
 import dataclasses  # noqa: E402
+import gc  # noqa: E402
 import json  # noqa: E402
 import math  # noqa: E402
 import sys  # noqa: E402
 import time  # noqa: E402
 
+import jax  # noqa: E402
 import numpy as np  # noqa: E402
 
-from npend.control.trackability import STRIDE_S, WINDOW_S, trackability  # noqa: E402
+from npend.control import lqg  # noqa: E402
+from npend.control.trackability import LINK_ERROR, STRIDE_S, WINDOW_S, trackability  # noqa: E402
 from npend.params import nominal, variant_root, variant_suffix  # noqa: E402
 from npend.planner.alternatives import (ALT_DURATIONS, ALT_GUESSES, DUPLICATE_TOL, alternatives,  # noqa: E402
                                         distance, effort_cost)
@@ -90,6 +93,10 @@ def _candidates(model, start, target, stored, joint_friction: float, last_tip_ma
                            hw=hw, p=p)
         records.append(dict(source=source, net=list(r.net), T=float(r.T), guess=r.seed,
                             cost=effort_cost(r.knots, model.f_max), **ind, result=_lean(r)))
+        # every design compiles its own linearization, and JAX keeps each compiled program: without
+        # this a worker grew by about 90 MB per candidate (measured), which ran WSL out of memory
+        jax.clear_caches()
+        gc.collect()
     return dict(start=start, target=target, candidates=records, log=log, distinct=len(alts),
                 near_stored=near, seconds=time.perf_counter() - t0)
 
@@ -108,11 +115,30 @@ def _task(job):
 
 
 def choose(records: list[dict]) -> int | None:
-    """Index of the chosen candidate: smallest closed_loop_window_growth, then feedback_demand."""
+    """Index of the chosen candidate: smallest closed_loop_window_growth, then feedback_demand.
+    A candidate with an indicator that is not finite is never chosen over one whose are."""
     if not records:
         return None
-    return min(range(len(records)),
-               key=lambda i: (records[i]["closed_loop_window_growth"], records[i]["feedback_demand"]))
+
+    def key(i):
+        g, fb = records[i]["closed_loop_window_growth"], records[i]["feedback_demand"]
+        return (not (math.isfinite(g) and math.isfinite(fb)), g, fb)
+    return min(range(len(records)), key=key)
+
+
+def run_fingerprint(model) -> dict:
+    """What a run file was made for: the planner's fingerprint of the model, the alternatives'
+    settings, and everything the indicators depend on (their own constants and the tracker's cost
+    weights), so a retuned tracker plans the group again instead of reusing stale indicators."""
+    fp = dict(fingerprint(model))
+    extra = dict(ALT_DURATIONS=ALT_DURATIONS, ALT_GUESSES=ALT_GUESSES, DUPLICATE_TOL=DUPLICATE_TOL,
+                 TRACK_WINDOW_S=WINDOW_S, TRACK_STRIDE_S=STRIDE_S, TRACK_LINK_ERROR=LINK_ERROR,
+                 **{f"LQG_{k}": getattr(lqg, k) for k in ("Q_CART", "Q_ANGLE", "Q_CART_RATE", "Q_ANGLE_RATE",
+                                                          "Q_FORCE", "R_FORCE")})
+    clash = set(fp) & set(extra)
+    if clash:
+        raise RuntimeError(f"run fingerprint keys clash with the planner's: {sorted(clash)}")
+    return json.loads(json.dumps(dict(fp, **extra)))
 
 
 def _summary_line(tid: str, out: dict) -> str:
@@ -176,8 +202,7 @@ def plan_group(n: int, grade: str, joint_friction: float, last_tip_mass: float, 
     def path(key) -> str:
         return os.path.join(folder, transition_id(*key) + ".pkl")
 
-    fp = json.loads(json.dumps(dict(fingerprint(model), ALT_DURATIONS=ALT_DURATIONS, ALT_GUESSES=ALT_GUESSES,
-                                    DUPLICATE_TOL=DUPLICATE_TOL, WINDOW_S=WINDOW_S, STRIDE_S=STRIDE_S)))
+    fp = run_fingerprint(model)
     state = {k: out for k, (_, out) in _read_runs({k: path(k) for k in moves}, fp, f"n={n} {grade}").items()}
 
     def stored_of(key):

@@ -67,7 +67,7 @@ def _window_max(Ms: np.ndarray, w: int, stride: int) -> float:
     K = len(Ms)
     if K <= w:
         return _log_sv(Ms)
-    return max(_log_sv(Ms[s:s + w]) for s in range(0, K - w + 1, stride))
+    return float(np.max([_log_sv(Ms[s:s + w]) for s in range(0, K - w + 1, stride)]))   # NaN if any window is
 
 
 def closed_loop_window_growth(n: int, grade: str, d: Design, hw=None, p=None,
