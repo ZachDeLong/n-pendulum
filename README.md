@@ -10,26 +10,28 @@ Everything here is simulation. Nothing has been built or measured on hardware.
 |---|---|---|
 | 1 | Simulator in JAX with a hardware realism layer: friction, motor force limits and lag, command delay, quantized encoders with no velocity signal, random pushes, three hardware grades (`hobby`, `mid`, `lab`) | Done |
 | 2 | Trajectory planner (direct collocation, CasADi and IPOPT): a reference motion for every transition, verified by replay in the simulator | Done |
-| 3a | Classical tracker (time-varying LQR, Kalman filter, delay predictor) following those references from encoder readings, scored over randomized trials | Done; two three-link cases are under the design's 95% bar |
+| 3a | Classical tracker (time-varying LQR, Kalman filter, delay predictor) following those references from encoder readings, scored over randomized trials | Done. With trial-selected motions, a tracker that estimates joint damping and routes through waypoints, all 56 three-link transitions pass the design's 95% bar on `lab` with low-friction joints (single transitions from rest) |
 | 3b | Chained transitions and the full classical success map at 1,000 trials | Not started |
-| 4 to 6 | Learned controller, sensitivity sweeps, report | Not started |
+| 4 to 6 | Learned controller, sensitivity sweeps, report | Started: a plain PPO baseline for one three-link transition |
 
 **What has been found so far**
 
+- **All 56 three-link transitions pass the design's bar in simulation**, on the `lab` grade with low-friction joints: each succeeds in at least 95.1% of 1,000 randomized trials on two seeds (mean 99.3 to 99.4%). It took four things on top of the first tracker: choosing each motion by trials among planned alternatives, a tracker that estimates each joint's damping as it goes, a stiffer gain for holding the target, and doing 23 of the transitions as a route through one or two other configurations (mostly all-down). With the first tracker and the planner's stored motions, 17 of the 56 pass. See [All 56 three-link transitions](#all-56-three-link-transitions).
+- **A standard learned controller reaches the same bar on the three-link swing-up after about 180 to 220 hours of simulated plant time.** Plain PPO, adding a correction to the reference force from encoder readings only, scores 99.1% and 98.6% of 1,000 trials on two fresh seeds. This is the baseline a new method's sample count will be compared with. See [Learned controller: a plain PPO baseline](#learned-controller-a-plain-ppo-baseline).
 - **Finding a motion is not the obstacle; following it is.** Every transition for one, two and three links (2, 12 and 56 per grade) has a planned motion within the force, speed and track limits on all three grades, in the default and low-friction libraries (design B's three-link planning is partial). See [Trajectory planner](#trajectory-planner).
-- **Three links can be swung up and held under closed-loop control**, on the `lab` grade with low-friction joints: 100% on the nominal plant, and 84.5 to 88% of 200 randomized trials under full realism for all-down to all-up over seeds 0, 1 and 7 (seed 0 is the one the tracker was tuned on). All-up to all-down: 100%. Down-up-down to up-down-up: about a third (32.5% and 37% on two seeds). See [Classical tracker](#classical-tracker).
+- **Three links can be swung up and held under closed-loop control** (the first tracker, before the changes above), on the `lab` grade with low-friction joints: 100% on the nominal plant, and 84.5 to 88% of 200 randomized trials under full realism for all-down to all-up over seeds 0, 1 and 7 (seed 0 is the one the tracker was tuned on). All-up to all-down: 100%. Down-up-down to up-down-up: about a third (32.5% and 37% on two seeds). See [Classical tracker](#classical-tracker).
 - **For this tracker, joint friction relative to link weight decides whether the hold works.** At the default joint friction (1e-3 N m, a starting value, on links of 20 to 80 g) it cannot hold two or three links. Whether another classical controller could is not established. The low-friction value used above (2e-5 N m) is an unverified estimate, and the result falls off quickly above it.
 - **A heavier last link is not a free fix.** With joints at 0.3 times the default friction and a 0.3 kg weight on the last link ("design B"), the link angles hold as well on the nominal plant, though the cart drifts more. Under full realism the swing-up drops to 17 to 19% while the transition that was worst before rises to 99.5%. Neither rig is simply better, and why is not established. See [Design B](#design-b-a-heavier-last-link).
 - **On the low-friction variant, what breaks the tracker is model error.** For its three-link swing-up, pushes and encoder offsets alone cost nothing; a ±2% spread in the link parameters (masses, lengths, centres of mass, inertias) alone costs about 10 to 30 points, and the `mid` and `hobby` grades (±5%, ±10%) fail it. For down-up-down to up-down-up the friction draw alone costs even more. Design B is different: there pushes alone already cost half the swing-up trials.
 
-**Read these numbers with their limits.** Success means the links end within 5° of the target and stay there for 10 s without the cart leaving the track; it does not yet require the cart to end at rest near the centre, which the design calls for, and in successful trials the cart typically wanders 10 to 25 cm from centre, depending on the case, and up to about 50 cm. "Full realism" randomizes link parameters, friction and encoder offsets and applies pushes (and timing jitter on `mid` and `hobby`); it does not randomize motor lag, delay or force scale. The tracker was tuned on the cases it is scored on. The simulator has no true stiction, link flex, belt stretch or backlash. A pass here is necessary evidence for a rig, not sufficient. Details and raw measurement lines are in the sections below and in [docs/reports/stage-3a/](docs/reports/stage-3a/); decisions made along the way without the owner are in [docs/reports/rulings.md](docs/reports/rulings.md).
+**Read these numbers with their limits.** Success means the links end within 5° of the target and stay there for 10 s without the cart leaving the track; it does not yet require the cart to end at rest near the centre, which the design calls for, and in successful trials the cart typically wanders 10 to 25 cm from centre, depending on the case, and up to about 50 cm (up to 92 cm of a 100 cm half-track in the 56-transition result, whose stiffer hold moves the cart more). "Full realism" randomizes link parameters, friction and encoder offsets and applies pushes (and timing jitter on `mid` and `hobby`); it does not randomize motor lag, delay or force scale. The tracker was tuned on the cases it is scored on. The simulator has no true stiction, link flex, belt stretch or backlash. A pass here is necessary evidence for a rig, not sufficient. Details and raw measurement lines are in the sections below and in [docs/reports/stage-3a/](docs/reports/stage-3a/); decisions made along the way without the owner are in [docs/reports/rulings.md](docs/reports/rulings.md).
 
 **Where things are**
 
 | Path | Contents |
 |---|---|
-| `src/npend/` | `params`, `dynamics`, `realism`, `env`, `render` (simulator); `planner/` (stage 2); `control/` (stage 3a) |
-| `scripts/` | `plan_all.py`, `render_plans.py` (planner); `tracker_ladder.py`, `demo_tracker.py` (tracker); `bench.py`, `demo_freeswing.py` |
+| `src/npend/` | `params`, `dynamics`, `realism`, `env`, `render` (simulator); `planner/` (stage 2); `control/` (stage 3a); `rl/` (PPO baseline) |
+| `scripts/` | `plan_all.py`, `render_plans.py` (planner); `tracker_ladder.py`, `demo_tracker.py` (tracker); `plan_trackable.py`, `select_by_trials.py`, `score_library.py`, `score_routes.py` (motion selection and routes); `train_ppo.py`, `score_policy.py` (PPO baseline); `bench.py`, `demo_freeswing.py` |
 | `data/references*/` | Planned reference libraries and feasibility tables, one folder per hardware variant |
 | `docs/superpowers/` | The design spec and the plan each stage was built from |
 | `docs/reports/` | Measurement reports and the record of decisions |
@@ -168,6 +170,18 @@ Results, 200 trials per figure, `full` realism, joint friction 0.02 (`data/refer
 | 3 links 111 to 000 | lab | 1.000 (200) | 0.00 s | 0.29 / 0.44 deg | 0.013 / 0.045 m | 0.032 m / 0.002 m/s |
 | 3 links 010 to 101 | lab | 0.370 (200) | 0.01 s | 2.07 / 2.85 deg | 0.073 / 0.160 m | 0.114 m / 0.054 m/s |
 
+**Later change to the hold.** The gain that holds the target now has its own, tighter angle scale (`Q_ANGLE_HOLD = 0.01` rad against 0.05 for tracking; see [All 56 three-link transitions](#all-56-three-link-transitions)). Every other figure in this section and in "Design B" was measured before that change. The same five cases with the committed controller, same seed and trials, for the classical tracker and for the damping-estimating one (`--tracker adaptive`):
+
+| case | grade | classical | damping-estimating | hold error, median / 90th pct (classical) | cart in hold, median / max (classical) | cart at end, max distance / max speed (classical) |
+|---|---|---|---|---|---|---|
+| 2 links 00 to 11 | mid | 0.970 | 0.935 | 0.79 / 1.20 deg | 0.108 / 0.363 m | 0.119 m / 0.077 m/s |
+| 2 links 11 to 00 | mid | 1.000 | 1.000 | 0.25 / 0.38 deg | 0.039 / 0.106 m | 0.089 m / 0.006 m/s |
+| 3 links 000 to 111 | lab | 0.865 | 0.880 | 2.48 / 3.22 deg | 0.184 / 0.369 m | 0.338 m / 0.212 m/s |
+| 3 links 111 to 000 | lab | 1.000 | 1.000 | 0.27 / 0.40 deg | 0.020 / 0.062 m | 0.048 m / 0.014 m/s |
+| 3 links 010 to 101 | lab | 0.370 | 0.550 | 1.44 / 2.22 deg | 0.156 / 0.337 m | 0.303 m / 0.037 m/s |
+
+The rates barely move, the links hold closer to the target and the cart travels about twice as far. These are still the planner's stored motions; the damping-estimating tracker is a little worse on the two-link swing-up (13 plant failures against 6).
+
 Three links 000 to 111 on the other seeds, same conditions: 0.875 on seed 0 (the tuning seed) and 0.880 on seed 7, which the tuning never saw (final fix wave; the final review measured the same 0.880).
 
 What "held" means here. A successful three-link trial does not sit still at the target: in the successful trials of 000 to 111 (seed 1) the worst link error in the hold window has a median of 2.94 degrees and a 90th percentile of 4.18 degrees against the 5 degree band, and the cart wanders up to 0.227 m from the centre in the window (median peak 0.102 m) and ends the trial up to 0.142 m off centre and moving at up to 0.310 m/s. The tuning that raised the rate weakened the cart weights (Q_CART 0.05 to 0.2 m, Q_CART_RATE 0.5 to 2.0 m/s), and the cart now wanders about three times further: with the original Tunables the cart's peak in the hold window of successful trials was median 0.036 m, max 0.063 m, against median 0.104 m, max 0.204 m with the committed ones (000 to 111, `full`, 64 trials, seed 7, final fix wave; the final review measured the same). None of this counts against success today.
@@ -199,6 +213,30 @@ Limits of these figures:
 - The tuning tried 13 candidates (seed 0, 200 trials, the two cases above) that varied R_FORCE (0.03 to 3.0), Q_CART and Q_CART_RATE, Q_ANGLE and Q_ANGLE_RATE, and the observer noise (W_CART_RATE, W_ANGLE_RATE, W_FORCE), alone and in combination, each within a factor of 10 of its original value. The best (the committed one, Q_CART 0.2, Q_CART_RATE 2.0, R_FORCE 0.05) took the two cases from 0.600 and 0.190 to 0.875 and 0.325 (re-measured in the final fix wave: 0.600 and 0.190 with the original Tunables); none reached 0.95. Only R_FORCE was swept over a range alone, and the peak-to-hold ratio of the gains stayed about 2.5 over it. That is what was tried; whether other Tunable settings, per-grade noise values or other methods would reach 0.95 was not tested.
 - `planned` references and success on the nominal plant are not evidence about a real rig.
 
+### All 56 three-link transitions
+
+Full account, every per-transition figure and the limits: [docs/reports/method-search/trackable-library.md](docs/reports/method-search/trackable-library.md). Three links, `lab`, joint friction 0.02, `full` realism, the 56 transitions between different configurations:
+
+| what | transitions at 95% or above |
+|---|---|
+| stored motions, classical tracker (200 trials, seed 3) | 17 |
+| motions chosen by an indicator from the tracker's gains (1,000 trials, seed 1) | 19 |
+| motions chosen by trials (200 trials each, on the selection seed 3) | 27 |
+| the same with a tracker that estimates joint damping | 33 |
+| the same with a tighter hold gain | 37 |
+| the same, 23 transitions done as routes through other configurations (1,000 trials, seed 1 / seed 11) | 56 / 56 |
+
+On the two scoring seeds, which the selection never saw, the lowest transition is at 0.966 and 0.951 and the mean is 0.994 and 0.993. What each step is:
+
+- **Motions chosen by trials.** `scripts/plan_trackable.py` plans alternatives for each transition (other windings, 2.5 and 4 s, perturbed initial guesses: 526 verified candidates). `scripts/select_by_trials.py` scores every candidate in 200 trials and keeps the best. An indicator computed from the tracker's gains, which picked a 99% motion in the earlier one-transition study, was not enough across all transitions.
+- **A tracker that estimates joint damping** (`npend.control.adaptive`, `--tracker adaptive`). The motions throw the light last link fast, and a plant whose joint damping is half or twice nominal (the range `full` draws from) leaves the reference early. The Kalman filter gets one more state per joint, the log of its damping relative to nominal, and the feedback gets a term in that estimate. Same encoder readings, nothing else.
+- **A tighter hold.** Targets with the last link up used most of the 5 degree band while holding. The gain that holds the target now uses an angle scale of 0.01 rad (hold-only at 011: 0.760 to 0.980 of 200 trials). The cart travels further for it.
+- **Routes** (`npend.planner.route`, `scripts/score_routes.py`). A transition whose best direct motion is unreliable is done as a chain of reliable ones, joined into one reference with 0.5 s at rest at each waypoint: 101 to 111 (best direct motion 0.19) becomes 101 to 000 to 111 (0.995). 20 routes have two legs and 3 have three; the longest takes 10 s.
+
+    ./dev python scripts/score_routes.py --n 3 --grade lab --joint-friction 0.02 --library-root data/references_jf0.02_selected_adaptive --tracker adaptive --trials 1000 --seed 1 --out out/score_routes_s1.jsonl
+
+Limits, beyond those of the section above: a route passes through other configurations and takes up to 10 s, and whether that counts as the transition is the project owner's decision (without routes, 37 of 56 direct motions reach 95% on the selection seed). The cart is not judged and travels up to 0.92 m from the centre of a 1 m half-track during the hold; a cart criterion and chained runs would lower the rates by an unmeasured amount. Seed 1 was also used to choose the hold scale; seed 11 was used for nothing else. Only this variant and grade were done. None of the four steps is a new method.
+
 ### Design B: a heavier last link
 
 Design B is a second hardware variant: ordinary joints at 0.3 times the default joint friction (3e-4 N m per joint) with a 0.3 kg point mass at the far end of the last link (`DESIGN_B` in `src/npend/params.py`, `--joint-friction 0.3 --last-tip-mass 0.3` on the scripts, references in `data/references_jf0.3_tip0.3`). The tip mass and the friction value are design choices from a simulation study (the hold-only `mass-study.md`), not measured hardware. Its planning is partial: one and two links are planned on every grade, three links on `lab` for 51 of 56 transitions (and the 8 holds), three links on `mid` for 000 to 111 only, three links on `hobby` for nothing (one attempt at 000 to 111 was stopped unfinished).
@@ -212,6 +250,20 @@ Measured with the committed controller, no Tunable changed, three links `lab`, `
 | 010 to 101 | 0.995 / 0.995 | 0.370 / not measured |
 
 On `mid`, 000 to 111 reaches 0.095 (`full`, 200 trials, seed 1), against 0.200 for the low-friction variant (seed 0). All three `lab` transitions succeed on the nominal plant (one deterministic run each). Neither variant is simply better: design B is far worse on 000 to 111, where the parameter spread (0.375) and the pushes (0.540) each break it on their own (single-effect levels, seed 1), and far better on 010 to 101. Why is not established, and the references for the two variants are different planned motions, so the comparison mixes the rig with the motion. Design, planning, single-effect levels, cart statistics, raw lines and what is not established: `docs/reports/stage-3a/design-b.md`.
+
+## Learned controller: a plain PPO baseline
+
+Full account: [docs/reports/method-search/ppo-baseline.md](docs/reports/method-search/ppo-baseline.md). This is the comparison number for the search for a method that needs fewer samples, not a tuned result.
+
+    ./dev python scripts/train_ppo.py --n 3 --grade lab --joint-friction 0.02 --library-root data/references_jf0.02_selected_adaptive --start 000 --target 111 --iterations 1500 --out out/ppo/n3_000_111
+    ./dev python scripts/score_policy.py --run out/ppo/n3_000_111 --iteration 1500 --trials 1000 --seed 11
+
+`npend.rl` trains one network per transition with PPO on 4,096 simulated rigs at once, each with its own `full`-realism hardware draw. The network sees encoder-reading errors against the reference over the last three steps, its last two actions and the reference; every 5 ms it outputs a correction that is added to the reference force. It is scored with the trackers' own trials. Training on the GPU takes about 25 minutes for 273 hours of simulated plant time.
+
+- Three links, 000 to 111, `lab`, joint friction 0.02: the first evaluation (200 trials) at 0.95 or above comes after 182 plant hours with one training seed and 218 with another. The first seed's final policy scores 0.991 and 0.986 of 1,000 trials on two fresh seeds. The damping-estimating tracker scores 0.995 on the same reference with no training.
+- One link, `mid`, 0 to 1: 1.000 of 200 trials after 9 plant hours.
+- Three links, 101 to 111: the direct motion (which the classical trackers follow in 0.19 of trials) is not learned at all in 273 plant hours, even on the nominal plant. The route 101 to 000 to 111 (classical: 0.995) starts to be learned late, 0.235 of 200 trials at 255 hours, and is not at the bar by 273. Routes make the model-based tracker reliable; they do not make learning cheap.
+- Not established: more than two training seeds, other transitions, one network for all transitions, any tuning of the recipe, a comparison with published learned controllers.
 
 ## Known limits of the model
 
