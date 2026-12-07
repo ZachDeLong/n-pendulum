@@ -36,6 +36,17 @@ On a fresh seed (11) at 1,000 trials the corrected tracker scores 0.895 with the
 - The idea survives its drop criterion. What the probe shows beyond it: at 4 plant hours the corrected tracker is at 0.880 where learning from scratch is at 0.165, and the from-scratch learner has not caught up by 20 hours (0.745). What it does not show: reaching the 0.95 bar. The corrected tracker levels off between 0.80 and 0.92 and its failures are still mostly during the motion, so on this motion the route through all-down (0.991 with no training) is still better than the learned correction.
 - Not established: more than one seed; any other motion; whether the plateau comes from the correction's limit (0.3 of the force limit), from what the policy sees, or from the learner's instability, which the baseline shows too; whether seeding the policy with the tracker's gains would avoid the early dip.
 
+**Two more training seeds of each** (added the same day):
+
+| plant hours | 2 | 4 | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| correction on the tracker, seed 1 | 0.725 | 0.815 | 0.700 | 0.765 | 0.795 | 0.770 | 0.735 | 0.785 | 0.715 | 0.910 |
+| correction on the tracker, seed 2 | 0.605 | 0.880 | 0.785 | 0.820 | 0.855 | 0.900 | 0.900 | 0.875 | 0.805 | 0.835 |
+| from scratch, seed 1 | 0.000 | 0.340 | 0.425 | 0.335 | 0.600 | 0.665 | 0.595 | 0.790 | 0.855 | 0.655 |
+| from scratch, seed 2 | 0.000 | 0.010 | 0.070 | 0.250 | 0.550 | 0.485 | 0.470 | 0.670 | 0.605 | 0.480 |
+
+Over the three seeds: the corrected tracker is above the tracker alone (0.62) at every evaluation from 4 hours on, between 0.70 and 0.92, and above the from-scratch learner at 28 of the 30 evaluations (both exceptions are seed 1, at 16 and 18 hours). The dip below the tracker at 2 hours happens in one seed of three. No run of either kind reaches 0.95 in 20 hours. So the first result holds: starting from the tracker gives most of its gain within 4 plant hours, and then stops improving well short of the bar.
+
 ## Probe 2: can a learned controller work at the default joint friction, where the model-based tracker fails?
 
 Written 2026-12-07, before any run.
