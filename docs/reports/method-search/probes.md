@@ -154,5 +154,16 @@ Written 2026-12-07, before any run. Zach chose four links as the next direction 
 
 **Drop criterion.** If all-up fails on the nominal plant, or holds in fewer than 0.5 of `full` trials and one bounded pass over the hold's angle scale does not bring it above 0.8, the four-link direction stops here with that answer: the limit would be this rig design, and the next question would be a different fourth link, which is the project owner's call. If it passes, the next step is planning: do the 240 transitions have motions within the limits.
 
-**Result.** (to be filled in)
+**Result** (2026-12-07; classical tracker, 200 trials on seed 1 at `full`, one run on the nominal plant).
 
+| last link | configurations | nominal plant | `full` |
+|---|---|---|---|
+| down | 0000, 0010, 0100, 0110, 1000, 1010, 1100, 1110 | all hold | 1.000 for seven, 0.985 for 0110 |
+| up | 0001, 0011, 0101, 0111, 1001, 1011, 1101, 1111 | all hold, 1.8 to 4.9 degrees off for the seven that are not all-up | 0.280, 0.070, 0.220, 0.015, 0.375, 0.090, 0.335, 0.045 |
+
+- The first prediction held (the nominal plant holds all 16) and the second did not: all-up holds in 0.045 of `full` trials, not 0.8. Every configuration with the last link up fails and every one with it down holds. The pattern is as predicted, the size is not.
+- The bounded pass over the hold's angle scale does not help: all-up scores 0.040, 0.040 and 0.030 at scales 0.005, 0.003 and 0.02 (committed: 0.01).
+- Which effect breaks it, all-up, one effect at a time on the nominal plant: the pushes alone leave 0.140 (111 plant failures); encoder offsets alone 0.745; parameter spread and friction draws alone 1.000, but those two say little, because without a disturbance the plant sits exactly on the equilibrium. So the four-link all-up hold does not recover from the pushes that three links shrug off (a 20 ms push of up to 5% of the force limit on the cart, or 5% of a link's gravity torque on a joint, every 2 s on average).
+- Joint friction is part of it and not all: at joint friction 0 and 0.005, all-up holds in 0.205 and 0.225.
+- A weight at the end of the last link is not a fix: all-up scores 0.235, 0.185, 0.120 and 0.055 with 20, 50, 100 and 300 g, against 0.045 with none. A small weight helps 0001 much more (0.280 to 0.815 with 20 g).
+- **The drop criterion is met.** With this rig design and this tracker, four links cannot be held with the last link up under the project's disturbances, so the four-link direction stops at its first step with that answer. What would reopen it is a decision that is the project owner's: a different fourth link or link proportions, smaller pushes, or a hold controller of another kind. Only one family of linear hold designs was tried, as for the default-friction finding on three links.

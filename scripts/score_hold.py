@@ -8,7 +8,8 @@ For each configuration (all 2^n, or those given with --configs) the reference is
 it with zero force; the tracker of --tracker is designed for it and the trial is the usual one:
 2 s to settle, then every link within 5 degrees for 10 s and no plant failure.  One run on the
 nominal plant and --trials runs at `full` realism per configuration.  One JSON line per
-configuration is appended to --out; configurations already there are skipped.
+configuration is appended to --out; configurations already there are skipped.  --hold-angle
+replaces `npend.control.lqg.Q_ANGLE_HOLD` for this run (a probe's knob; the run's settings record it).
 """
 
 import os
@@ -45,7 +46,11 @@ def _task(job):
     from npend.dynamics import equilibrium
     from npend.planner.library import Reference
 
+    from npend.control import lqg
+
     _, spec, config = job
+    if spec["hold_angle"] is not None:
+        lqg.Q_ANGLE_HOLD = spec["hold_angle"]
     n, grade, jf, tip = spec["n"], spec["grade"], spec["joint_friction"], spec["last_tip_mass"]
     t0 = time.perf_counter()
     line = dict(config=_name(config), **spec["line"])
@@ -77,12 +82,16 @@ def main():
     ap.add_argument("--trials", type=int, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--configs", nargs="+", default=None, help="e.g. 1111 0101 (default: all)")
+    ap.add_argument("--hold-angle", type=float, default=None, help="rad: Q_ANGLE_HOLD for this run")
     ap.add_argument("--workers", type=int, default=MAX_WORKERS, help=f"at most {MAX_WORKERS} (default)")
     ap.add_argument("--out", required=True, help="JSON lines file, appended to")
     args = ap.parse_args()
     if not 1 <= args.workers <= MAX_WORKERS:
         ap.error(f"--workers must be 1 to {MAX_WORKERS}")
     n = args.n
+    if args.hold_angle is not None:
+        from npend.control import lqg
+        lqg.Q_ANGLE_HOLD = args.hold_angle
     names = [format(i, f"0{n}b") for i in range(2 ** n)] if args.configs is None else args.configs
     if any(len(c) != n or set(c) - {"0", "1"} for c in names):
         ap.error(f"--configs must be {n} digits of 0 and 1 each")
@@ -102,7 +111,7 @@ def main():
     print(f"n={n} {args.grade} jf {args.joint_friction:g} tip {args.last_tip_mass:g} tracker {args.tracker}: "
           f"{len(names)} configurations, {len(done)} in {args.out}, {len(todo)} to run, {args.trials} trials, seed "
           f"{args.seed}", flush=True)
-    spec = dict(settings, line=settings)
+    spec = dict(settings, line=settings, hold_angle=args.hold_angle)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     t0 = time.perf_counter()
     with contextlib.ExitStack() as stack:
