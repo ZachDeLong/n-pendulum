@@ -85,5 +85,18 @@ Written 2026-12-07, before any run.
 
 **What each outcome means.** If (a) or (c) reaches 0.95 at two or more evaluations and (b) does not: the limit is information, and the direction is identifying the hardware (before or during the motion), learned or model-based. If (b) alone gets there: the limit is authority and the method is the plain correction with a wider range. If none does: the limit is the learner or the motion itself (some rigs in the spread may not be able to follow this motion at all), and for such motions routes remain the answer; the correction idea is then kept only as a way to start learning from the tracker's level, not as a way to reach the bar.
 
-**Result.** (to be filled in)
+**Result** (2026-12-07, one training seed each; 200 trials on seed 1 at each evaluation).
 
+The model-based trackers on this motion, no learning, 1,000 trials on seed 11 (200 on seed 1): classical 0.515 (0.490), damping-estimating 0.587 (0.620), given the true joint damping (`known`) 0.670 (0.680).
+
+| plant hours | 2 | 4 | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| probe 1 for comparison (three seeds, range) | 0.26-0.73 | 0.82-0.88 | 0.70-0.86 | 0.77-0.82 | 0.80-0.92 | 0.77-0.90 | 0.74-0.90 | 0.79-0.88 | 0.72-0.83 | 0.84-0.91 |
+| (a) sees the drawn hardware | 0.070 | 0.685 | 0.805 | 0.600 | 0.765 | 0.620 | 0.670 | 0.600 | 0.630 | 0.600 |
+| (b) full force range | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.030 | 0.055 | 0.580 | 0.265 | 0.720 |
+| (c) both | 0.000 | 0.000 | 0.000 | 0.000 | 0.015 | 0.020 | 0.150 | 0.085 | 0.170 | 0.170 |
+
+- No variant reaches 0.95 at any evaluation, and none beats probe 1. The prediction that information was the limit was wrong: the policy that sees every drawn parameter does worse than the one that does not (0.60 to 0.81 against 0.70 to 0.92), and the model-based tracker given the true damping reaches only 0.67.
+- A wider correction is worse, not better: with the whole force range the learner first destroys the tracker's performance (0.000 for 10 to 12 plant hours) and has only partly recovered by 20. The small range is what made probe 1 start from the tracker's level.
+- By what was written beforehand, this is the third outcome: the limit is the learner or the motion, not information or authority. For motions like this one, routes remain the answer (100->000->111: 0.991 with no training), and the correction on the tracker is kept only as a way to start learning from the tracker's level, not as a way to reach the bar.
+- Not established: whether some rigs in the spread cannot follow this motion at all (a per-trial analysis of which draws fail under every controller was not made); more than one seed per variant; why seeing the hardware hurts (more inputs for the same learner and budget is one plain possibility).
