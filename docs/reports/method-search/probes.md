@@ -63,5 +63,10 @@ Written 2026-12-07, before any run.
 
 **Drop criterion.** If neither run reaches 0.2 at any evaluation, the idea that a standard learned controller removes the low-friction requirement at this budget is dropped, and the requirement stays a property of the rig as far as this project knows. If (a) passes 0.5, the next step is more seeds and the other transitions at default friction, since that would change what hardware the project needs.
 
-**Result.** (to be filled in)
+**Result** (2026-12-07, one training seed each). Both runs score 0.000 of 200 trials at all ten evaluations, 2 to 20 plant hours.
+
+- (a) From scratch: every trial ends in a plant failure, 110 to 177 of 200 during the reference and nearly all the rest within 2 s after it; at most 14 trials get as far as the hold window before failing. The training reward stays at 0.76 to 0.85 without a trend.
+- (b) Correction on the tracker: the same, with more of the failures just after the reference (102 to 166 of 200), which is where the tracker alone falls.
+- Prediction (a) was wrong and prediction (b) was right. The drop criterion is met: neither run reaches 0.2 at any evaluation, so the idea that a standard learned controller removes the low-friction requirement at this budget is dropped. As far as this project knows, the requirement is a property of the rig, not only of the linear controller.
+- Limits of that conclusion: one seed, 20 plant hours, one transition (the swing-up, with a reference planned for the default friction), the reward and observations of the baseline. On the low-friction variant the same learner needed 6 to 12 hours, so the budget was not short by its own standard. It does not show that no controller can do it: a hold-only task, a longer budget, or a reward that tolerates a small limit cycle were not tried.
 
