@@ -257,5 +257,23 @@ Written 2026-12-07, before the run.
 
 **What each outcome means.** 52 or more: identify-then-plan alone does on `lab` what the four-part pipeline did, and the simpler pipeline is the one to carry forward (chains, a second seed, four links). Fewer than 40: on `lab` the remaining failures are not about the rig's constants, and the selection and routes keep their place.
 
-**Result.** (to be filled in)
+**Result** (2026-12-08; 60 trials per transition, 3,360 in all).
 
+- **55 of the 56 transitions pass** and 3,334 of the 3,360 trials succeed (0.992). With the nominal plan on the same trials, 19 pass and 0.658 of trials succeed. The prediction (at least 52) held. Every replanned motion verified against its fitted rig.
+- The one that does not pass is 001->011: 39 of 60, all 21 failures plant failures. It is the same transition that fails on `mid` (42 of 60), so it is this stored motion, not the grade. The other six transitions into 011 pass at 59 or 60, each losing at most one trial to the band.
+- So on `lab`, identification alone does what took trial-selected motions, the damping-estimating tracker and routes: 55 of 56 against their 56 of 56 (at 1,000 trials), with the planner's cheapest motions and the first tracker. One transition still needs another motion or a route.
+
+Successes of 60, identified then planned, with the nominal plan's successes in brackets:
+
+| from \ to | 000 | 001 | 010 | 011 | 100 | 101 | 110 | 111 |
+|---|---|---|---|---|---|---|---|---|
+| 000 |  | 60 (32) | 60 (30) | 59 (0) | 60 (60) | 60 (10) | 60 (17) | 60 (52) |
+| 001 | 60 (60) |  | 60 (31) | 39 (2) | 60 (39) | 60 (25) | 60 (40) | 60 (31) |
+| 010 | 60 (23) | 60 (7) |  | 59 (26) | 60 (60) | 60 (23) | 60 (60) | 60 (21) |
+| 011 | 60 (30) | 60 (26) | 60 (60) |  | 60 (60) | 60 (56) | 60 (60) | 60 (36) |
+| 100 | 60 (38) | 60 (51) | 60 (57) | 59 (26) |  | 60 (27) | 60 (34) | 60 (11) |
+| 101 | 60 (37) | 60 (47) | 60 (60) | 59 (23) | 60 (60) |  | 60 (53) | 60 (3) |
+| 110 | 60 (58) | 60 (37) | 60 (60) | 60 (56) | 60 (60) | 60 (57) |  | 60 (11) |
+| 111 | 60 (60) | 60 (59) | 60 (60) | 59 (37) | 60 (60) | 60 (33) | 60 (60) |  |
+
+- Not established: 1,000 trials per transition and a second seed, as the four-part pipeline has; chains; a fix for 001->011 (its trial-selected motion or its route through 000 are the obvious candidates); the default joint friction; four links.
