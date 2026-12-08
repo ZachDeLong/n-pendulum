@@ -223,5 +223,24 @@ Written 2026-12-07, before the run.
 
 **Drop criterion.** If fewer than 40 pass, identification does not replace selection and routes, and the two would have to be combined. If 50 or more pass, the next steps are chains and the same test on `lab`, and the method is the project's main result.
 
-**Result.** (to be filled in)
+**Result** (2026-12-07; 60 trials per transition, 3,360 in all).
 
+- **54 of the 56 transitions pass** (57 of 60 or more), and 3,323 of the 3,360 trials succeed (0.989). With the nominal plan on the same trials, 8 of the 56 pass and 0.417 of trials succeed. The prediction (at least 50) held.
+- The two that do not pass both end at 011: 001->011 at 42 of 60 (18 plant failures) and 101->011 at 54 of 60 (6 replanned motions did not verify against their own fitted rig, counted as failures). The other five transitions into 011 pass at 57 to 59.
+- Of the 37 failed trials, 18 are plant failures (all in 001->011), 5 are band failures and 14 are motions whose replanning did not verify.
+- This used the planner's cheapest stored motion for every transition, the first tracker with its committed gains, no trial selection, no damping estimator and no routes, on hardware one grade below what those three were needed for. On `lab` the same stored motions with the same tracker passed 17 of 56.
+
+Successes of 60, identified then planned, with the nominal plan's successes in brackets:
+
+| from \ to | 000 | 001 | 010 | 011 | 100 | 101 | 110 | 111 |
+|---|---|---|---|---|---|---|---|---|
+| 000 |  | 60 (25) | 60 (21) | 59 (1) | 60 (24) | 60 (5) | 60 (6) | 60 (20) |
+| 001 | 60 (60) |  | 60 (32) | 42 (0) | 59 (39) | 59 (4) | 60 (5) | 60 (1) |
+| 010 | 60 (23) | 60 (0) |  | 59 (18) | 60 (60) | 60 (31) | 60 (59) | 60 (9) |
+| 011 | 60 (17) | 60 (13) | 60 (60) |  | 60 (49) | 60 (20) | 60 (20) | 60 (14) |
+| 100 | 59 (49) | 60 (10) | 60 (37) | 59 (6) |  | 60 (14) | 60 (14) | 60 (2) |
+| 101 | 60 (13) | 59 (13) | 60 (33) | 54 (7) | 60 (60) |  | 60 (21) | 59 (0) |
+| 110 | 60 (37) | 60 (11) | 60 (60) | 57 (36) | 60 (42) | 60 (19) |  | 60 (6) |
+| 111 | 60 (57) | 60 (35) | 60 (52) | 59 (23) | 60 (36) | 60 (11) | 59 (60) |  |
+
+- Not established: chains; a second seed for all 56 (the swing-up has one); `lab` and `hobby`; whether the two failing transitions need another motion, a route, or the hold fix; the default joint friction; four links; how short the calibration can be. The 60 rigs were each identified once and the fit reused across transitions, as a real rig would do.
