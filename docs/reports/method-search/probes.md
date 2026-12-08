@@ -399,3 +399,17 @@ Written 2026-12-08, before the run.
 - The plant failures are the same rigs in both transitions (33, 35, 47 and 56 of the 60; none of them failed with the committed hold in 010->011). So the stronger gain is unstable on particular rigs, which the pushes-only exploration on the nominal plant could not show.
 - With probes 5 and 11 this is the third hold knob that trades failures in the band for plant failures. The hold at 011 on `mid` stays where probe 10 left it: about a degree inside the band, set by the push size against the 5 degree rule. The knob stays in the code at 1.0 (no effect).
 
+## Probe 13: a second seed for all 56 on `lab`
+
+Written 2026-12-08, before the run.
+
+**The doubt.** Probe 8's 55 of 56 on `lab` is one seed. On `mid` the second seed took 54 down to 51, all of it in the hold at 011. On `lab` that hold has more room (95th percentile of the hold error 4.3 degrees against 5.0 on `mid`). Does 55 of 56 stand?
+
+**Setup.** As probe 8 with seed 11: `lab`, joint friction 0.02, the stored motions, 60 new rigs each identified once from a 10 s calibration run, every motion planned again for the fitted rig, the classical tracker with the committed gains, direct motions only, from rest, pass at 57 of 60.
+
+**Prediction.** At least 54 of 56 pass and at least 0.985 of the 3,360 trials succeed; 001->011 fails again; any other failure ends at 011.
+
+**What each outcome means.** If it holds: on `lab` the result is the method's, with the one stored motion as its known failure. If three or more fail, or failures appear at other targets: the `lab` claim is cut back to what both seeds support, as was done for `mid`.
+
+**Result.** (to be filled in)
+
