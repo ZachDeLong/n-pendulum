@@ -292,5 +292,29 @@ Written 2026-12-08, before the run.
 
 **What each outcome means.** At 0.97 or above the simpler pipeline meets the design's chained requirement as far as 1,200 transitions can show, and what remains is scale (1,000 trials, more seeds). Below 0.9, starting a rig-specific plan from a cart that is off-centre and moving is a problem the from-rest runs did not show.
 
-**Result.** (to be filled in)
+**Result** (2026-12-08; 60 rigs per grade, seed 1).
 
+| grade | attempted transitions that succeeded | rigs finishing all 20 | steps 1-5 | 6-10 | 11-15 | 16-20 |
+|---|---|---|---|---|---|---|
+| `mid` | 1,048 of 1,062 (0.987) | 46 of 60 | 0.990 | 0.982 | 0.988 | 0.987 |
+| `lab` | 1,182 of 1,183 (0.999) | 59 of 60 | 0.997 | 1.000 | 1.000 | 1.000 |
+
+- The prediction held on both grades: above 0.97, and no decline along the chain. All 56 transitions were attempted on each grade.
+- `mid`, the 14 failures: 7 end outside the 5 degree band (hold errors 5.2 to 7.6 degrees), 3 are plant failures, and in 4 the replanned motion did not verify against the fitted rig (not attempted, counted as failures). Those 4 are the same rig and transition pairs whose replanned motion did not verify from rest in probe 7 (14 of its 3,360 did not), so they belong to the replanning step, not to chaining. Two of the three plant failures started with the cart more than 0.4 m from the centre, the furthest starts in the run.
+- `lab`, the one failure: 010->011, 6.6 degrees in the hold.
+- Transitions into 011 are again over-represented among the `mid` failures (6 of 14), including one each of the two routes through 000.
+- Not established: per-transition rates inside chains (about 20 attempts each); a second seed; 1,000 trials from rest; the default joint friction; four links.
+
+## Probe 10: a second seed for all 56 on `mid`
+
+Written 2026-12-08, before the run.
+
+**The doubt.** Probe 7's 54 of 56 is one seed: one set of 60 rigs, one set of fits, one set of pushes. The swing-up has a second seed (59 of 60); the other 55 transitions do not. Is 54 of 56 a property of the method or of those 60 rigs?
+
+**Setup.** As probe 7 with seed 11 in place of seed 1: `mid`, joint friction 0.02, the stored motions of `data/references_jf0.02`, each of 60 new rigs identified once from its own 10 s calibration run and the fit reused across transitions, every motion planned again for the fitted rig, the classical tracker with the committed gains, from rest, pass at 57 of 60. Direct motions only; afterwards any transition that fails is run as a route through 000, as was done for seed 1.
+
+**Prediction.** At least 52 of 56 pass directly and at least 0.98 of the 3,360 trials succeed; whatever fails ends at 011; with a route through 000 for the failures, all 56 pass.
+
+**What each outcome means.** 52 or more with failures only into 011: the result is the method's, and the open items are scale (1,000 trials) and the conditions not tried (default joint friction, four links). Fewer than 48, or failures spread over other targets: seed 1's rigs were lucky, and the claim is cut back to what both seeds support.
+
+**Result.** (to be filled in)
