@@ -22,7 +22,10 @@ With --identify SECONDS nothing is given: the rig first does a calibration run o
 (`npend.control.identify`: links hanging, the cart on a sum of sines, encoder readings and commands
 recorded), its constants are fitted to the record, and the motion is planned and the tracker
 designed for the fitted constants.  The trial itself is unchanged.  This is something a rig could
-do; a calibration that drives the cart off the track counts as a failed trial.
+do; a calibration that drives the cart off the track counts as a failed trial.  The fit depends on
+the rig only, not on the transition, so --fits-from FILE takes each trial's fitted multipliers
+(`theta`) from the lines of an earlier --identify run of the same grade, seed and calibration
+length instead of fitting again.
 """
 
 import os
@@ -92,7 +95,11 @@ def _task(job):
             p_i, hw_i = trial_params("full", keys[i], p, hw, uncertainty(grade))
             ref, note, extra = ref0, None, {}
             p_d = p_i                                      # the parameters the planner and tracker are given
-            if fit_fn is not None:
+            if fit_fn is not None and i in spec["fits"]:
+                theta = np.asarray(spec["fits"][i])
+                p_d = ident.with_multipliers(p, jnp.asarray(theta))
+                extra = dict(theta=[float(v) for v in theta], fit_reused=True)
+            elif fit_fn is not None:
                 rec = ident.calibration_run(cfg, p, p_i, hw_i, jax.random.fold_in(keys[i], 1), spec["identify"])
                 if rec.failed:
                     records.append(dict(trial=i, success=False, failed=True, hold_err_deg=None, track_use=None,
@@ -101,6 +108,7 @@ def _task(job):
                 fit = fit_fn(rec)
                 p_d = fit.p
                 extra = dict(fit_cost0=fit.cost0, fit_cost=fit.cost, fit_dropped=fit.dropped,
+                             theta=[float(v) for v in fit.theta],
                              theta_error=[float(v) for v in fit.theta - np.concatenate(
                                  [np.log(np.asarray(getattr(p_i, f) / getattr(p, f))).ravel() for f in ident.FIELDS])])
             if spec["replan"]:
@@ -153,6 +161,7 @@ def main():
     ap.add_argument("--first", type=int, default=None, help="run only the first N trials")
     ap.add_argument("--identify", type=float, default=None,
                     help="s of calibration run: fit the rig's constants from it instead of being given them (implies --replan)")
+    ap.add_argument("--fits-from", default=None, help="JSON lines of an earlier --identify run to take the fits from")
     ap.add_argument("--workers", type=int, default=MAX_WORKERS, help=f"at most {MAX_WORKERS} (default)")
     ap.add_argument("--out", required=True, help="JSON lines file, appended to")
     args = ap.parse_args()
@@ -178,7 +187,19 @@ def main():
     print(f"n={args.n} {args.grade} jf {args.joint_friction:g} {''.join(map(str, args.start))}>"
           f"{''.join(map(str, args.target))}: {args.trials} trials on seed {args.seed}, {len(done)} in {args.out}, "
           f"{len(todo)} to run", flush=True)
-    spec = dict(settings, line=settings)
+    fits = {}
+    if args.fits_from is not None:
+        if args.identify is None:
+            ap.error("--fits-from needs --identify")
+        with open(args.fits_from, encoding="utf-8") as fh:
+            for rec in map(json.loads, filter(str.strip, fh)):
+                same = all(rec.get(k) == settings[k] for k in ("n", "grade", "joint_friction", "last_tip_mass", "trials",
+                                                               "seed", "identify"))
+                if not same:
+                    ap.error(f"{args.fits_from} is from a run on another rig set (grade, seed, trials or calibration)")
+                if "theta" in rec:
+                    fits[rec["trial"]] = rec["theta"]
+    spec = dict(settings, line=settings, fits=fits)
     workers = min(args.workers, max(len(todo), 1))
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     t0 = time.perf_counter()

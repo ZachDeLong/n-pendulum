@@ -211,3 +211,17 @@ Written 2026-12-07, before the scoring run (after a first look at the fit on thr
 - A second TQC seed trained on `mid` also scores 0.000 at every evaluation to 30 plant hours.
 - Literature check (vault note "Identify-then-plan for multi-link pendulums"): the pipeline is standard practice on hardware; what was not found reported is this three-way comparison under one parameter spread on a multi-link cart pendulum, and the finding that the motion, not the tracker, has to fit the rig. Three primary papers could not be opened.
 
+## Probe 7: identify, then plan, on all 56 transitions
+
+Written 2026-12-07, before the run.
+
+**The doubt.** Five transitions on `mid` pass with the planner's cheapest motions once the rig is identified, including one that needed a route on `lab`. Does that hold for all 56, so that identification replaces trial-selected motions, the damping-estimating tracker and routes, on hardware a grade worse than they needed?
+
+**Setup.** Three links, `mid`, joint friction 0.02, every transition between different configurations, the stored motion of `data/references_jf0.02`, the classical tracker, 10 s of calibration per rig (each rig is identified once and its fit reused for every transition, `--fits-from`), the first 60 trials of seed 1, from rest. A transition passes at 57 of 60 or more (0.95).
+
+**Prediction.** At least 50 of the 56 pass. The ones most at risk are those into 011, whose hold was the weakest on `lab`; the hold gain is unchanged here.
+
+**Drop criterion.** If fewer than 40 pass, identification does not replace selection and routes, and the two would have to be combined. If 50 or more pass, the next steps are chains and the same test on `lab`, and the method is the project's main result.
+
+**Result.** (to be filled in)
+
