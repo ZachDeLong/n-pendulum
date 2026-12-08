@@ -332,3 +332,17 @@ Both seeds together, successes of 120 for the transitions into 011 (the bar is 1
 
 - **What both seeds support on `mid`:** the 49 transitions that do not end at 011 pass on both seeds (5,862 of 5,880 trials, 0.997). The seven into 011 succeed in 768 of 840 (0.914); four of them reach 114 of 120 and three do not. Seed 1's "all 56 with two routes" (probe 8's addendum) does not hold on a second seed and is withdrawn for `mid`. `lab` has one seed.
 - Next, if this line is kept: why 011 holds with a 3 degree error on `mid` (16-bit encoders, the 2 ms delay, or the pushes), and whether a hold designed for it closes the margin. The probe-5 result for four links was also a hold failure under pushes.
+
+## Probe 11: is the 011 hold's margin a matter of the hold gain?
+
+Written 2026-12-08, before the run.
+
+**The doubt.** Probe 10 put the remaining failures of identify-then-plan on `mid` in the hold at 011: a median error of 3.0 degrees against the 5 degree band. The same figure on `lab` is 2.9 (95th percentile 4.3 against 5.0 on `mid`), so it belongs to the configuration under pushes more than to the grade. The hold gain has one knob that was set once for `lab` (`Q_ANGLE_HOLD = 0.01` rad). Does another value widen the margin at 011 on `mid`?
+
+**Setup.** `scripts/score_hold.py`: trials that start at rest in 011 (and 111, the next weakest) and must stay within 5 degrees for 10 s after 2 s, `mid`, joint friction 0.02, full realism, the classical tracker with the nominal design, 200 trials on seed 1, for `--hold-angle` 0.02, 0.01 (the committed value), 0.005 and 0.0025.
+
+**Prediction.** At 0.01, 011 holds in 0.92 to 0.97 of trials. A tighter value (0.005 or 0.0025) lifts it to 0.98 or more without lowering 111.
+
+**What each outcome means.** If a value reaches 0.98 at 011 and keeps 111: rerun the transitions into 011 on both seeds with it; the knob is a committed gain, so changing it is recorded as a ruling. If none does: this knob is not the fix, as it was not for four links (probe 5), and the hold needs another design (a weight per link, a disturbance estimate) or smaller pushes, which is the project owner's constant.
+
+**Result.** (to be filled in)
