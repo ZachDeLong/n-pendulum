@@ -345,4 +345,32 @@ Written 2026-12-08, before the run.
 
 **What each outcome means.** If a value reaches 0.98 at 011 and keeps 111: rerun the transitions into 011 on both seeds with it; the knob is a committed gain, so changing it is recorded as a ruling. If none does: this knob is not the fix, as it was not for four links (probe 5), and the hold needs another design (a weight per link, a disturbance estimate) or smaller pushes, which is the project owner's constant.
 
-**Result.** (to be filled in)
+**Result** (2026-12-08; 200 trials per cell, hold only, nominal design).
+
+| `Q_ANGLE_HOLD` | 011: rate (plant / band failures) | 111: rate (plant / band failures) |
+|---|---|---|
+| 0.02 | 0.630 (15 / 59) | 0.950 (1 / 9) |
+| 0.01 (committed) | 0.650 (34 / 36) | 0.935 (7 / 6) |
+| 0.005 | 0.670 (47 / 19) | 0.905 (19 / 0) |
+| 0.0025 | 0.510 (89 / 9) | 0.625 (74 / 1) |
+
+- **Both parts of the prediction were wrong.** At the committed value 011 holds in 0.650 of trials, not 0.92 to 0.97, and no value of the knob comes near 0.98: a tighter hold trades band failures for plant failures (the cart travels further), a looser one the reverse.
+- The 0.65 is with the hold designed for nominal parts. In the transitions of probes 7 and 10, where the tracker is designed for the fitted rig, trials into 011 succeed in 0.91. So at 011 on `mid` the hold design does have to fit the rig, which probe 4's "designing only the tracker for the true constants changes nothing" (measured on the swing-up to 111) did not show.
+- On the nominal `mid` plant with no pushes 011 already holds with a standing error of 0.5 to 1.3 degrees, where 111 holds at 0.0: this configuration has a steady oscillation of its own before any disturbance.
+- This knob is not the fix, as it was not for four links. The hold at 011 on `mid` needs another design or smaller pushes.
+
+**Follow-up, not predicted beforehand: which effect does it** (scratch run, hold only at the committed gain, nominal design, 200 trials, each realism effect added alone to the nominal `mid` plant).
+
+| effect added | 011: rate | 011: hold error, median / 95th pct (deg) | 111: rate | 111: hold error (deg) |
+|---|---|---|---|---|
+| none | 1.000 | 0.9 / 0.9 | 1.000 | 0.0 / 0.0 |
+| pushes | 0.985 | 3.1 / 4.7 | 1.000 | 2.4 / 3.6 |
+| part spread | 0.910 (12 plant failures) | 1.0 / 1.8 | 1.000 | 0.0 / 0.0 |
+| friction spread | 1.000 | 1.3 / 2.1 | 1.000 | 0.0 / 0.0 |
+| encoder offsets | 1.000 | 0.9 / 1.0 | 1.000 | 0.7 / 0.8 |
+| timing jitter | 1.000 | 1.0 / 1.1 | 1.000 | 0.0 / 0.0 |
+| all (`full`) | 0.650 | 3.4 / 7.5 | 0.935 | 2.6 / 4.7 |
+
+- Two causes, and they multiply. **Pushes** alone put the hold error at 011 at 3.1 degrees with a 95th percentile of 4.7, so they use nearly the whole 5 degree band on a perfectly known rig. **Part spread** alone, with 5% parts and a hold designed for nominal ones, makes 12 of 200 rigs fall with nothing disturbing them. Identification removes most of the second (0.65 becomes about 0.91 in the transitions); the first is what is left, and it is set by the push model and the band, both the project owner's.
+- 011 also has a standing error of 0.9 degrees with no realism effect at all (`ideal`), which 111 does not.
+
