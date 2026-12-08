@@ -194,3 +194,20 @@ Written 2026-12-07, before the scoring run (after a first look at the fit on thr
 - The learned baseline on the same grade: TQC, 30 plant hours, 0.000 of 200 trials at all fifteen evaluations (one seed). On `lab` it needed 6 to 12 hours; on `mid`, where the parts vary by 5%, it has not started to work in 30.
 - **By the criterion written beforehand this is a working method for `mid`**: 10 seconds of data per rig and no training, against a standard learner that fails with 30 hours. It uses only what a rig has (encoder readings and its own commands). It is the first positive result of the method search.
 - What it is not, yet. One transition, 60 trials, one seed. The ingredients are standard (identify a model, then optimize a trajectory for it and design a tracker around it); what may be worth reporting is the measured gap on this problem and the finding from probe 4 that the motion, not the tracker, is what has to fit the rig. No literature check has been made for this result. The calibration run is violent (the last link spins through many turns) and was not designed, only made to work. The fit takes about a minute per rig and the replanning a few seconds. Not tried: the other 55 transitions, routes and chains, `lab` (where it might make trial-selected motions and routes unnecessary), the default joint friction, four links, shorter calibration, and a real rig, where the model's form is itself uncertain.
+
+**Confirmation runs** (added the same day; `mid`, joint friction 0.02, 10 s of calibration, 60 trials each, the planner's stored motions and the classical tracker, no trial selection and no routes):
+
+| transition | seed | nominal plan | identified, then planned |
+|---|---|---|---|
+| 000->111 | 1 | 20 of 60 | 60 of 60 |
+| 000->111 | 11 | 10 of 60 | 59 of 60 (one band failure) |
+| 010->101 | 1 | 31 of 60 | 60 of 60 |
+| 000->011 | 1 | 1 of 60 | 59 of 60 (one band failure) |
+| 111->000 | 1 | 57 of 60 | 60 of 60 |
+| 101->111 | 1 | 0 of 60 | 59 of 60 (one replanned motion did not verify) |
+
+- Over the six runs: 357 of 360 (0.992). The result is not specific to the swing-up or to seed 1.
+- 101->111 is the direct motion that on `lab` hardware the trackers followed in 0.19 of trials at best, and that the 56-transition result does through all-down. Here it is followed directly in 59 of 60, on worse hardware, with the planner's cheapest motion. So the hard motions were hard for the same reason as the rest: the motion was planned for a rig that was not the rig. This suggests trial-selected motions, the damping-estimating tracker and routes were all compensating for that one thing; it has not been tested on all 56 transitions or on `lab`.
+- A second TQC seed trained on `mid` also scores 0.000 at every evaluation to 30 plant hours.
+- Literature check (vault note "Identify-then-plan for multi-link pendulums"): the pipeline is standard practice on hardware; what was not found reported is this three-way comparison under one parameter spread on a multi-link cart pendulum, and the finding that the motion, not the tracker, has to fit the rig. Three primary papers could not be opened.
+
