@@ -74,6 +74,9 @@ def _task(job):
     from npend.planner.route import join
 
     _, spec, indices = job
+    from npend.control import lqg
+    for name in ("HOLD_DOWN_ANGLE", "HOLD_DOWN_RATE"):               # a probe's knobs, set in every worker
+        setattr(lqg, name, spec["controller"].get(name, 1.0))
     n, grade, jf, tip = spec["n"], spec["grade"], spec["joint_friction"], spec["last_tip_mass"]
     t0 = time.perf_counter()
     try:
@@ -156,9 +159,14 @@ def main():
     ap.add_argument("--identify", type=float, default=None,
                     help="s of calibration run: fit the rig's constants from it instead of being given them (implies --replan)")
     ap.add_argument("--fits-from", default=None, help="JSON lines of an earlier --identify run to take the fits from")
+    ap.add_argument("--hold-down", type=float, nargs=2, default=None, metavar=("ANGLE", "RATE"),
+                    help="lqg.HOLD_DOWN_ANGLE and HOLD_DOWN_RATE for this run (a probe's knob)")
     ap.add_argument("--workers", type=int, default=MAX_WORKERS, help=f"at most {MAX_WORKERS} (default)")
     ap.add_argument("--out", required=True, help="JSON lines file, appended to")
     args = ap.parse_args()
+    if args.hold_down is not None:
+        from npend.control import lqg
+        lqg.HOLD_DOWN_ANGLE, lqg.HOLD_DOWN_RATE = args.hold_down
     if not 1 <= args.workers <= MAX_WORKERS:
         ap.error(f"--workers must be 1 to {MAX_WORKERS}")
     if args.identify is not None:

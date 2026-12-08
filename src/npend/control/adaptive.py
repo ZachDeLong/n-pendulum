@@ -101,7 +101,8 @@ def design_adaptive(n: int, grade: str, ref: Reference, hw=None, p=None, joints:
     W, V = noise(n, f_max, float(cfg.control_dt), float(hw.cart_res), float(hw.enc_res))
     W = W * w_scale**2
     K_T, L_T, P_T = steady(A_T, B_T, C, Q, R, W, V)
-    K_hold = steady(A_T, B_T, C, cost(n, f_max, hold=True)[0], R, W, V)[0]     # as `design`
+    down = np.cos(np.asarray(z_ref[K, 1:n + 1])) < 0.0
+    K_hold = steady(A_T, B_T, C, cost(n, f_max, hold=True, down=down)[0], R, W, V)[0]     # as `design`
 
     def block(zz, tt):
         M = np.zeros((nz + q, nz + q))

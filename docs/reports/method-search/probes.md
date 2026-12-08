@@ -374,3 +374,19 @@ Written 2026-12-08, before the run.
 - Two causes, and they multiply. **Pushes** alone put the hold error at 011 at 3.1 degrees with a 95th percentile of 4.7, so they use nearly the whole 5 degree band on a perfectly known rig. **Part spread** alone, with 5% parts and a hold designed for nominal ones, makes 12 of 200 rigs fall with nothing disturbing them. Identification removes most of the second (0.65 becomes about 0.91 in the transitions); the first is what is left, and it is set by the push model and the band, both the project owner's.
 - 011 also has a standing error of 0.9 degrees with no realism effect at all (`ideal`), which 111 does not.
 
+## Probe 12: a hold that damps the hanging links
+
+Written 2026-12-08, before the run.
+
+**The doubt.** At 011 the whole hold error is on the first link, the one that hangs: in 200 of 200 hold-only trials under pushes it carries the largest error (median 3.0 degrees; the two upright links 1.7 and 1.0). A hanging link on a low-friction joint swings when pushed and the hold gain, which weights every link alike, lets it ring. Would a hold gain that weights the hanging links' angle and rate more leave enough of the band?
+
+**How the candidate was chosen** (exploration, seed 1, hold only at 011 on `mid`, pushes alone on the nominal plant, 200 trials per setting, 18 settings of the gain's scales). Shared scales (`W_ANGLE_RATE`, `R_FORCE`, `Q_ANGLE_RATE`, `Q_CART`, `Q_CART_RATE`) moved the median between 2.5 and 3.5 degrees and the 95th percentile between 3.7 and 5.7. Scaling only the first link's angle scale by 0.3 and its rate scale by 0.1 gave a median of 2.5 and a 95th percentile of 3.6 (from 3.0 and 4.7), with the motor at its limit in about 7% of ticks. None changes the median much: the first swing after a push is over before feedback can act. What a gain can change is how long the link keeps swinging, so how often two pushes add up.
+
+**Setup.** `npend.control.lqg.HOLD_DOWN_ANGLE = 0.3` and `HOLD_DOWN_RATE = 0.1` for links that hang at the target (`scripts/score_calibrated.py --hold-down 0.3 0.1`; the committed values, 1.0, leave the gain as it was). Identify-then-plan as probes 7 and 10, `mid`, the fits of seeds 1 and 11 reused, 60 trials each: the five transitions into 011 whose failures were in the hold (from 000, 010, 100, 110, 111), and 001 and 101 to 011 as routes through 000.
+
+**Prediction.** Each of the five reaches 114 of 120 over the two seeds (they were at 114, 117, 115, 113, 116); the seven together go from 768 of 840 to at least 800, counting the two routes in place of the direct motions; no more than 5 plant failures in all.
+
+**What each outcome means.** If it holds: the weighting goes on to all 56 transitions on both seeds (it changes the hold wherever a link hangs, which is every target but 111), and to the four-link hold, which failed the same way. If the five do not improve or plant failures appear: the gain found under pushes alone does not survive part spread and friction, and the 011 margin stays a matter of the push size and the band.
+
+**Result.** (to be filled in)
+

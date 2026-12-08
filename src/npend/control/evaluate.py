@@ -122,6 +122,7 @@ def controller_settings(tracker: str) -> dict:
     from npend.control import lqg
     out = {k: getattr(lqg, k) for k in ("Q_CART", "Q_ANGLE", "Q_ANGLE_HOLD", "Q_CART_RATE", "Q_ANGLE_RATE", "Q_FORCE",
                                         "R_FORCE", "W_POS", "W_CART_RATE", "W_ANGLE_RATE", "W_FORCE", "V_FLOOR")}
+    out.update({k: getattr(lqg, k) for k in ("HOLD_DOWN_ANGLE", "HOLD_DOWN_RATE") if getattr(lqg, k) != 1.0})   # a probe's knobs
     if tracker != "classical":
         out.update({k: getattr(adaptive, k) for k in ("SIGMA", "W_THETA", "W_SCALE", "THETA_MAX")})
     return out

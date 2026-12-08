@@ -68,7 +68,8 @@ def design(n: int, grade: str, ref: Reference, hw=None, p=None) -> Design:
     W, V = noise(n, f_max, float(cfg.control_dt), float(hw.cart_res), float(hw.enc_res))
     K_T, L_T, P_T = steady(A_T, B_T, C, Q, R, W, V)
 
-    K_hold = steady(A_T, B_T, C, cost(n, f_max, hold=True)[0], R, W, V)[0]     # the hold has its own angle scale
+    down = np.cos(z_ref[K, 1:n + 1]) < 0.0                                      # links that hang at the target
+    K_hold = steady(A_T, B_T, C, cost(n, f_max, hold=True, down=down)[0], R, W, V)[0]     # the hold has its own scales
 
     K_fb = np.concatenate([lqr_along(As, Bs, Q, R, P_T), K_hold[None]])
     L = kalman_along(As, C, W, V, steady_filter_cov(np.asarray(A_0), C, W, V))

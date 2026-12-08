@@ -36,6 +36,9 @@ Q_ANGLE_HOLD = 0.01    # rad: the angle scale of the gain that holds the target 
 # one link mid 0.51 -> 1.11 deg, 0.98 -> 1.00; one link hobby 2.25 -> 1.30 deg, 0.43 -> 0.49; one link
 # lab 1.64 -> 1.15 deg, 1.00 -> 1.00; two links lab at the default joint friction 00->11 0.00 -> 0.23,
 # 00->01 0.10 -> 0.50; two links lab at joint friction 0.02 00->11 1.00 -> 1.00.
+HOLD_DOWN_ANGLE = 1.0  # multiplier on the hold gain's angle scale for links that hang at the target
+HOLD_DOWN_RATE = 1.0   # the same on their rate scale.  1.0 leaves the hold gain as it was; other values are a
+# probe's knob (probe 12 in docs/reports/method-search/probes.md) and are recorded in a run's settings.
 # process noise per tick, as standard deviations, scaled by sqrt(control_dt / 1e-3)
 W_POS = 1e-6           # m and rad
 W_CART_RATE = 0.01     # m/s
@@ -44,10 +47,17 @@ W_FORCE = 0.02         # fraction of f_max
 V_FLOOR = 1e-5         # m and rad, floor on the measurement standard deviation (resolution / sqrt(12))
 
 
-def cost(n: int, f_max: float, hold: bool = False) -> tuple[np.ndarray, float]:
-    """Diagonal state cost Q (2n+3, 2n+3) and scalar input cost R; `hold`: of the gain that holds the target."""
-    angle = Q_ANGLE_HOLD if hold else Q_ANGLE
-    scales = np.concatenate([[Q_CART], np.full(n, angle), [Q_CART_RATE], np.full(n, Q_ANGLE_RATE), [Q_FORCE * f_max]])
+def cost(n: int, f_max: float, hold: bool = False, down=None) -> tuple[np.ndarray, float]:
+    """Diagonal state cost Q (2n+3, 2n+3) and scalar input cost R; `hold`: of the gain that holds the target.
+    `down` (n booleans, with `hold`): the links that hang at the target, whose scales take HOLD_DOWN_ANGLE and
+    HOLD_DOWN_RATE."""
+    angles = np.full(n, Q_ANGLE_HOLD if hold else Q_ANGLE)
+    rates = np.full(n, Q_ANGLE_RATE)
+    if hold and down is not None:
+        down = np.asarray(down, bool)
+        angles = np.where(down, angles * HOLD_DOWN_ANGLE, angles)
+        rates = np.where(down, rates * HOLD_DOWN_RATE, rates)
+    scales = np.concatenate([[Q_CART], angles, [Q_CART_RATE], rates, [Q_FORCE * f_max]])
     return np.diag(1.0 / scales**2), 1.0 / (R_FORCE * f_max) ** 2
 
 

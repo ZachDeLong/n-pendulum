@@ -53,3 +53,19 @@ def test_cost_and_noise_values():
     assert np.allclose(np.diag(Q), [25, 400, 0.25, 1, 1e-8]) and R == pytest.approx(4.0)
     assert np.allclose(np.sqrt(np.diag(W)), np.array([1e-6, 1e-6, 0.01, 0.05, 0.2]) * np.sqrt(2))
     assert np.allclose(np.sqrt(np.diag(V)), [1e-5, 2 * np.pi / 4096 / np.sqrt(12)])
+
+
+def test_hold_cost_weights_hanging_links_only_when_asked(monkeypatch):
+    from npend.control import lqg
+    Q0, R0 = cost(3, 30.0, hold=True)
+    Q1, R1 = cost(3, 30.0, hold=True, down=[True, False, False])
+    assert np.array_equal(Q0, Q1) and R0 == R1                        # the committed values change nothing
+    monkeypatch.setattr(lqg, "HOLD_DOWN_ANGLE", 0.5)
+    monkeypatch.setattr(lqg, "HOLD_DOWN_RATE", 0.1)
+    Q2, _ = cost(3, 30.0, hold=True, down=[True, False, False])
+    ratio = np.diag(Q2) / np.diag(Q0)
+    want = np.ones(9)
+    want[1], want[5] = 4.0, 100.0                                     # link 1's angle and rate
+    assert np.allclose(ratio, want)
+    assert np.array_equal(cost(3, 30.0, down=[True, False, False])[0], cost(3, 30.0)[0])    # only the hold gain
+
