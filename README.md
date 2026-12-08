@@ -6,14 +6,14 @@ A simulation study of one question: can a controller move an n-link pendulum on 
 
 Everything here is simulation. Nothing has been built or measured on hardware. Last updated 2026-12-07.
 
-**In one paragraph.** A three-link pendulum on a cart can be moved between all eight of its equilibria and held there, in simulation, on `lab`-grade hardware with low-friction joints: every one of the 56 transitions succeeds in at least 95% of randomized trials, from rest and inside chains of 20 transitions in a row. The controller that does it is model-based and needs no training. Standard reinforcement learning reaches the same bar on the swing-up after 6 to 12 hours of simulated plant time (TQC) or about 200 (PPO), and nothing learned has yet beaten the model-based controller on any case. The result depends on joints about 50 times smoother than the project's starting value, and on precisely made hardware unless the rig's constants are known. No new method has come out of this so far; what may be new is listed under "Open".
+**In one paragraph.** A three-link pendulum on a cart can be moved between all eight of its equilibria and held there, in simulation, on `lab`-grade hardware with low-friction joints: every one of the 56 transitions succeeds in at least 95% of randomized trials, from rest and inside chains of 20 transitions in a row. The controller that does it is model-based and needs no training. Standard reinforcement learning reaches the same bar on the swing-up after 6 to 12 hours of simulated plant time (TQC) or about 200 (PPO), and nothing learned has yet beaten the model-based controller on any case. The result depends on joints about 50 times smoother than the project's starting value. It also depended on precisely made hardware, until the last experiment so far: a rig that first shakes its cart for 10 seconds, fits its own constants from the encoder record and plans for them does the three-link swing-up on mid-grade hardware in 60 of 60 trials, where the uncalibrated controller gets a third and a standard learner gets none after 30 hours of training.
 
 | Stage | What it is | State |
 |---|---|---|
 | 1 | Simulator in JAX with a hardware realism layer: friction, motor force limits and lag, command delay, quantized encoders with no velocity signal, random pushes, three hardware grades (`hobby`, `mid`, `lab`) | Done |
 | 2 | Trajectory planner (direct collocation, CasADi and IPOPT): a reference motion for every transition, verified by replay in the simulator | Done |
 | 3 | Model-based tracker following those references from encoder readings, scored over randomized trials, from rest and in chains | Done for three links on `lab` with low-friction joints: 56 of 56 transitions at 95% or above. Not done: other grades, the default joint friction, the cart-at-centre criterion |
-| 4 to 5 | Learned controller | Baselines (PPO, TQC) for one three-link transition, and four probes: three for a learned method (one partial, two negative) and one on calibration (positive, as an oracle) |
+| 4 to 5 | Learned controller | Baselines (PPO, TQC) for one three-link transition, and six probes: three for a learned method (one partial, two negative), calibration (positive: a rig that identifies itself in 10 s works on `mid` hardware), four links (the hold fails) |
 | 6 | Sensitivity sweeps, final report | Not started |
 
 **What works**
@@ -22,6 +22,15 @@ Everything here is simulation. Nothing has been built or measured on hardware. L
 - **What it took**, starting from 17 of 56 with the first tracker and the planner's cheapest motions: choosing each motion by trials among planned alternatives; a tracker that estimates each joint's damping as it goes; a stiffer gain for holding the target; and doing 23 of the transitions as a route through one or two other configurations, mostly all-down. Each is an established technique.
 - **Which planned motion is followed matters more than anything else tried.** For one transition, 113 different valid motions score from 1.5% to 100% with the same tracker, and the planner's cheapest one scores 37%. See [docs/reports/method-search/motion-variety.md](docs/reports/method-search/motion-variety.md).
 - **Finding a motion is not the obstacle; following it is.** Every transition for one, two and three links has a planned motion within the force, speed and track limits on all three grades. See [Trajectory planner](#trajectory-planner).
+
+**Identify, then plan** (the one positive result of the method search)
+
+- The rig hangs at rest, moves its cart along a sum of sines for 10 seconds and records its encoder readings and commands. The simulator's physical parameters are fitted to that record, the motion is planned again for the fitted rig, and the tracker is designed for it. No training.
+- Three-link swing-up on `mid` hardware: 60 of 60 trials, against 20 of 60 without calibration. A standard learner (TQC) trained on `mid` scores 0 of 200 at every evaluation up to 30 plant hours.
+- Why it works: the tracker hardly cares whether it knows the rig (designing only the tracker for the true constants changes nothing), but a motion planned for nominal parts is not a motion of a rig whose parts are 5% off.
+- Limits: one transition, 60 trials, one seed; standard ingredients; no literature check yet; not tried on the other transitions, on `lab`, on four links or on a real rig. Probes 4 and 6 in [docs/reports/method-search/probes.md](docs/reports/method-search/probes.md).
+
+    ./dev python scripts/score_calibrated.py --n 3 --grade mid --joint-friction 0.02 --start 000 --target 111 --trials 120 --first 60 --seed 1 --identify 10 --out out/identified_mid.jsonl
 
 **What learning does here**
 
@@ -32,13 +41,13 @@ Everything here is simulation. Nothing has been built or measured on hardware. L
 **What the result depends on**
 
 - **Low-friction joints.** Every reliable figure is for joint Coulomb friction of 2e-5 N m, an unverified estimate for small open bearings; the project's starting value is 1e-3. At the starting value no controller tried, model-based or learned, holds three links. A heavier last link ("design B") is not a free fix: it helps one transition and ruins another. See [Classical tracker](#classical-tracker) and [Design B](#design-b-a-heavier-last-link).
-- **`lab`-grade hardware, unless the rig is calibrated.** On `mid` and `hobby` (parts within 5% and 10% of nominal, slower and coarser electronics) the three-link swing-up succeeds in about a third of trials and in none. Designing the tracker for each rig's true constants barely changes that. Planning the motion for the rig's true constants as well does: 60 of 60 trials on `mid` and 28 of 60 on `hobby`. That is an oracle, with the constants given exactly; identifying them on a rig is not built. It is the first result here that changes what hardware the project needs.
+- **`lab`-grade hardware, unless the rig calibrates itself.** On `mid` and `hobby` (parts within 5% and 10% of nominal, slower and coarser electronics) the three-link swing-up succeeds in about a third of trials and in none. Designing the tracker for each rig's true constants barely changes that; planning the motion for them does. And the constants do not have to be given: identified from a 10-second calibration run (`npend.control.identify`), they give 60 of 60 on `mid` and 26 of 60 on `hobby`, the same as with the true constants (60 and 28). See "Identify, then plan" below.
 - **The success rule.** The cart is not required to end at the centre, and with the stiffer hold it travels up to 92 cm of a 100 cm half-track. A route passes through other configurations and takes up to 10 s. Whether either is acceptable is the project owner's decision.
 
 **Open**
 
-- No new control method has been found. The four probes are in [docs/reports/method-search/probes.md](docs/reports/method-search/probes.md), each with the prediction and drop criterion written before its run; of the eleven predictions made, five were wrong and one was only partly right.
-- **Calibrate, then plan** is the one direction that passed its test: with a rig's constants known, planning the motion for that rig makes mid-grade hardware work (60 of 60). Building it means identifying the constants from the rig, which is not done.
+- The six probes are in [docs/reports/method-search/probes.md](docs/reports/method-search/probes.md), each with the prediction and drop criterion written before its run; of the thirteen predictions made, five were wrong and one was only partly right.
+- **Identify, then plan** passed on one transition and one grade. Open: the other transitions, chains, `lab`, the default joint friction, four links, how short the calibration can be, and whether the measured gap to a learned controller is worth reporting (a literature check is owed).
 - **Four links, first step: the hold fails.** With a fourth link added by continuing the pattern (0.15 m, 15 g), the tracker holds all 16 equilibria on the nominal plant, and under full realism it holds the 8 with the last link down (98.5 to 100%) and none of the 8 with it up (1.5 to 37.5%; all-up 4.5%). Random pushes alone break it; retuning the hold gain and adding an end weight do not fix it. `scripts/score_hold.py`, probe 5 in the same file. What would reopen it is a rig decision: another fourth link, smaller pushes, or a different kind of hold controller.
 - Possibly new, as far as one pass through the literature can tell: the measured spread of tracking success across many valid motions of one transition; and nothing was found on moving a four-link pendulum between all of its equilibria, which this pipeline has not been tried on (the simulator and tracker now accept four links; there is no four-link planner run yet).
 - A physical triple pendulum doing all its transitions has been published by others (Koo et al., Electronics 2026); this project has no hardware.
@@ -49,7 +58,7 @@ Everything here is simulation. Nothing has been built or measured on hardware. L
 
 | Path | Contents |
 |---|---|
-| `src/npend/` | `params`, `dynamics`, `realism`, `env`, `render` (simulator); `planner/` (stage 2); `control/` (stage 3); `rl/` (PPO, TQC, the tracking and correction environments) |
+| `src/npend/` | `params`, `dynamics`, `realism`, `env`, `render` (simulator); `planner/` (stage 2); `control/` (stage 3, and `identify`: calibration); `rl/` (PPO, TQC, the tracking and correction environments) |
 | `scripts/` | `plan_all.py`, `render_plans.py` (planner); `tracker_ladder.py`, `demo_tracker.py` (tracker); `plan_trackable.py`, `select_by_trials.py`, `score_library.py`, `score_routes.py`, `score_chains.py`, `score_calibrated.py`, `score_hold.py` (motion selection, routes, chained runs, the calibration oracle, hold-only trials); `train_ppo.py`, `train_tqc.py`, `score_policy.py`, `demo_policy.py` (learned baselines); `bench.py`, `demo_freeswing.py` |
 | `data/references*/` | Planned reference libraries and feasibility tables, one folder per hardware variant |
 | `docs/superpowers/` | The design spec and the plan each stage was built from |

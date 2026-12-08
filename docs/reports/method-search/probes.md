@@ -182,5 +182,15 @@ Written 2026-12-07, before the scoring run (after a first look at the fit on thr
 
 **Drop criterion.** If `mid` is below 0.5, identification as built is not accurate enough; the next step would be to measure how much error the plan tolerates by perturbing the oracle, before trying a better experiment. If `mid` is at 0.8 or above, this is a working method for that grade: 10 s of data per rig against the learned baseline's 6 to 12 hours on `lab` (a TQC run on `mid` is started alongside for a like-for-like figure).
 
-**Result.** (to be filled in)
+**Result** (2026-12-07; three-link swing-up 000->111, joint friction 0.02, the first 60 trials of seed 1 per grade).
 
+| grade | nominal motion and design | constants given exactly (probe 4) | constants identified from 10 s of calibration | TQC trained on this grade |
+|---|---|---|---|---|
+| `mid` | 0.333 (20 of 60) | 1.000 (60 of 60) | 1.000 (60 of 60) | 0.000 at every evaluation to 30 plant hours |
+| `hobby` | 0.000 | 0.467 (28 of 60) | 0.433 (26 of 60) | not run |
+
+- Both predictions held. On `mid`, identifying the rig from 10 seconds of encoder data does as well as being told its constants: every replanned motion verified against its fitted model and every trial succeeded (worst hold error 4.98 degrees, median 2.84; track use at most 0.70). On `hobby` it matches the oracle too (26 against 28 of 60; 14 replanned motions did not verify), so what is left there is not the identification.
+- What the fit recovers on `mid`, as root-mean-square error of the log multipliers over the 60 rigs: cart mass and the first two lengths under 0.001; link masses, centres of mass and cart friction 0.003 to 0.009; the last joint's viscous damping 0.003. What it does not: the last link's length (0.031, the size of the spread itself) and the inertias (0.026) stay at nominal, the first joint's viscous damping is rough (0.13) and joint Coulomb friction is not identified at all (0.24 to 0.62). The plan works regardless, so those are not what the swing-up depends on.
+- The learned baseline on the same grade: TQC, 30 plant hours, 0.000 of 200 trials at all fifteen evaluations (one seed). On `lab` it needed 6 to 12 hours; on `mid`, where the parts vary by 5%, it has not started to work in 30.
+- **By the criterion written beforehand this is a working method for `mid`**: 10 seconds of data per rig and no training, against a standard learner that fails with 30 hours. It uses only what a rig has (encoder readings and its own commands). It is the first positive result of the method search.
+- What it is not, yet. One transition, 60 trials, one seed. The ingredients are standard (identify a model, then optimize a trajectory for it and design a tracker around it); what may be worth reporting is the measured gap on this problem and the finding from probe 4 that the motion, not the tracker, is what has to fit the rig. No literature check has been made for this result. The calibration run is violent (the last link spins through many turns) and was not designed, only made to work. The fit takes about a minute per rig and the replanning a few seconds. Not tried: the other 55 transitions, routes and chains, `lab` (where it might make trial-selected motions and routes unnecessary), the default joint friction, four links, shorter calibration, and a real rig, where the model's form is itself uncertain.
