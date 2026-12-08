@@ -439,4 +439,30 @@ Written 2026-12-08, before the run.
 
 **What each outcome means.** The shortest length that passes both becomes the stated plant-data cost, to be confirmed on all 56 before it replaces 10 s in any claim. If nothing shorter than 10 s passes, the cost stays 10 s.
 
+**Result (2026-12-08). Partly wrong: 2 s did not fail.** `out/probe14/`, successes of 60.
+
+| calibration | 000->111 | 101->111 |
+|---|---|---|
+| 10 s (probes 6 and 7) | 60 | 59 |
+| 5 s | 60 | 60 |
+| 3 s | 60 | 60 |
+| 2 s | 60 | 59 (one fall) |
+| none (nominal plan) | 20 | 0 |
+
+Every length passes both transitions, including the shortest the excitation allows. Two seconds of cart motion with the links hanging, most of it fading in or out, is enough for the fit to carry these two motions. By the rule written above, 2 s is the candidate plant-data cost and has to pass all 56 before it replaces 10 s in any claim: probe 15.
+
+Tally: twenty-one predictions, seven wrong, three partly right.
+
+## Probe 15: all 56 on `mid` after a 2 s calibration
+
+Written 2026-12-08, before the run.
+
+**The doubt.** Probe 14 tested two transitions. The 10 s fit carries 54 of 56 on these rigs (probe 7); a 2 s fit is noisier, and the motions with the least margin (into 011, and the long ones) are where that would show.
+
+**Setup.** Probe 7 with one change: `mid`, joint friction 0.02, seed 1, the same 60 rigs, 60 trials, direct motions, the fits from probe 14's 2 s calibration (`out/probe14/s2_000_111.jsonl`).
+
+**Prediction.** At least 52 of 56 pass and at least 0.975 of the 3,360 trials succeed (10 s: 54 and 0.989). The two that fail at 10 s (001->011, 101->011) fail again; every other failure ends at 011.
+
+**What each outcome means.** If it holds with failures only at 011: the calibration can be stated as 2 s, with 10 s as the tested margin. If transitions that do not end at 011 fail: 2 s is too short for the full set, and the next length up (3 s) is the candidate.
+
 **Result.** (to be filled in)
