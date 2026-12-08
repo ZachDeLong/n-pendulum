@@ -244,3 +244,18 @@ Successes of 60, identified then planned, with the nominal plan's successes in b
 | 111 | 60 (57) | 60 (35) | 60 (52) | 59 (23) | 60 (36) | 60 (11) | 59 (60) |  |
 
 - Not established: chains; a second seed for all 56 (the swing-up has one); `lab` and `hobby`; whether the two failing transitions need another motion, a route, or the hold fix; the default joint friction; four links; how short the calibration can be. The 60 rigs were each identified once and the fit reused across transitions, as a real rig would do.
+
+## Probe 8: the same on `lab` hardware
+
+Written 2026-12-07, before the run.
+
+**The doubt.** On `lab` the 56-transition result needed trial-selected motions, the damping-estimating tracker, the tighter hold and routes for 23 transitions. Probe 7 says identification replaces most of that on `mid`. On `lab` the parts are closer to nominal (2%), so identification has less to correct; does it still turn the stored motions (17 of 56 passing) into a pass, without selection or routes?
+
+**Setup.** As probe 7 on `lab`: joint friction 0.02, the stored motions of `data/references_jf0.02`, the classical tracker with the committed gains, 10 s of calibration per rig with the fit reused across transitions, the first 60 trials of seed 1, from rest, pass at 57 of 60.
+
+**Prediction.** At least 52 of 56 pass; transitions into 011 are again the weakest.
+
+**What each outcome means.** 52 or more: identify-then-plan alone does on `lab` what the four-part pipeline did, and the simpler pipeline is the one to carry forward (chains, a second seed, four links). Fewer than 40: on `lab` the remaining failures are not about the rig's constants, and the selection and routes keep their place.
+
+**Result.** (to be filled in)
+
