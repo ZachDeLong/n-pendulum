@@ -399,6 +399,8 @@ Written 2026-12-08, before the run.
 - The plant failures are the same rigs in both transitions (33, 35, 47 and 56 of the 60; none of them failed with the committed hold in 010->011). So the stronger gain is unstable on particular rigs, which the pushes-only exploration on the nominal plant could not show.
 - With probes 5 and 11 this is the third hold knob that trades failures in the band for plant failures. The hold at 011 on `mid` stays where probe 10 left it: about a degree inside the band, set by the push size against the 5 degree rule. The knob stays in the code at 1.0 (no effect).
 
+**Decision (Zach, 2026-12-08).** The 5 degree band stays and applies to a hanging link like any other. Widening it, or exempting the hanging link, to rescue 011 would be changing the rule after seeing the result. So the transitions into 011 on `mid` count as they scored: a limit of the method on that hardware, not an open tuning question.
+
 ## Probe 13: a second seed for all 56 on `lab`
 
 Written 2026-12-08, before the run.
