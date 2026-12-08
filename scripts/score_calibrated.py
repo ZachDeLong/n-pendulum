@@ -26,6 +26,10 @@ do; a calibration that drives the cart off the track counts as a failed trial.  
 the rig only, not on the transition, so --fits-from FILE takes each trial's fitted multipliers
 (`theta`) from the lines of an earlier --identify run of the same grade, seed and calibration
 length instead of fitting again.
+
+--route A B C, in place of --start and --target, does the transition A to C through B: each leg's
+library motion is planned again for the rig (with --replan or --identify) and the legs are joined
+into one reference (`npend.planner.route.join`).
 """
 
 import os
@@ -62,14 +66,12 @@ def _task(job):
     from npend.control.tracker import design, init_state, make_policy
     from npend.env import reset, rollout_reduce
     from npend.params import uncertainty, variant_root
-    import dataclasses
-
     import numpy as np
 
-    from npend.planner.library import Reference, load
+    from npend.planner.library import load
     from npend.planner.model import from_nominal
-    from npend.planner.nlp import MARGIN, Attempt, polish
-    from npend.planner.verify import check, resample
+    from npend.planner.rig import replan
+    from npend.planner.route import join
 
     _, spec, indices = job
     n, grade, jf, tip = spec["n"], spec["grade"], spec["joint_friction"], spec["last_tip_mass"]
@@ -79,13 +81,10 @@ def _task(job):
         root = variant_root(jf, tip) if spec["library_root"] is None else spec["library_root"]
         model = from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip)
         lib = load(n, grade, root, model=model)
-        stored = lib.results[(tuple(spec["start"]), tuple(spec["target"]))]
-        ref0 = lib.reference(tuple(spec["start"]), tuple(spec["target"]))
+        chain = [tuple(c) for c in spec["route"]]
+        ref0 = join([lib.reference(a, b) for a, b in zip(chain, chain[1:])])
         dt = cfg.control_dt
         S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
-
-        def tup(a):
-            return tuple(float(v) for v in a)
 
         fit_fn = (ident.make_identify(cfg, p, hw, uncertainty(grade), spec["identify"])
                   if spec["identify"] is not None else None)
@@ -112,17 +111,11 @@ def _task(job):
                              theta_error=[float(v) for v in fit.theta - np.concatenate(
                                  [np.log(np.asarray(getattr(p_i, f) / getattr(p, f))).ravel() for f in ident.FIELDS])])
             if spec["replan"]:
-                rig = dataclasses.replace(model, m_cart=float(p_d.m_cart), m=tup(p_d.m), l=tup(p_d.l), c=tup(p_d.c),
-                                          J=tup(p_d.J), b_joint=tup(p_d.b_joint), mu_joint=tup(p_d.mu_joint),
-                                          b_cart=float(p_d.b_cart), mu_cart=float(p_d.mu_cart))
-                a = polish(rig, Attempt(True, "stored", 0.0, 0.0, 0, 0.0, stored.knots, MARGIN), time_limit=180.0)
-                note = a.status if not a.ok else ("verified" if check(rig, a.knots).ok else "not verified")
-                if note != "verified":
+                ref, note = replan(model, lib, p_d, chain)
+                if ref is None:
                     records.append(dict(trial=i, success=False, failed=True, hold_err_deg=None, track_use=None,
                                         replan_status=note, **extra, **spec["line"]))
                     continue
-                x, f = resample(a.knots, dt)
-                ref = Reference(ref0.start, ref0.target, ref0.net, x, f, dt)
             K = len(ref.f)
             target = jnp.asarray(ref.x[-1, 1:n + 1], jnp.float64)
             d = design(n, grade, ref, hw=hw, p=p_d)
@@ -136,7 +129,7 @@ def _task(job):
 
             run = jax.jit(lambda s0: rollout_reduce(cfg, p_i, hw_i, s0, policy, init_state(d), K + S + H,
                                                     (jnp.zeros((), bool), jnp.zeros(()), jnp.zeros(())), reduce)[0])
-            failed, hold, peak = (float(v) for v in run(reset(cfg, keys[i], tuple(spec["start"]))))
+            failed, hold, peak = (float(v) for v in run(reset(cfg, keys[i], chain[0])))
             records.append(dict(trial=i, success=bool(not failed and hold <= BAND), failed=bool(failed),
                                 hold_err_deg=float(jnp.degrees(hold)), track_use=peak, replan_status=note, **extra,
                                 **spec["line"]))
@@ -153,8 +146,9 @@ def main():
     ap.add_argument("--joint-friction", type=float, default=1.0)
     ap.add_argument("--last-tip-mass", type=float, default=0.0)
     ap.add_argument("--library-root", default=None, help="default: the variant's stored library")
-    ap.add_argument("--start", type=_config, required=True)
-    ap.add_argument("--target", type=_config, required=True)
+    ap.add_argument("--start", type=_config, default=None)
+    ap.add_argument("--target", type=_config, default=None)
+    ap.add_argument("--route", type=_config, nargs="+", default=None, help="a chain of configurations, e.g. 001 000 011")
     ap.add_argument("--trials", type=int, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--replan", action="store_true", help="also plan the motion again for each trial's parameters")
@@ -169,8 +163,15 @@ def main():
         ap.error(f"--workers must be 1 to {MAX_WORKERS}")
     if args.identify is not None:
         args.replan = True
+    if (args.route is None) == (args.start is None or args.target is None):
+        ap.error("give --start and --target, or --route")
+    route = [args.start, args.target] if args.route is None else args.route
+    if len(route) < 2:
+        ap.error("--route needs at least two configurations")
+    args.start, args.target = route[0], route[-1]
     settings = dict(n=args.n, grade=args.grade, joint_friction=args.joint_friction, last_tip_mass=args.last_tip_mass,
-                    library_root=args.library_root, start=list(args.start), target=list(args.target), trials=args.trials,
+                    library_root=args.library_root, start=list(args.start), target=list(args.target),
+                    route=[list(c) for c in route], trials=args.trials,
                     seed=args.seed, realism="full", replan=args.replan, identify=args.identify,
                     design="true physical parameters" if args.identify is None else "parameters fitted to a calibration run",
                     controller=controller_settings("classical"))
@@ -184,8 +185,8 @@ def main():
                 done[rec["trial"]] = rec
     count = args.trials if args.first is None else min(args.first, args.trials)
     todo = [i for i in range(count) if i not in done]
-    print(f"n={args.n} {args.grade} jf {args.joint_friction:g} {''.join(map(str, args.start))}>"
-          f"{''.join(map(str, args.target))}: {args.trials} trials on seed {args.seed}, {len(done)} in {args.out}, "
+    print(f"n={args.n} {args.grade} jf {args.joint_friction:g} "
+          f"{'>'.join(''.join(map(str, c)) for c in route)}: {args.trials} trials on seed {args.seed}, {len(done)} in {args.out}, "
           f"{len(todo)} to run", flush=True)
     fits = {}
     if args.fits_from is not None:

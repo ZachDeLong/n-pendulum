@@ -277,3 +277,20 @@ Successes of 60, identified then planned, with the nominal plan's successes in b
 | 111 | 60 (60) | 60 (59) | 60 (60) | 59 (37) | 60 (60) | 60 (33) | 60 (60) |  |
 
 - Not established: 1,000 trials per transition and a second seed, as the four-part pipeline has; chains; a fix for 001->011 (its trial-selected motion or its route through 000 are the obvious candidates); the default joint friction; four links.
+
+**The transitions that failed, as routes through all-down** (2026-12-08; `scripts/score_calibrated.py --route`, each leg planned again for the fitted rig, 60 trials): 001->000->011 scores 58 of 60 on `lab` (direct: 39) and 58 of 60 on `mid` (direct: 42); 101->000->011 scores 58 of 60 on `mid` (direct: 54). With those, every transition passes at 57 of 60 or more on both grades: one route on `lab` and two on `mid`, where the four-part pipeline used 23.
+
+## Probe 9: chained runs for a rig that has identified itself
+
+Written 2026-12-08, before the run.
+
+**The doubt.** The design asks that transitions also be reliable inside chains of 20 in a row. The four-part pipeline passes that on `lab` (0.994 to 0.995 of attempted transitions). Does identify-then-plan, with each transition planned for the fitted rig and started from wherever the last one left the plant?
+
+**Setup.** `scripts/score_calibrated_chains.py`: the 60 rigs of the runs above, each identified once from its 10 s calibration; each rig does its own random walk of 20 transitions from all-down; every transition's stored motion is planned again for the fitted rig and the classical tracker designed for it; the two routes above are used (`--via`); the trial rule and the hand-over between transitions are those of `scripts/score_chains.py`. `mid` first, then `lab`. 1,200 transitions at most per grade, so about 21 attempts per transition: enough for the overall rate, not for a per-transition verdict.
+
+**Prediction.** At least 0.97 of attempted transitions succeed on each grade, and no decline along the chain.
+
+**What each outcome means.** At 0.97 or above the simpler pipeline meets the design's chained requirement as far as 1,200 transitions can show, and what remains is scale (1,000 trials, more seeds). Below 0.9, starting a rig-specific plan from a cart that is off-centre and moving is a problem the from-rest runs did not show.
+
+**Result.** (to be filled in)
+
