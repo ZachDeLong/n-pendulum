@@ -413,5 +413,17 @@ Written 2026-12-08, before the run.
 
 **What each outcome means.** If it holds: on `lab` the result is the method's, with the one stored motion as its known failure. If three or more fail, or failures appear at other targets: the `lab` claim is cut back to what both seeds support, as was done for `mid`.
 
-**Result.** (to be filled in)
+**Result (2026-12-08). The prediction held.** `out/id56_lab_s11/`, 60 rigs, 60 trials per transition.
+
+| | seed 1 (probe 8) | seed 11 |
+|---|---|---|
+| transitions passing at 57 of 60 | 55 of 56 | 55 of 56 |
+| trials succeeding | 3,334 of 3,360 (0.992) | 3,339 of 3,360 (0.994) |
+| nominal plan, same trials, passing | 19 | 17 |
+| plant failures / band failures | 21 / 5 | 21 / 0 |
+| failing transition | 001->011, 39 of 60 | 001->011, 41 of 60 |
+
+On seed 11 only three transitions lose a trial at all: 001->011 (19 falls), 010->001 and 100->101 (one fall each). No trial fails the band, so the 011 hold that is marginal on `mid` is not on `lab`. As a route through all-down, 001->000->011 scores 60 of 60 on the same rigs (`out/id_route_lab_s11_001_000_011.jsonl`; 58 of 60 on seed 1). Over both seeds: 6,673 of 6,720 direct trials (0.993), and all 56 transitions pass on both with that one route.
+
+Tally: twenty predictions, seven wrong, two partly right.
 
