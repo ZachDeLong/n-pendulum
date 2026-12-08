@@ -317,4 +317,18 @@ Written 2026-12-08, before the run.
 
 **What each outcome means.** 52 or more with failures only into 011: the result is the method's, and the open items are scale (1,000 trials) and the conditions not tried (default joint friction, four links). Fewer than 48, or failures spread over other targets: seed 1's rigs were lucky, and the claim is cut back to what both seeds support.
 
-**Result.** (to be filled in)
+**Result** (2026-12-08; 60 trials per transition, 3,360 in all).
+
+- **51 of the 56 transitions pass directly** and 3,307 of the 3,360 trials succeed (0.984). With the nominal plan on the same trials 7 pass (mean 0.39). The prediction of at least 52 was wrong by one; 0.98 of trials held; and all five failures end at 011, as predicted.
+- **The routes do not rescue them, so the last part of the prediction was wrong.** 001, 101, 100 and 110 to 000 to 011 score 56, 56, 55 and 56 of 60, every failure in the hold window and none a plant failure. 000 to 011 has no route through 000 and scores 55.
+- **What fails is holding 011 on `mid`, not reaching it.** Over the seven transitions into 011 the largest link error in the 10 s hold has a median of 3.0 degrees and a 95th percentile of 5.0 against the 5 degree band (seed 1: 3.4 and 4.6). Every other target is far inside: medians 0.3 to 1.4 degrees, and 2.4 for 111. So a trial into 011 passes or fails on a margin of about a degree, and seed 1's 59 of 60 on five of those transitions was the favourable side of that. Three rigs of the 60 account for 18 of the 41 failures into 011.
+- **Identification is not the limit there.** 000 to 011 planned and designed for each rig's true constants scores 57 of 60 on the same trials (identified: 55), also losing two trials to the band.
+
+Both seeds together, successes of 120 for the transitions into 011 (the bar is 114):
+
+| from | 000 | 001 | 010 | 100 | 101 | 110 | 111 |
+|---|---|---|---|---|---|---|---|
+| seed 1 + seed 11 | 59 + 55 | 42 + 44 | 59 + 58 | 59 + 56 | 54 + 53 | 57 + 56 | 59 + 57 |
+
+- **What both seeds support on `mid`:** the 49 transitions that do not end at 011 pass on both seeds (5,862 of 5,880 trials, 0.997). The seven into 011 succeed in 768 of 840 (0.914); four of them reach 114 of 120 and three do not. Seed 1's "all 56 with two routes" (probe 8's addendum) does not hold on a second seed and is withdrawn for `mid`. `lab` has one seed.
+- Next, if this line is kept: why 011 holds with a 3 degree error on `mid` (16-bit encoders, the 2 ms delay, or the pushes), and whether a hold designed for it closes the margin. The probe-5 result for four links was also a hold failure under pushes.
