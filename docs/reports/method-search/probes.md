@@ -427,3 +427,16 @@ On seed 11 only three transitions lose a trial at all: 001->011 (19 falls), 010-
 
 Tally: twenty predictions, seven wrong, two partly right.
 
+## Probe 14: how short can the calibration run be?
+
+Written 2026-12-08, before the run.
+
+**The doubt.** Every identify-then-plan result uses a 10 s calibration run. That length was a first guess, never tested. The method's cost in plant data is this number, so it should be measured.
+
+**Setup.** `mid`, joint friction 0.02, seed 1, 60 rigs, 60 trials, direct motions, everything as probe 7 except the calibration length: 5, 3 and 2 s (the cart motion fades in and out over 1 s each, so 2 s is the shortest the excitation allows, and its slowest sine, 0.4 Hz, does not complete a cycle below 2.5 s). Two transitions: the swing-up 000->111 (10 s: 60 of 60; nominal plan 20) and the direct 101->111 (10 s: 59 of 60). Each length identifies its own fits.
+
+**Prediction.** 5 s passes both (57 of 60 or more). 3 s passes the swing-up. 2 s fails at least one of the two.
+
+**What each outcome means.** The shortest length that passes both becomes the stated plant-data cost, to be confirmed on all 56 before it replaces 10 s in any claim. If nothing shorter than 10 s passes, the cost stays 10 s.
+
+**Result.** (to be filled in)
