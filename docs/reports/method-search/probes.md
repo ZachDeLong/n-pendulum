@@ -388,5 +388,14 @@ Written 2026-12-08, before the run.
 
 **What each outcome means.** If it holds: the weighting goes on to all 56 transitions on both seeds (it changes the hold wherever a link hangs, which is every target but 111), and to the four-link hold, which failed the same way. If the five do not improve or plant failures appear: the gain found under pushes alone does not survive part spread and friction, and the 011 margin stays a matter of the push size and the band.
 
-**Result.** (to be filled in)
+**Result** (2026-12-08; stopped after the first two of the fourteen runs, which already decided it).
+
+| seed 11, 60 trials | committed hold | hanging-link weights |
+|---|---|---|
+| 000->011 | 55 (1 plant, 4 band) | 54 (5 plant, 1 band) |
+| 010->011 | 58 (0 plant, 2 band) | 55 (5 plant, 0 band) |
+
+- **The prediction was wrong.** The weighting does what the exploration said for the band (failures in the hold 6 to 1, median hold error 3.0 to 2.5 degrees) and brings 10 plant failures in 120 trials where there was 1, already past the limit of 5 set for all fourteen runs.
+- The plant failures are the same rigs in both transitions (33, 35, 47 and 56 of the 60; none of them failed with the committed hold in 010->011). So the stronger gain is unstable on particular rigs, which the pushes-only exploration on the nominal plant could not show.
+- With probes 5 and 11 this is the third hold knob that trades failures in the band for plant failures. The hold at 011 on `mid` stays where probe 10 left it: about a degree inside the band, set by the push size against the 5 degree rule. The knob stays in the code at 1.0 (no effect).
 
