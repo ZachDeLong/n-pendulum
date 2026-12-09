@@ -481,3 +481,17 @@ The 2 s fit does what the 10 s fit does. The one failure is the stored motion th
 So on these 60 rigs the plant-data cost of the method is 2 s of calibration, the shortest the excitation allows. One seed; the 10 s results on the other seed and on `lab` stand as the tested margin.
 
 Tally: twenty-two predictions, seven wrong, four partly right.
+
+## Probe 16: the 2 s calibration on a second seed
+
+Written 2026-12-08, before the run.
+
+**The doubt.** Probe 15 is one set of 60 rigs. On `mid` the second seed was the harder one at 10 s (51 of 56 against 54, every failure at 011).
+
+**Setup.** Probe 10 with one change: `mid`, joint friction 0.02, seed 11, 60 rigs, 60 trials, direct motions, each rig identified from a 2 s calibration run.
+
+**Prediction.** At least 49 of 56 pass and at least 0.975 of the 3,360 trials succeed (10 s: 51 and 0.984). All 49 transitions that do not end at 011 pass; every failure ends at 011.
+
+**What each outcome means.** If it holds: the method's plant-data cost is stated as 2 s on `mid`, on two seeds. If a transition not ending at 011 fails: 2 s is not enough in general, 3 s is tried on that seed, and 10 s stays the stated cost until a shorter length passes both seeds.
+
+**Result.** (to be filled in)
