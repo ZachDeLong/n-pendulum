@@ -523,4 +523,16 @@ Written 2026-12-09, before the run.
 
 **What each outcome means.** If it holds: all 56 three-link transitions pass on `lab` after 2 s of plant data per rig, one seed. If another transition fails: 10 s stays the stated cost on `lab`.
 
-**Result.** (to be filled in)
+**Result (2026-12-09). The prediction held.** `out/id56_lab_2s/`, the same 60 rigs and trials as probe 8.
+
+| | 10 s (probe 8) | 2 s |
+|---|---|---|
+| transitions passing at 57 of 60 | 55 of 56 | 55 of 56 |
+| trials succeeding | 3,334 of 3,360 (0.992) | 3,335 of 3,360 (0.993) |
+| plant / band failures | 21 / 5 | 21 / 4 |
+| 001->011 direct | 39 of 60 | 40 of 60 |
+| 001->000->011 | 58 of 60 | 58 of 60 |
+
+The two lengths are indistinguishable on `lab`: the same six transitions lose trials, all into 011, within one trial of each other. So all 56 three-link transitions pass on `lab` after 2 s of plant data per rig, 55 directly and one as a two-step route (one seed at 2 s; two seeds at 10 s).
+
+Tally: twenty-four predictions, seven wrong, four partly right.
