@@ -2,6 +2,16 @@
 
 A simulation study of one question: can a controller move an n-link pendulum on a cart (n = 1 to 3) between any two of its equilibria, using only the cart's motion, on hardware you could actually build, and what hardware does that take? A physical rig follows only if the simulation says it is worthwhile. The full design is in [docs/superpowers/specs/2026-12-04-pendulum-controller-design.md](docs/superpowers/specs/2026-12-04-pendulum-controller-design.md).
 
+## The idea in plain words
+
+No two real machines are identical. Parts come out slightly heavier or longer than the drawing says, and with three links those small differences are enough to make a planned motion fail.
+
+The usual machine-learning answer is trial and error: let a controller practice until it learns. Here that took 6 to 12 hours of simulated practice to learn one move on a near-perfect machine, and 30 hours got nothing on a cheaper one.
+
+This project's answer is different. Before anything else, the cart wiggles for 2 seconds while the links hang down. From how they sway, the software works out what this particular machine is really like, then plans its moves for that exact machine. No practice is needed. On a well-built simulated machine all 56 moves between the eight arrangements work, 55 directly and one in two steps. On a cheaper one, the 49 moves that do not end at one arrangement (bottom link hanging, top two up) work, and the seven that do succeed about 9 times in 10.
+
+Measuring a machine and then planning for it is established practice in control engineering. What this project adds is the measurement: 2 seconds is enough for every three-link move, with no training, and where it stops working. All of it is simulation so far.
+
 ## Where the project stands
 
 Everything here is simulation. Nothing has been built or measured on hardware. Last updated 2026-12-08.
