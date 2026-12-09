@@ -13,8 +13,8 @@ Everything here is simulation. Nothing has been built or measured on hardware. L
 | 1 | Simulator in JAX with a hardware realism layer: friction, motor force limits and lag, command delay, quantized encoders with no velocity signal, random pushes, three hardware grades (`hobby`, `mid`, `lab`) | Done |
 | 2 | Trajectory planner (direct collocation, CasADi and IPOPT): a reference motion for every transition, verified by replay in the simulator | Done |
 | 3 | Model-based tracker following those references from encoder readings, scored over randomized trials, from rest and in chains | Done for three links on `lab` with low-friction joints: 56 of 56 transitions at 95% or above. Not done: other grades, the default joint friction, the cart-at-centre criterion |
-| 4 to 5 | Learned controller | Baselines (PPO, TQC) for one three-link transition, and seventeen probes: three for a learned method (one partial, two negative), calibration (positive: a rig that identifies itself in 10 s passes 54 and 51 of 56 transitions on `mid` hardware on two seeds and 55 of 56 on `lab` on two seeds, and 98.7% and 99.9% of transitions inside chains of 20; holding 011 on `mid` is marginal), four links (the hold fails) |
-| 6 | Sensitivity sweeps, final report | Not started |
+| 4 to 5 | Learned controller | **Closed (Zach, 2026-12-09), with identify-then-plan as the result.** Nothing learned matched the model-based controller, which is the design's stop point for these stages; the one- and two-link neural controllers were not run. What was done: baselines (PPO, TQC) for one three-link transition, and seventeen probes: three for a learned method (one partial, two negative), calibration (positive: a rig that identifies itself in 10 s passes 54 and 51 of 56 transitions on `mid` hardware on two seeds and 55 of 56 on `lab` on two seeds, and 98.7% and 99.9% of transitions inside chains of 20; holding 011 on `mid` is marginal), four links (the hold fails) |
+| 6 | Sensitivity sweeps, final report | Next |
 
 **What works**
 

@@ -537,6 +537,8 @@ The two lengths are indistinguishable on `lab`: the same six transitions lose tr
 
 Tally: twenty-four predictions, seven wrong, four partly right.
 
+**Decision (Zach, 2026-12-09).** Stages 4 and 5 are closed with identify-then-plan as their result. The design's stop point for stage 4 asked whether a neural controller could match the classical one; on three links nothing learned did (TQC: 6 to 12 plant hours for the swing-up on `lab`, nothing on `mid`; two learned-method probes negative, one partial), so the one- and two-link neural controllers are not run. Stage 6 (map, sensitivity sweeps, report) is next. Probe 18 below was already running and is finished as planned.
+
 ## Probe 18: chained runs after a 2 s calibration
 
 Written 2026-12-09, before the run.
