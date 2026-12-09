@@ -494,4 +494,19 @@ Written 2026-12-08, before the run.
 
 **What each outcome means.** If it holds: the method's plant-data cost is stated as 2 s on `mid`, on two seeds. If a transition not ending at 011 fails: 2 s is not enough in general, 3 s is tried on that seed, and 10 s stays the stated cost until a shorter length passes both seeds.
 
-**Result.** (to be filled in)
+**Result (2026-12-09). The prediction held.** `out/id56_mid_s11_2s/`, the same 60 rigs and trials as probe 10.
+
+| | 10 s (probe 10) | 2 s |
+|---|---|---|
+| transitions passing at 57 of 60 | 51 of 56 | 52 of 56 |
+| trials succeeding | 3,307 of 3,360 (0.984) | 3,291 of 3,360 (0.979) |
+| the 49 not ending at 011 | 2,928 of 2,940, all pass | 2,928 of 2,940, all pass (lowest 58) |
+| the seven into 011 | 379 of 420 | 363 of 420 |
+| plant / band failures / not replanned | 17 / 28 / 8 | 31 / 28 / 10 |
+| failing | 000, 001, 100, 101, 110 ->011 | 000, 001, 100, 101 ->011 |
+
+Outside 011 the two calibration lengths give the same count to the trial. Into 011 the 2 s fit loses 16 more trials, 14 of them on 001->011 (30 of 60 against 44), the stored motion that fails everywhere; band failures are the same, 28 and 28.
+
+Over both seeds with the 2 s calibration: the 49 transitions not ending at 011 all pass on both (5,855 of 5,880 trials, 0.996; 10 s: 5,862); the seven into 011 succeed in 756 of 840 (0.900; 10 s: 768). So the method's plant-data cost on `mid` is 2 s per rig, on two seeds, with the same limit at 011 as before. Not tested at 2 s: `lab`, chains.
+
+Tally: twenty-three predictions, seven wrong, four partly right.
