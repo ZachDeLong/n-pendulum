@@ -536,3 +536,17 @@ Written 2026-12-09, before the run.
 The two lengths are indistinguishable on `lab`: the same six transitions lose trials, all into 011, within one trial of each other. So all 56 three-link transitions pass on `lab` after 2 s of plant data per rig, 55 directly and one as a two-step route (one seed at 2 s; two seeds at 10 s).
 
 Tally: twenty-four predictions, seven wrong, four partly right.
+
+## Probe 18: chained runs after a 2 s calibration
+
+Written 2026-12-09, before the run.
+
+**The doubt.** The 2 s results are all from rest. Probe 9 showed the 10 s fits hold up over 20 transitions in a row; a noisier fit could show its errors where one motion starts from the end of the last.
+
+**Setup.** Probe 9 with one change: 60 rigs each doing 20 random transitions in a row, seed 1, joint friction 0.02, the fits from the 2 s calibrations (`out/id56_lab_2s/000_111.jsonl`, `out/id56_mid_2s/000_111.jsonl`), the same routes as probe 9 (001->011 through 000 on both grades, 101->011 through 000 on `mid`).
+
+**Prediction.** `lab`: at least 0.995 of attempted transitions succeed and at least 57 of 60 rigs finish all 20 (10 s: 0.999 and 59). `mid`: at least 0.975 and at least 42 rigs (10 s: 0.987 and 46).
+
+**What each outcome means.** If it holds: the 2 s calibration is the stated cost from rest and in chains. If a grade falls short: 2 s is stated for motions from rest only on that grade, and 10 s for chains.
+
+**Result.** (to be filled in)
