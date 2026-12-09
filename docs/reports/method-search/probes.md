@@ -551,4 +551,14 @@ Written 2026-12-09, before the run.
 
 **What each outcome means.** If it holds: the 2 s calibration is the stated cost from rest and in chains. If a grade falls short: 2 s is stated for motions from rest only on that grade, and 10 s for chains.
 
-**Result.** (to be filled in)
+**Result (2026-12-09). The prediction held.** `out/id_chains_lab_2s.jsonl`, `out/id_chains_mid_2s.jsonl`.
+
+| | `lab`, 10 s | `lab`, 2 s | `mid`, 10 s | `mid`, 2 s |
+|---|---|---|---|---|
+| attempted transitions succeeding | 1,182 of 1,183 (0.999) | 1,178 of 1,180 (0.998) | 1,048 of 1,062 (0.987) | 1,038 of 1,055 (0.984) |
+| rigs finishing all 20 | 59 of 60 | 58 of 60 | 46 of 60 | 43 of 60 |
+| plant / band failures / not replanned | 0 / 1 / 0 | 1 / 1 / 0 | 3 / 7 / 4 | 6 / 8 / 3 |
+
+Chains cost the 2 s fit a few transitions per thousand on each grade. Both `lab` failures and 8 of the 17 on `mid` are on transitions into 011. So the 2 s calibration is the stated plant-data cost from rest and in chains, with the same limit at 011 on `mid` as the 10 s calibration has.
+
+Tally: twenty-five predictions, seven wrong, four partly right.
