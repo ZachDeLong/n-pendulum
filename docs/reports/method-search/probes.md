@@ -465,4 +465,19 @@ Written 2026-12-08, before the run.
 
 **What each outcome means.** If it holds with failures only at 011: the calibration can be stated as 2 s, with 10 s as the tested margin. If transitions that do not end at 011 fail: 2 s is too short for the full set, and the next length up (3 s) is the candidate.
 
-**Result.** (to be filled in)
+**Result (2026-12-08). The bars held; one detail was wrong.** `out/id56_mid_2s/`, the same 60 rigs and trials as probe 7.
+
+| | 10 s (probe 7) | 2 s |
+|---|---|---|
+| transitions passing at 57 of 60 | 54 of 56 | 55 of 56 |
+| trials succeeding | 3,323 of 3,360 (0.989) | 3,320 of 3,360 (0.988) |
+| the 49 not ending at 011 | 2,934 of 2,940 | 2,927 of 2,940 |
+| the seven into 011 | 389 of 420 | 393 of 420 |
+| plant / band failures / not replanned | 18 / 5 / 14 | 27 / 2 / 11 |
+| failing | 001->011 (42), 101->011 (54) | 001->011 (37) |
+
+The 2 s fit does what the 10 s fit does. The one failure is the stored motion that fails everywhere (001->011). 101->011, which failed at 10 s because six replans did not verify, passes at 59 here (one unverified replan): which replans verify moves with the fit, so that transition was a near miss, not a fixed failure, and the prediction that it would fail again was wrong. The lowest score outside 011 is 57 of 60 (101->001, three unverified replans).
+
+So on these 60 rigs the plant-data cost of the method is 2 s of calibration, the shortest the excitation allows. One seed; the 10 s results on the other seed and on `lab` stand as the tested margin.
+
+Tally: twenty-two predictions, seven wrong, four partly right.
