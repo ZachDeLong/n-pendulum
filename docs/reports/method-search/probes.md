@@ -510,3 +510,17 @@ Outside 011 the two calibration lengths give the same count to the trial. Into 0
 Over both seeds with the 2 s calibration: the 49 transitions not ending at 011 all pass on both (5,855 of 5,880 trials, 0.996; 10 s: 5,862); the seven into 011 succeed in 756 of 840 (0.900; 10 s: 768). So the method's plant-data cost on `mid` is 2 s per rig, on two seeds, with the same limit at 011 as before. Not tested at 2 s: `lab`, chains.
 
 Tally: twenty-three predictions, seven wrong, four partly right.
+
+## Probe 17: the 2 s calibration on `lab`
+
+Written 2026-12-09, before the run.
+
+**The doubt.** `lab` is the grade where all 56 transitions pass (55 directly and 001->011 as a route, two seeds), but only after a 10 s calibration. `lab` parts vary by 2%, not 5%, so there is less to identify and a shorter run should do; it has not been tried.
+
+**Setup.** Probe 8 with one change: `lab`, joint friction 0.02, seed 1, 60 rigs, 60 trials, direct motions, each rig identified from a 2 s calibration run. Then 001->000->011 as a route with the same fits.
+
+**Prediction.** 55 of 56 pass directly and at least 0.985 of the 3,360 trials succeed (10 s: 55 and 0.992); the one failure is 001->011; its route passes (57 of 60 or more).
+
+**What each outcome means.** If it holds: all 56 three-link transitions pass on `lab` after 2 s of plant data per rig, one seed. If another transition fails: 10 s stays the stated cost on `lab`.
+
+**Result.** (to be filled in)
