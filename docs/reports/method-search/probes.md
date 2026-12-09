@@ -562,3 +562,17 @@ Written 2026-12-09, before the run.
 Chains cost the 2 s fit a few transitions per thousand on each grade. Both `lab` failures and 8 of the 17 on `mid` are on transitions into 011. So the 2 s calibration is the stated plant-data cost from rest and in chains, with the same limit at 011 on `mid` as the 10 s calibration has.
 
 Tally: twenty-five predictions, seven wrong, four partly right.
+
+## Probe 19: the design's bar, 1,000 trials per transition
+
+Written 2026-12-09, before the run. Stages 4 and 5 are closed; this is the first run of stage 6, kept in this log because it tests the same method under the same rule of writing the prediction first.
+
+**The doubt.** The design calls a transition reliable if at least 95% of 1,000 randomized trials succeed. Every identify-then-plan number so far is from 60 trials, where 57 of 60 is a pass and one trial is 1.7 points. The transitions into 011 score 58 or 59 of 60 on `lab`; 60 trials cannot tell 0.97 from 0.94.
+
+**Setup.** `lab`, joint friction 0.02, seed 1, 1,000 rigs (`--trials 1000`, a rig set of its own), each identified from a 2 s calibration run, every motion planned again for the fit, the classical tracker with the committed gains, from rest. All 56 direct motions, and 001->000->011 as a route. Run in three passes (the first 250 trials of every transition, then to 500, then to 1,000) so that a full grid exists after about half a day and the run can be stopped between passes; `out/id56_lab_2s_1000/`.
+
+**Prediction.** At 1,000 trials at least 54 of 56 pass directly at 0.95, 001->011 fails directly and passes as a route, at least 0.985 of all direct trials succeed, and every transition that falls short ends at 011.
+
+**What each outcome means.** If every transition passes directly or as that route: three links meet the design's bar from rest on `lab` with a 2 s calibration and no training (one seed). If others fall short: they are tried as routes through all-down, and what still fails is reported as failing.
+
+**Result.** (to be filled in)
