@@ -601,4 +601,27 @@ Written 2026-12-09, before the run. Probe 19 is still running; this one runs in 
 
 **What each outcome means.** If 0.02 passes both: a calibration that keeps the links within about 12 degrees of hanging is enough on these two, and the next probe is the whole sequence as one unbroken run (calibrate, damp the swing with the hold at all-down, then the transition, with no reset in between), which is what a rig would do. If only 0.05 passes: the same, with a larger swing to damp. If none passes: the method needs the violent motion, and the minutes of settling (or a controller that brings spinning links to rest) are part of what it costs. Either way this is two transitions on one seed and says nothing yet about all 56.
 
-**Result.** (to be filled in)
+**Result (2026-12-09). The prediction was wrong: no gentle amplitude passes both transitions.** Successes of 60, the same 60 rigs in every row:
+
+| Cart amplitude (`TRAVEL`) | Largest link swing in the run | 000->111 | 101->111 |
+|---|---|---|---|
+| 0.3 (probe 14) | 140 to 158 degrees | 60 | 59 |
+| 0.05 | 25 to 30 | 60 | 48 |
+| 0.02 | 10 to 12 | 59 | 29 |
+| 0.005 | 2.0 to 2.5 | 42 | 7 |
+| no calibration | | 20 | 0 |
+
+Every failure is a plant failure, and every motion was replanned on its fit. The swing-up survives down to a 1.5 cm shake and the direct 101->111 does not survive even the 3.75 cm one. Of the three claims in the prediction, one held (0.005 fails 101->111); 0.05 and 0.02 each pass only the swing-up, and 0.005 leaves the swing-up at 42, not 50 or more.
+
+What the fits got wrong, as the median size of the error in the log-multiplier over the 60 rigs (0.01 is about 1%):
+
+| | link masses | lengths of links 1 and 2 | joint damping, links 1/2/3 | cart damping |
+|---|---|---|---|---|
+| 0.3 | 0.006 to 0.007 | 0.001 | 0.10 / 0.04 / 0.01 | 0.008 |
+| 0.05 | 0.009 to 0.011 | 0.004 to 0.005 | 0.27 / 0.12 / 0.04 | 0.021 |
+| 0.02 | 0.012 to 0.016 | 0.008 to 0.009 | 0.33 / 0.19 / 0.07 | 0.060 |
+| 0.005 | 0.017 to 0.021 | 0.017 to 0.020 | 0.30 / 0.37 / 0.28 | 0.171 |
+
+The fitted model matches its own calibration data better at the small amplitudes than at 0.3 (median leftover mismatch 0.004 to 0.007 against 0.010), while its parameters are further from the rig's. So the gentle data does not pin the parameters down, and the reasoning in the prediction ("near hanging the links still show every constant the full motion depends on") was wrong in practice at 2 s. One reading, not tested: close to hanging the motion is nearly linear and depends on fewer combinations of the constants, and it is the large swings that separate them. Some entries are no worse at the small amplitudes because they are poor at every amplitude (the top link's length at 0.032, the dry joint friction at 0.13 to 0.34): the 2 s run does not identify them, and the plans pass at 0.3 without them.
+
+**What it means, by the rule written before the run:** none passes, so the method as built needs the violent calibration, and bringing the links to rest afterwards is part of what it costs. Two things soften that and neither has been measured: the calibration is done once per rig, not once per move (every transition in probes 14 to 19 reuses one fit per rig), so the wait is a one-time cost; and a longer gentle run, other frequencies, or amplitudes between 0.05 and 0.3 were not tried. Two transitions, one seed, `mid` only.
