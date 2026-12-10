@@ -11,6 +11,7 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | light | joint friction 0.02, link weight 1 |  |  |  |  |  |  |  | 58 of 60 (57) |  |  |
 | lm_2 | joint friction 0.04, link weight 2 | 60 of 60 (47) |  |  |  |  |  |  | 58 of 60 (57) | 60 of 60, 100.0% (94.0 to 100.0) | 47 of 60, 78.3% (66.4 to 86.9) |
 | lm_5 | joint friction 0.1, link weight 5 | 59 of 60 (49) |  |  |  |  |  |  | 50 of 60 (49) | 59 of 60, 98.3% (91.1 to 99.7) | 49 of 60, 81.7% (70.1 to 89.4) |
+| push_0.10 | push_scale=0.1 | 36 of 60 (30) | 34 of 60 (29) | 60 of 60 (60) |  |  |  |  |  | 130 of 180, 72.2% (65.3 to 78.2) | 119 of 180, 66.1% (58.9 to 72.6) |
 
 ## Failures by kind
 
@@ -23,3 +24,4 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | light | 60 | 0 | 0 | 1 | 1 | 1 | 1.5 | 10 |
 | lm_2 | 120 | 0 | 1 | 0 | 1 | 14 | 1.1 | 9 |
 | lm_5 | 120 | 0 | 0 | 10 | 1 | 11 | 1.0 | 9 |
+| push_0.10 | 180 | 0 | 0 | 1 | 49 | 11 | 0.4 | 15 |

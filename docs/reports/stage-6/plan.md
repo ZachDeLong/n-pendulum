@@ -151,6 +151,8 @@ The links-only prediction held (no difference). The cart prediction held where t
 
 **Prediction.** At 0.10 the three pooled transitions fall to between 85% and 97% and 000 to 011 falls below 40 of 60. At 0.20 the pooled rate is under 70%. At 0.025 everything is at or above the base and 000 to 011 reaches 57 of 60. So the result depends on an invented number, and the report has to plot it.
 
+**Result at 0.10 (2026-12-10; three transitions, 000 to 011 left out because it fails at the base on this cart).** 000 to 111: 36 of 60. 101 to 111: 34. 111 to 000: 60. Pooled 130 of 180 (72%), under the predicted 85 to 97%: counted as wrong. Pushes twice the base size take the two transitions that end at all-up from 60 of 60 to under 60%, and 49 of the 50 failures are the links outside the band in the hold with the plant alive. The swing-down does not notice. So the base point's 420 of 420 sits close to an edge in an invented number, as the review suspected, and the report has to plot this axis. 0.025, 0.075 and 0.20 are not run yet. One seed.
+
 ## Run 4: encoder offset
 
 `... --point offset_0.2 --set enc_offset_deg=0.2`, and 0.5.
