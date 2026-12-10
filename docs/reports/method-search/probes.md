@@ -645,4 +645,26 @@ Written 2026-12-09, before the run. Probe 19 is still running; this one runs in 
 
 **What each outcome means.** If all three reach 57: a `mid` rig is ready for work one and a half to three minutes after it starts calibrating, with no reset and nobody touching it, and the limit stated in the observation becomes a measured cost. Next would be the same on `lab` and a chain of 20 from the unbroken start. If the holds fail, or a motion scores more than 3 below its from-rest count: the records hold the cart's offset and the swing at the start of each motion, so the cause can be read off, and the next probe is one change to the hand-over (start the reference where the cart is, or hold longer), written before it is run. If rigs do not settle in 600 s: the wait is the problem and a controller that takes energy out of large swings is what is missing. One seed, three motions, `mid` only.
 
-**Result.** (to be filled in)
+**Result (2026-12-10). 54 of 60 rigs do the whole sequence, and the hold is the step that fails, which the prediction ruled out.**
+
+| Step | Result on 60 rigs |
+|---|---|
+| wait until the links are within 30 degrees | all 60 get there; 21 to 237 s, median 104 s, two over 200 s |
+| the hold at all-down, 10 s | drives the cart into a track end on 5 rigs; on the other 55 the swing ends at 0.32 degrees or less (median 0.09), the cart 0 to 15 cm from the centre (median 7 cm) |
+| 000->111 from that state | 55 of the 55 that got there (60 of 60 from rest) |
+| 000->101 from that state | 55 of 55 (60 of 60 from rest) |
+| 101->111 after it | 54 of 55; the one failure is rig 13, which also fails it from rest (59 of 60 from rest) |
+
+Counted of 60, as the prediction was written: 55, 55 and 54. A rig whose hold survived was ready 33 to 249 s after the calibration started (median 114 s).
+
+Against the prediction: "no hold fails" was wrong (5 of 60, all switched on at just under 30 degrees, after waits of 40 to 204 s); "under 200 s on every rig" was wrong for two rigs; the median wait (104 s) and the swing-up count (55) were inside the predicted ranges; 000->101 (58 or more predicted) and 101->111 (55 or more) fell short by the hold failures. The reason given for the shortfall was wrong: no motion failed at the band. Counted as wrong.
+
+What it shows:
+
+- **The moves do not care that there was no reset.** From the held state they score what they score from rest, with the cart up to 15 cm off centre at the start and the same hold errors at the target (medians 2.5, 1.5 and 2.7 degrees against 2.8, 1.5 and 2.8 from rest). The two band failures seen in sizing did not recur in 55.
+- **The hand-over hold is the weak step.** Sizing saw no failure below 40 degrees in 27 runs; here 5 of 60 fail at 30. So the size of the swing alone does not decide it. The hold was designed to keep hanging links hanging, not to catch links swinging 30 degrees, and the cart peak reaches the track end.
+- **The wait is the larger cost**: about two minutes, set by the joints' low friction.
+
+**What it means, by the rule written before the run:** the holds fail, so the next probe is one change to the hand-over, written before it is run. The records point at the hold, not at the motions. Candidates, none tried: switch the hold on at a smaller swing (longer wait), a hold with a softer cart gain for the catch, or a controller that takes energy out of large swings so that the wait shrinks as well. One seed, three motions, `mid` only.
+
+**Probe 19 was stopped on 2026-12-10 at a transition boundary so the session could be handed over; it resumes by rerunning `out/run_id56_lab_2s_1000.sh`.** At that point 46 of 56 transitions were complete at 250 trials: 45 at 0.95 or above, 33 at 250 of 250, 000->011 at 240, 001->011 at 155 (fails directly, as predicted), and 11,219 of 11,250 direct trials (99.7%) not counting 001->011. Not a result yet.
