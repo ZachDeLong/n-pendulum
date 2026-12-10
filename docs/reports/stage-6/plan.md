@@ -86,6 +86,8 @@ Written after run 1 and before this run, with one exception: 000 to 011 was star
 
 Changed before it ran (2026-12-10): only 000 to 011 is scored on the light rig tonight (`--point light --rig light --transitions 000_011`). The other seven pass on both rigs' earlier seeds and would say little, and the processor time goes to run 1c instead. The prediction for the seven is withdrawn, not tested.
 
+**Result (2026-12-10). The cart is the cause.** On the light rig, which is the base links on a 10 kg cart, 000 to 011 scores 58 of 60 on the same draws (57 with the cart judged; one fall, one band failure), against 19 of 60 on the 1 kg cart. The prediction (50 or more) held. Neither the seed nor the new hold explains the base rig's failure (run 2 below has the old hold at 17 of 60).
+
 ## Run 1c: the links' weight against the cart's
 
 Written before it ran, with the light rig's 000 to 011 at 44 of 46.
@@ -112,6 +114,18 @@ If the 1 kg cart is the cause, the size of the effect is the next thing to know.
 The same rigs and fits with no integral state and the offsets not removed, on three transitions.
 
 **Prediction.** Links-only rule: within two points of run 1 on each transition. Cart judged: under half of the trials pass, against 90% or more in run 1. If the links-only rate is clearly higher here than in run 1, the integral state costs link accuracy and its weight (`lqg.Q_CART_INT`, a first value) is the thing to look at.
+
+**Result (2026-12-10).** Same rigs and fits, three transitions.
+
+| | 000 to 111 | 111 to 000 | 000 to 011 |
+|---|---|---|---|
+| Links-only rule, old hold / new hold | 60 / 60 | 60 / 60 | 17 / 19 |
+| Cart judged, old hold / new hold | 21 / 52 | 60 / 60 | 7 / 18 |
+| Cart at the end, median and largest, cm (successful trials), old hold | 13.5, 35 | 1.1, 3.6 | 13.8, 36 |
+| The same, new hold | 0.9, 4.5 | 0.1, 0.5 | 1.0, 4.3 |
+| Largest link error in the hold, median, degrees, old / new | 2.4 / 2.5 | 0.3 / 0.3 | 3.4 / 3.2 |
+
+The links-only prediction held (no difference). The cart prediction held where the links are up: at all-up 21 of 60 pass the cart rule with the old hold and 52 with the new one. With the links down the cart rests at the centre under either hold. So the integral state and the measured offsets put the cart at the centre and cost nothing in link accuracy on these three, and they neither cause nor cure the failure at 011.
 
 ## Run 3: push size
 

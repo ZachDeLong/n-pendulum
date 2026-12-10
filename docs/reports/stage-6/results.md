@@ -5,9 +5,13 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | point | set | 000 to 111 | 101 to 111 | 111 to 000 | 010 to 101 | 110 to 001 | 100 to 010 | 011 to 100 | 000 to 011 | pooled | pooled, cart judged |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | base | none | 60 of 60 (52) | 60 of 60 (52) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (59) | 60 of 60 (60) | 60 of 60 (60) | 19 of 60 (18) | 420 of 420, 100.0% (99.1 to 100.0) | 403 of 420, 96.0% (93.6 to 97.5) |
+| base_plain_hold | plain hold | 60 of 60 (21) |  | 60 of 60 (60) |  |  |  |  | 17 of 60 (7) | 120 of 120, 100.0% (96.9 to 100.0) | 81 of 120, 67.5% (58.7 to 75.2) |
+| light | joint friction 0.02, link weight 1 |  |  |  |  |  |  |  | 58 of 60 (57) |  |  |
 
 ## Failures by kind
 
 | point | trials | calibration left the track | not replanned | plant failed (track end or fall) | links outside the band | cart not at rest near the centre only | median cart at end, cm | largest cart excursion in the hold, cm |
 |---|---|---|---|---|---|---|---|---|
 | base | 480 | 0 | 0 | 40 | 1 | 18 | 0.5 | 14 |
+| base_plain_hold | 180 | 0 | 0 | 43 | 0 | 49 | 4.3 | 39 |
+| light | 60 | 0 | 0 | 1 | 1 | 1 | 1.5 | 10 |

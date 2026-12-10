@@ -114,8 +114,8 @@ def report(args):
                 k, kc, n = k + ok, kc + okc, n + len(rs)
         lo, hi = wilson(k, n)
         loc, hic = wilson(kc, n)
-        row += [f"{k} of {n}, {100 * k / max(n, 1):.1f}% ({100 * lo:.1f} to {100 * hi:.1f})",
-                f"{kc} of {n}, {100 * kc / max(n, 1):.1f}% ({100 * loc:.1f} to {100 * hic:.1f})"]
+        row += ([f"{k} of {n}, {100 * k / n:.1f}% ({100 * lo:.1f} to {100 * hi:.1f})",
+                 f"{kc} of {n}, {100 * kc / n:.1f}% ({100 * loc:.1f} to {100 * hic:.1f})"] if n else ["", ""])
         lines.append("| " + " | ".join(row) + " |")
     lines += ["", "## Failures by kind", "",
               "| point | trials | calibration left the track | not replanned | plant failed (track end or fall) | "
