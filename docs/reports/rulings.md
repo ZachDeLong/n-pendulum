@@ -71,7 +71,8 @@ Settled since this list was written: the rig, the cart criterion and routes (rul
 
 Still open after 2026-12-10:
 
-- The two cart figures of ruling 3 (0.10 m and 0.10 m/s), which are Claude's.
+- The base rig's cart. Stage 6's first runs found that links of 1.75 kg on the `mid` grade's 1 kg cart do seven of eight scored transitions in 420 of 420 trials but hold 011 in only 19 of 60; on a 2 kg cart 50, on 5 kg and 10 kg 58 (`stage-6/plan.md`, runs 1 to 1c). Ruling 1 took the grade's own cart on Claude's recommendation, which was wrong for 011. The choice is a heavier cart (about 5 kg, 200 N), lighter links at the same friction-to-weight ratio, or the light cart with 011 as a stated limit.
+- The two cart figures of ruling 3 (0.10 m and 0.10 m/s), which are Claude's. The speed figure is the only one that ever fails a trial, at the last tick of a hold at all-up; an average over the last second, or no speed figure, would be a better rule.
 - Whether `full` realism should randomize motor lag, delay and force scale. Stage 6 sweeps them as axes; the base point does not randomize them.
 - Whether to merge the branch `claude/project-thread-mzvikp`.
 

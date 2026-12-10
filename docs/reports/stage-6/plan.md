@@ -107,6 +107,23 @@ If the 1 kg cart is the cause, the size of the effect is the next thing to know.
 
 **What it means.** The lightest cart, against the links, on which 011 holds is a figure for the builder, and the base rig's cart is then Zach's to rule on.
 
+**Result (2026-12-10). The hold at 011 needs a cart that outweighs the links.** Same 60 draws at every point, new hold.
+
+| The base links on a cart of | Links' weight over cart's | 000 to 011, of 60 (cart judged) | 000 to 111, of 60 (cart judged) |
+|---|---|---|---|
+| 1 kg (base) | 1.75 | 19 (18) | 60 (52) |
+| 2 kg (`lm_5`) | 0.875 | 50 (49) | 59 (49) |
+| 5 kg (`lm_2`) | 0.35 | 58 (57) | 60 (47) |
+| 10 kg (light) | 0.175 | 58 (57) | not run |
+
+The prediction held: 50 at `lm_5` (30 to 50 predicted) and 58 at `lm_2` (50 or more), the swing-up at 59 and 60. At 2 kg nine of the ten failures are still the cart leaving the track in the hold; at 5 kg one trial fails the band and one was not replanned inside the solver's time limit, on a loaded machine.
+
+What it means:
+
+- **The base rig of ruling 1 has too light a cart for its links.** The other seven transitions do not care (420 of 420 on the 1 kg cart), so this is about holding 011, the configuration with the bottom link hanging. From about 5 kg, three times the links' weight, the result is the light rig's. Why is not established: the hold-only check with the nominal design showed no effect of the cart's weight.
+- **It is Zach's to rule on.** A 5 kg cart under 1.75 kg of links at 30 m/s² needs 200 N, against 82 N on the 1 kg cart. The alternatives are lighter links at the same dead zone (the `lm_2` point is also, exactly, links of 0.16, 0.15 and 0.04 kg on joints of 4e-5 N m on the 1 kg cart), or the 1 kg cart with 011 reported as its limit. Until he rules, the sweeps below run on the seven transitions that do not depend on it.
+- The cart rule fails 8 to 13 of 60 swing-ups at every cart weight, all on the speed figure at the last tick, as in run 1.
+
 ## Run 2: the hold of probes 4 to 21 on the base rig
 
 `./dev python scripts/stage6.py run --point base_plain_hold --plain-hold --transitions 000_111 111_000 000_011`
