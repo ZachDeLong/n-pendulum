@@ -159,6 +159,8 @@ The links-only prediction held (no difference). The cart prediction held where t
 
 **Prediction.** With the offsets read at rest and removed, both values score within two points of the base under both rules. This is the simulator's most generous case: the links hang exactly plumb before the calibration, so the reading at rest is the offset to within one count. On a rig the reading is only as good as the friction dead zone at rest (0.06 degrees for the last link here). That limit is the dead-zone axis, not this one.
 
+**Result at 0.2 degrees (2026-12-10; three transitions, 60 rigs each).** Prediction held. 000 to 111: 60 of 60 (52 with the cart judged); 101 to 111: 60 of 60 (52); 111 to 000: 59 of 60 (59). Pooled 179 of 180 (99.4%, 96.9 to 99.9) against the base's 180 of 180 on the same three, and 163 against 164 with the cart judged. The one failure is a rig that was not replanned inside the time limit, not a hold failure. The largest cart excursion in the hold is 7 cm and the median cart position at the end 0.4 cm. The 16 cart-rule failures are the same last-tick speed figure as on the base. 0.5 degrees is not run yet.
+
 ## Run 5: parameter spread
 
 `... --point spread_0.10 --set spread=0.10`, and 0.20.
