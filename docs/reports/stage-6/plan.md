@@ -58,6 +58,32 @@ Why it could be wrong: nothing has been run on this rig. Its links outweigh its 
 
 **What each outcome means.** If the pooled rate is 97% or more: the heavier rig on a realistic cart behaves as the light one did, ruling 1's rig stands as the base, and the sweeps start from it. If it is clearly lower (interval below 95%): the cause is read from the records first (falls during the motion, the band, or the calibration leaving the track), and the same eight are run with `--rig light` on the same seed to tell the rig from the seed and from the new hold, before any sweep.
 
+**Result (2026-12-10).** The seven pooled transitions: 420 of 420 under the links-only rule, so that part of the prediction held. 000 to 011: 19 of 60, far under the predicted 48 to 58, and the prediction is counted as wrong. With the cart judged the pooled rate is 403 of 420 (96.0%, interval 93.6 to 97.5), inside the prediction. The nominal plan passes on one of the eight (111 to 000, 60 of 60; the others 2 to 53 of 60), as predicted.
+
+| | 000 to 111 | 101 to 111 | 111 to 000 | 010 to 101 | 110 to 001 | 100 to 010 | 011 to 100 | 000 to 011 |
+|---|---|---|---|---|---|---|---|---|
+| Identified and replanned, links-only rule | 60 | 60 | 60 | 60 | 60 | 60 | 60 | 19 |
+| The same, cart judged | 52 | 52 | 60 | 60 | 59 | 60 | 60 | 18 |
+| Nominal plan and tracker, same trials | 3 | 3 | 60 | 20 | 33 | 53 | 31 | 2 |
+
+What the records show:
+
+- **The heavier rig on the `mid` cart does the seven as the light one did**, with no failure in 420 trials. Its fits are as good as the light rig's (median error of the link masses 0.3 to 0.5%, lengths of links 1 and 2 0.1%, cart mass 0.3%).
+- **The cart now stays at the centre.** Over the 439 successful trials its largest excursion in the hold window is 14 cm and it ends a median of 0.5 cm from the centre, against 10 to 50 cm of wander with the old hold on the light rig. All 17 pooled trials that fail the cart rule fail its speed figure only: the cart is within 5 cm and moving at 0.10 to 0.19 m/s at the last tick, 16 of them at all-up. The speed at one instant is a poor measure of "at rest"; the figure (Claude's) should become an average over the last second or be dropped. Zach's call.
+- **000 to 011 fails in the hold, by the cart leaving the track.** All 40 plant failures reach a track end with the links far from the target; one trial fails the band. On the light rig the same transition failed by the band, not by falling (probes 9 to 12). The fits of the failed and the successful rigs do not differ.
+
+By the rule written before the run, the cause comes before any sweep. Run 1b and run 2 are that.
+
+## Run 1b: the light rig on the same seed, with the same hold
+
+`./dev python scripts/stage6.py run --point light --rig light`
+
+The light rig (links of 20 to 80 g, joints of 2e-5 N m, the `mid` cart) is, exactly, the base rig's links on a cart ten times heavier with ten times the force and ten times the cart friction: the equations scale. So this run is the base point with a 10 kg cart in place of the 1 kg one, on the same 60 rigs' draws, and it tells the cart from the seed and from the new hold.
+
+Written after run 1 and before this run, with one exception: 000 to 011 was started first, as the fallback run 1 names, and stood at 15 of 16 when this was written.
+
+**Prediction.** The seven pooled: 408 or more of 420. 000 to 011: 50 or more of 60. Cart judged: 90% or more of the pooled trials. If so, the 1 kg cart under 1.75 kg of links is what breaks the hold at 011, and the base rig's cart is a decision to put to Zach before the sweeps go on: a cart that outweighs its links, or the hold at 011 reported as a limit of a light cart.
+
 ## Run 2: the hold of probes 4 to 21 on the base rig
 
 `./dev python scripts/stage6.py run --point base_plain_hold --plain-hold --transitions 000_111 111_000 000_011`
