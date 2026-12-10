@@ -71,10 +71,14 @@ Settled since this list was written: the rig, the cart criterion and routes (rul
 
 Still open after 2026-12-10:
 
-- The base rig's cart. Stage 6's first runs found that links of 1.75 kg on the `mid` grade's 1 kg cart do seven of eight scored transitions in 420 of 420 trials but hold 011 in only 19 of 60; on a 2 kg cart 50, on 5 kg and 10 kg 58 (`stage-6/plan.md`, runs 1 to 1c). Ruling 1 took the grade's own cart on Claude's recommendation, which was wrong for 011. The choice is a heavier cart (about 5 kg, 200 N), lighter links at the same friction-to-weight ratio, or the light cart with 011 as a stated limit.
+- (Settled 2026-12-10, see below.) The base rig's cart. Stage 6's first runs found that links of 1.75 kg on the `mid` grade's 1 kg cart do seven of eight scored transitions in 420 of 420 trials but hold 011 in only 19 of 60; on a 2 kg cart 50, on 5 kg and 10 kg 58 (`stage-6/plan.md`, runs 1 to 1c). Ruling 1 took the grade's own cart on Claude's recommendation, which was wrong for 011. The choice is a heavier cart (about 5 kg, 200 N), lighter links at the same friction-to-weight ratio, or the light cart with 011 as a stated limit.
 - The two cart figures of ruling 3 (0.10 m and 0.10 m/s), which are Claude's. The speed figure is the only one that ever fails a trial, at the last tick of a hold at all-up; an average over the last second, or no speed figure, would be a better rule.
 - Whether `full` realism should randomize motor lag, delay and force scale. Stage 6 sweeps them as axes; the base point does not randomize them.
 - Whether to merge the branch `claude/project-thread-mzvikp`.
+
+Ruling of 2026-12-10 (evening), on the first item above. Zach chose "5 kg cart, about 200 N" from the three choices put to him (5 kg cart; lighter links on the 1 kg cart; keep the 1 kg cart with 011 as a stated limit).
+
+7. **The base rig's cart.** The base rig of stage 6 has a cart of 5 kg on `mid`: `params.BASE_RIG` is now `joint_friction=0.2, link_mass=10, cart_mass=5`, with the force limit at the grade's 30 m/s² (202.5 N) and libraries in `data/references_jf0.2_lm10_cm5`. Why: on the grade's 1 kg cart the 1.75 kg of links hold 011 in 19 of 60 trials; at 5 kg, 58. One part of this is Claude's and not ruled on: `cart_mass` multiplies the cart's viscous and Coulomb friction with its mass (5 N s/m and 2.5 N), on the reasoning that linear-bearing friction grows with load. With that, the rig is exactly the `lm_2` point of run 1c at five times the scale. For `lab` the same multiplier gives a 10 kg cart; nothing has been run there. If wrong: the runs on the 1 kg cart (points `cart1`, `jf_*`, `push_0.10`, `offset_0.2`) stand as measured and are labelled by their cart; the 5 kg libraries and runs are unused.
 
 The list as written on 2026-12-06 and 2026-12-07:
 

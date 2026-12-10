@@ -10,8 +10,8 @@ Starting from a rig on which identify-then-plan works, change one thing about th
 
 | | |
 |---|---|
-| Rig | `params.BASE_RIG`: links of 0.8, 0.75 and 0.2 kg, joint Coulomb friction 2e-4 N m, joint viscous friction 1e-3 N m s, the grade's own cart (ruling 1) |
-| Grade | `mid`: 1 kg cart, 30 m/s² (82.5 N with these links), 16 bit encoders, 1 kHz, 2 ms delay, parts within 5% |
+| Rig | `params.BASE_RIG`: links of 0.8, 0.75 and 0.2 kg, joint Coulomb friction 2e-4 N m, joint viscous friction 1e-3 N m s, on a 5 kg cart (rulings 1 and 7; until the evening of 2026-12-10 the base had the grade's own 1 kg cart, and runs 1 to 6 below were made on it) |
+| Grade | `mid` with the cart at five times its own: 5 kg, cart friction 5 N s/m and 2.5 N, 30 m/s² (202.5 N with these links), 16 bit encoders, 1 kHz, 2 ms delay, parts within 5% |
 | Method | 2 s calibration from hanging at rest, constants fitted, the library motion planned again for the fit, classical tracker designed for the fit |
 | Hold | with the integral of the cart's position error as a state, and the encoder offsets read at rest removed (ruling 3) |
 | Trials | `full` realism, from rest, 60 rigs on seed 21 (no earlier decision used this seed) |
@@ -186,6 +186,16 @@ The links-only prediction held (no difference). The cart prediction held where t
 | 1e-3 N m | 0.29 | 14 | 20 | 60 |
 
 So with this hold the 95% bar is lost somewhere between 2e-4 and 5e-4 N m per joint on links of 0.2 to 0.8 kg, and holding the links up is what fails, not moving them. 2e-4 N m is about what two instrument bearings give with little margin. 2e-3 and 5e-3 were not run: 1e-3 already fails. Values between 2e-4 and 5e-4, and a hold whose design accounts for Coulomb friction, are the next things on this axis. One seed, three transitions, `mid` only.
+
+## Run 7: the base on the 5 kg cart (ruling 7)
+
+Zach chose the 5 kg cart on 2026-12-10. `cart_mass` is now a rig parameter (cart mass and cart friction as a multiple of the grade's; the force limit follows the total mass). The points made on the 1 kg cart keep their records; `base` and `base_plain_hold` are renamed `cart1` and `cart1_plain_hold`, and the results table names each point's cart.
+
+`./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.2 --link-mass 10 --cart-mass 5`, then `./dev python scripts/stage6.py run --point base`.
+
+**Prediction (written before the run).** This rig is the `lm_2` point of run 1c at five times the scale (links, cart, both frictions and the force limit all five times larger), and nothing in the realism model has a scale of its own in force, so the trials should repeat `lm_2` up to what the planner does differently on a second solve. 000 to 111: 58 or more of 60. 000 to 011: 55 or more. The seven pooled: 410 or more of 420, interval above 95%. Cart judged: lower than on the 1 kg cart, 75 to 90% of the pooled trials, because `lm_2` lost 13 of 60 swing-ups to the last-tick speed figure against 8 on the 1 kg cart. If 000 to 011 comes in under 50 the scaling argument is wrong somewhere and that is read first.
+
+**What this does to runs 3, 4 and 6.** They were made on the 1 kg cart. The friction dead zone and the push size both act in the hold, where the cart matters, so both are run again from the new base before anything is concluded from them. The offset result (flat) is expected to carry over and is rerun last.
 
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 

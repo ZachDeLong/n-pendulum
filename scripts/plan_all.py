@@ -5,7 +5,7 @@
     python scripts/plan_all.py --joint-friction 1 --n 2 --only 00_11 01_10 --redo
     python scripts/plan_all.py --joint-friction 0.02         # the low-joint-friction variant
     python scripts/plan_all.py --joint-friction 0.3 --last-tip-mass 0.3     # design B
-    python scripts/plan_all.py --joint-friction 0.2 --link-mass 10          # the base rig of stage 6
+    python scripts/plan_all.py --joint-friction 0.2 --link-mass 10 --cart-mass 5   # the base rig of stage 6
 
 Writes data/references/n{n}_{grade}.npz, feasibility.md and feasibility.json; run files go to
 out/plan_runs, so an interrupted run continues where it stopped.  With --joint-friction other than
@@ -46,17 +46,21 @@ def main():
                     help="joint Coulomb friction as a multiple of MU_JOINT (1e-3 N m); required, there is no default rig: 0.02 is the low-friction variant, 1 the starting value at which two and three links fail")
     ap.add_argument("--last-tip-mass", type=float, default=0.0,
                     help="point mass at the far end of the last link, kg (default 0)")
+    ap.add_argument("--cart-mass", type=float, default=1.0,
+                    help="cart mass, and its friction, as a multiple of the grade's own")
     ap.add_argument("--link-mass", type=float, default=1.0,
                     help="weight of every link as a multiple of the default (default 1)")
     args = ap.parse_args()
-    jf, tip, lm = args.joint_friction, args.last_tip_mass, args.link_mass
+    jf, tip, lm, cm = args.joint_friction, args.last_tip_mass, args.link_mass, args.cart_mass
     if not jf >= 0:
         ap.error(f"--joint-friction must be >= 0, got {jf:g}")
     if not tip >= 0:
         ap.error(f"--last-tip-mass must be >= 0, got {tip:g}")
     if not lm > 0:
         ap.error(f"--link-mass must be > 0, got {lm:g}")
-    run_dir, root = default_run_dir(jf, tip, lm), variant_root(jf, tip, lm)
+    if not cm > 0:
+        ap.error(f"--cart-mass must be > 0, got {cm:g}")
+    run_dir, root = default_run_dir(jf, tip, lm, cm), variant_root(jf, tip, lm, cm)
 
     if args.redo:
         for n in args.n:
@@ -69,8 +73,8 @@ def main():
 
     plan_all(args.n, args.grades, workers=args.workers, run_dir=run_dir, root=root, only=args.only,
              on_group=lambda lib, s: print(group_summary(lib, s), flush=True), joint_friction=jf,
-             last_tip_mass=tip, link_mass=lm)
-    print(stop_point(stored_libraries(root, jf, tip, lm))[1])     # every group planned so far, not only this call's
+             last_tip_mass=tip, link_mass=lm, cart_mass=cm)
+    print(stop_point(stored_libraries(root, jf, tip, lm, cm))[1])     # every group planned so far, not only this call's
 
 
 if __name__ == "__main__":

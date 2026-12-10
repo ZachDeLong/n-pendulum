@@ -123,13 +123,18 @@ def test_tip_mass_variant_directories():
 def test_base_rig_has_ten_times_the_link_weight():
     _, p0, hw0 = nominal(3, "mid", joint_friction=LOW_JOINT_FRICTION)
     _, p, hw = nominal(3, "mid", **BASE_RIG)
-    assert BASE_RIG == dict(joint_friction=0.2, link_mass=10.0)
+    assert BASE_RIG == dict(joint_friction=0.2, link_mass=10.0, cart_mass=5.0)
     assert jnp.allclose(p.m, 10 * p0.m) and jnp.allclose(p.J, 10 * p0.J)             # weight and inertia
     assert jnp.allclose(p.l, p0.l) and jnp.allclose(p.c, p0.c)                       # same geometry
     assert jnp.allclose(p.mu_joint, 10 * p0.mu_joint) and jnp.allclose(p.b_joint, 10 * p0.b_joint)   # same against weight
-    assert p.m_cart == p0.m_cart and p.b_cart == p0.b_cart and p.mu_cart == p0.mu_cart               # the grade's cart
-    assert jnp.isclose(hw.f_max, 30 * (1.0 + 0.8 + 0.75 + 0.2))
-    assert variant_root(**BASE_RIG) == "data/references_jf0.2_lm10"
+    assert p.m_cart == 5 * p0.m_cart and p.b_cart == 5 * p0.b_cart and p.mu_cart == 5 * p0.mu_cart   # five times the grade's cart
+    assert jnp.isclose(hw.f_max, 30 * (5.0 + 0.8 + 0.75 + 0.2))
+    _, p1, hw1 = nominal(3, "mid", joint_friction=0.2, link_mass=10.0)                # the grade's own cart
+    assert p1.m_cart == p0.m_cart and p1.b_cart == p0.b_cart and jnp.isclose(hw1.f_max, 30 * (1.0 + 0.8 + 0.75 + 0.2))
+    _, p2, hw2 = nominal(3, "mid", joint_friction=0.04, link_mass=2.0)                # the same rig at a fifth of the scale
+    assert all(jnp.allclose(a, 5 * b) for a, b in zip((*p[:2], *p[4:]), (*p2[:2], *p2[4:]))) and jnp.isclose(hw.f_max, 5 * hw2.f_max)
+    with pytest.raises(ValueError): nominal(3, "mid", cart_mass=0.0)
+    assert variant_root(**BASE_RIG) == "data/references_jf0.2_lm10_cm5"
     assert variant_root(0.3, 0.3, 2.0) == "data/references_jf0.3_tip0.3_lm2"
     assert jnp.isclose(nominal(3, "lab", link_mass=2.0, last_tip_mass=0.3)[1].m[-1], 0.04 + 0.3)     # the tip mass is in kg
     with pytest.raises(ValueError): nominal(3, "mid", link_mass=0.0)
