@@ -12,7 +12,7 @@ planned again for the fit, the classical tracker with the integral hold and the 
 `scripts/score_calibrated.py`, one after another, into out/stage6/<point>/<start>_<target>.jsonl; the
 rigs are identified once, in the first transition's run, and the others take their fits from it.
 Everything is appended and resumable: a rerun does only what is missing.  --grade, --seed, --rigs,
---transitions, --identify, --rig, --joint-friction and --plain-hold change the base itself (give such a run
+--transitions, --identify, --rig, --joint-friction, --link-mass and --plain-hold change the base itself (give such a run
 its own --point name).
 
 `report` reads every point under out/stage6 and writes one table: per transition the successes under the
@@ -61,6 +61,8 @@ def run(args):
             cmd += ["--integral", "--use-offsets"]
         if args.joint_friction is not None:
             cmd[cmd.index("--joint-friction") + 1] = f"{args.joint_friction:g}"
+        if args.link_mass is not None:
+            cmd[cmd.index("--link-mass") + 1] = f"{args.link_mass:g}"
         if args.set:
             cmd += ["--set", *args.set]
         if first is not None:
@@ -94,7 +96,12 @@ def report(args):
         if not recs:
             continue
         any_rec = next(iter(recs.values()))[0]
-        row = [os.path.basename(folder), ", ".join(f"{k}={v:g}" for k, v in any_rec.get("overrides", {}).items()) or "none"]
+        what = [f"{k}={v:g}" for k, v in any_rec.get("overrides", {}).items()]
+        if (any_rec["joint_friction"], any_rec.get("link_mass", 1.0)) != (0.2, 10.0):
+            what.append(f"joint friction {any_rec['joint_friction']:g}, link weight {any_rec.get('link_mass', 1.0):g}")
+        if not any_rec.get("integral", False):
+            what.append("plain hold")
+        row = [os.path.basename(folder), ", ".join(what) or "none"]
         k = kc = n = 0
         for t in tids:
             rs = recs.get(t)
@@ -152,6 +159,8 @@ def main():
                    help="the hold of probes 4 to 21: no integral state, encoder offsets not removed")
     r.add_argument("--joint-friction", type=float, default=None,
                    help="another joint friction than the rig's (multiple of MU_JOINT); its library must be planned")
+    r.add_argument("--link-mass", type=float, default=None,
+                   help="another link weight than the rig's (multiple of the starting links); its library must be planned")
     r.add_argument("--workers", type=int, default=4)
     r.set_defaults(fn=run)
     t = sub.add_parser("report")

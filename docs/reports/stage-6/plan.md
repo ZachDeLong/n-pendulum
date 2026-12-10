@@ -84,6 +84,27 @@ Written after run 1 and before this run, with one exception: 000 to 011 was star
 
 **Prediction.** The seven pooled: 408 or more of 420. 000 to 011: 50 or more of 60. Cart judged: 90% or more of the pooled trials. If so, the 1 kg cart under 1.75 kg of links is what breaks the hold at 011, and the base rig's cart is a decision to put to Zach before the sweeps go on: a cart that outweighs its links, or the hold at 011 reported as a limit of a light cart.
 
+Changed before it ran (2026-12-10): only 000 to 011 is scored on the light rig tonight (`--point light --rig light --transitions 000_011`). The other seven pass on both rigs' earlier seeds and would say little, and the processor time goes to run 1c instead. The prediction for the seven is withdrawn, not tested.
+
+## Run 1c: the links' weight against the cart's
+
+Written before it ran, with the light rig's 000 to 011 at 44 of 46.
+
+If the 1 kg cart is the cause, the size of the effect is the next thing to know. No new rig parameter is needed: with the joint friction kept in proportion to the link weight, links of k times the starting weight on the `mid` cart are, exactly, the base links on a cart of 10/k kg (with the force and the cart's friction in the same proportion). So:
+
+| Point | Links (multiple of the starting ones), joint friction | The same as the base links on a cart of | Links' weight over cart's |
+|---|---|---|---|
+| base | 10, 2e-4 N m | 1 kg | 1.75 |
+| `lm_5` | 5, 1e-4 N m | 2 kg | 0.875 |
+| `lm_2` | 2, 4e-5 N m | 5 kg | 0.35 |
+| light | 1, 2e-5 N m | 10 kg | 0.175 |
+
+`./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.1 --link-mass 5`, then `./dev python scripts/stage6.py run --point lm_5 --joint-friction 0.1 --link-mass 5 --transitions 000_011 000_111`; the same with 0.04 and 2.
+
+**Prediction.** 000 to 011: 30 to 50 of 60 at `lm_5` and 50 or more at `lm_2`. 000 to 111: 58 or more at both. I have no mechanism to offer: a hold-only check with the nominal design (not the identified one) showed no effect of the cart's weight on the hold at 011, which this run may contradict.
+
+**What it means.** The lightest cart, against the links, on which 011 holds is a figure for the builder, and the base rig's cart is then Zach's to rule on.
+
 ## Run 2: the hold of probes 4 to 21 on the base rig
 
 `./dev python scripts/stage6.py run --point base_plain_hold --plain-hold --transitions 000_111 111_000 000_011`
