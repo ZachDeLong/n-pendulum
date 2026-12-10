@@ -39,12 +39,12 @@ class PlanModel:
 
 
 def from_nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float = 1.0,
-                 last_tip_mass: float = 0.0) -> PlanModel:
-    """Plain-float copy of the nominal parameters of a grade (`joint_friction` and `last_tip_mass`
-    as in `params.nominal`)."""
+                 last_tip_mass: float = 0.0, link_mass: float = 1.0) -> PlanModel:
+    """Plain-float copy of the nominal parameters of a grade (`joint_friction`, `last_tip_mass` and
+    `link_mass` as in `params.nominal`)."""
     from npend.params import nominal  # lazy: pulls in jax
 
-    cfg, p, hw = nominal(n, grade, length_scale, joint_friction, last_tip_mass)
+    cfg, p, hw = nominal(n, grade, length_scale, joint_friction, last_tip_mass, link_mass)
 
     def tup(a):
         return tuple(float(v) for v in a)

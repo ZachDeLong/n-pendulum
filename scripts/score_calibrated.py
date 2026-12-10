@@ -30,6 +30,14 @@ length instead of fitting again.
 --route A B C, in place of --start and --target, does the transition A to C through B: each leg's
 library motion is planned again for the rig (with --replan or --identify) and the legs are joined
 into one reference (`npend.planner.route.join`).
+
+--link-mass picks a rig with heavier links (`params.nominal`; with --joint-friction 0.2 --link-mass 10
+the base rig of stage 6).  --integral gives the hold the integral of the cart's position error as a state
+(`npend.control.tracker.design`), and --use-offsets, with --identify, has the tracker remove the encoder
+offsets the calibration read at rest; both are off unless given, so earlier runs are reproduced by their
+own commands.  Every record carries the cart's peak excursion in the hold window (`hold_cart_m`), its
+position and speed at the end of the trial (`end_cart_m`, `end_cart_speed_mps`) and `success_cart`: the
+success rule plus the cart at rest near the centre (`npend.control.evaluate.cart_ok`).
 """
 
 import os
@@ -46,7 +54,8 @@ import contextlib  # noqa: E402
 import json  # noqa: E402
 import time  # noqa: E402
 
-from npend.control.evaluate import BAND, HOLD_S, SETTLE_S, controller_settings  # noqa: E402
+from npend.control.evaluate import (BAND, CART_END_M, CART_END_SPEED, HOLD_S, SETTLE_S, cart_ok,  # noqa: E402
+                                    controller_settings)
 from npend.planner.batch import _worker_env, _Workers  # noqa: E402
 
 MAX_WORKERS = 6
@@ -78,11 +87,12 @@ def _task(job):
     for name in ("HOLD_DOWN_ANGLE", "HOLD_DOWN_RATE"):               # a probe's knobs, set in every worker
         setattr(lqg, name, spec["controller"].get(name, 1.0))
     n, grade, jf, tip = spec["n"], spec["grade"], spec["joint_friction"], spec["last_tip_mass"]
+    lm = spec["link_mass"]
     t0 = time.perf_counter()
     try:
-        cfg, p, hw = _conditions(n, grade, jf, "full", tip)
-        root = variant_root(jf, tip) if spec["library_root"] is None else spec["library_root"]
-        model = from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip)
+        cfg, p, hw = _conditions(n, grade, jf, "full", tip, lm)
+        root = variant_root(jf, tip, lm) if spec["library_root"] is None else spec["library_root"]
+        model = from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip, link_mass=lm)
         lib = load(n, grade, root, model=model)
         chain = [tuple(c) for c in spec["route"]]
         ref0 = join([lib.reference(a, b) for a, b in zip(chain, chain[1:])])
@@ -97,10 +107,14 @@ def _task(job):
             p_i, hw_i = trial_params("full", keys[i], p, hw, uncertainty(grade))
             ref, note, extra = ref0, None, {}
             p_d = p_i                                      # the parameters the planner and tracker are given
+            offsets = None                                 # the joint encoder offsets the tracker is given
             if fit_fn is not None and i in spec["fits"]:
-                theta = np.asarray(spec["fits"][i])
+                theta, offsets = spec["fits"][i]
+                theta = np.asarray(theta)
                 p_d = ident.with_multipliers(p, jnp.asarray(theta))
                 extra = dict(theta=[float(v) for v in theta], fit_reused=True)
+                if offsets is not None:
+                    extra["offsets"] = [float(v) for v in offsets]
             elif fit_fn is not None:
                 rec = ident.calibration_run(cfg, p, p_i, hw_i, jax.random.fold_in(keys[i], 1), spec["identify"])
                 if rec.failed:
@@ -108,8 +122,9 @@ def _task(job):
                                         replan_status="calibration left the track", **spec["line"]))
                     continue
                 fit = fit_fn(rec)
-                p_d = fit.p
+                p_d, offsets = fit.p, fit.offsets
                 extra = dict(fit_cost0=fit.cost0, fit_cost=fit.cost, fit_dropped=fit.dropped,
+                             offsets=[float(v) for v in fit.offsets],
                              theta=[float(v) for v in fit.theta],
                              theta_error=[float(v) for v in fit.theta - np.concatenate(
                                  [np.log(np.asarray(getattr(p_i, f) / getattr(p, f))).ravel() for f in ident.FIELDS])])
@@ -121,21 +136,35 @@ def _task(job):
                     continue
             K = len(ref.f)
             target = jnp.asarray(ref.x[-1, 1:n + 1], jnp.float64)
-            d = design(n, grade, ref, hw=hw, p=p_d)
+            if not spec["use_offsets"]:
+                offsets = None
+            if spec["use_offsets"] and offsets is None:
+                raise ValueError(f"--use-offsets: trial {i} has no offsets (they come from --identify, or from "
+                                 "--fits-from lines that carry them)")
+            d = design(n, grade, ref, hw=hw, p=p_d, integral=spec["integral"], offsets=offsets)
             policy = make_policy(n, grade, d, hw=hw, p=p_d)
+            x_end = float(ref.x[-1, 0])
 
             def reduce(acc, t, s, ps, cmd):
-                failed, hold, peak = acc
+                failed, hold, peak, hold_cart = acc
                 err = jnp.abs(s.x[1:n + 1] - target).max()
-                return (failed | s.failed, jnp.where(t >= K + S, jnp.maximum(hold, err), hold),
-                        jnp.maximum(peak, jnp.abs(s.x[0]) / hw_i.track_half))
+                in_hold = t >= K + S
+                return (failed | s.failed, jnp.where(in_hold, jnp.maximum(hold, err), hold),
+                        jnp.maximum(peak, jnp.abs(s.x[0]) / hw_i.track_half),
+                        jnp.where(in_hold, jnp.maximum(hold_cart, jnp.abs(s.x[0] - x_end)), hold_cart))
 
-            run = jax.jit(lambda s0: rollout_reduce(cfg, p_i, hw_i, s0, policy, init_state(d), K + S + H,
-                                                    (jnp.zeros((), bool), jnp.zeros(()), jnp.zeros(())), reduce)[0])
-            failed, hold, peak = (float(v) for v in run(reset(cfg, keys[i], chain[0])))
-            records.append(dict(trial=i, success=bool(not failed and hold <= BAND), failed=bool(failed),
-                                hold_err_deg=float(jnp.degrees(hold)), track_use=peak, replan_status=note, **extra,
-                                **spec["line"]))
+            def whole(s0):
+                acc, s_end, _ = rollout_reduce(cfg, p_i, hw_i, s0, policy, init_state(d), K + S + H,
+                                               (jnp.zeros((), bool), jnp.zeros(()), jnp.zeros(()), jnp.zeros(())), reduce)
+                return acc + (s_end.x[0], s_end.x[n + 1])
+
+            failed, hold, peak, hold_cart, end_x, end_v = (float(v) for v in jax.jit(whole)(reset(cfg, keys[i], chain[0])))
+            ok = bool(not failed and hold <= BAND)
+            records.append(dict(trial=i, success=ok, failed=bool(failed),
+                                hold_err_deg=float(jnp.degrees(hold)), track_use=peak, hold_cart_m=hold_cart,
+                                end_cart_m=end_x, end_cart_speed_mps=end_v,
+                                success_cart=bool(ok and cart_ok(end_x, end_v, x_end)),
+                                replan_status=note, **extra, **spec["line"]))
             jax.clear_caches()
     except Exception as exc:
         return 0, dict(error=f"{type(exc).__name__}: {exc}", seconds=time.perf_counter() - t0), False
@@ -146,8 +175,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--n", type=int, required=True, choices=[1, 2, 3])
     ap.add_argument("--grade", required=True, choices=["lab", "mid", "hobby"])
-    ap.add_argument("--joint-friction", type=float, default=1.0)
+    ap.add_argument("--joint-friction", type=float, required=True,
+                    help="joint Coulomb friction as a multiple of MU_JOINT (1e-3 N m); required, there is no default rig: 0.02 is the low-friction variant, 1 the starting value at which two and three links fail")
     ap.add_argument("--last-tip-mass", type=float, default=0.0)
+    ap.add_argument("--link-mass", type=float, default=1.0, help="weight of every link as a multiple of the default")
+    ap.add_argument("--integral", action="store_true",
+                    help="the hold carries the integral of the cart's position error as a state")
+    ap.add_argument("--use-offsets", action="store_true",
+                    help="with --identify: the tracker removes the encoder offsets the calibration read at rest")
     ap.add_argument("--library-root", default=None, help="default: the variant's stored library")
     ap.add_argument("--start", type=_config, default=None)
     ap.add_argument("--target", type=_config, default=None)
@@ -171,6 +206,8 @@ def main():
         ap.error(f"--workers must be 1 to {MAX_WORKERS}")
     if args.identify is not None:
         args.replan = True
+    if args.use_offsets and args.identify is None:
+        ap.error("--use-offsets needs --identify")
     if (args.route is None) == (args.start is None or args.target is None):
         ap.error("give --start and --target, or --route")
     route = [args.start, args.target] if args.route is None else args.route
@@ -183,6 +220,12 @@ def main():
                     seed=args.seed, realism="full", replan=args.replan, identify=args.identify,
                     design="true physical parameters" if args.identify is None else "parameters fitted to a calibration run",
                     controller=controller_settings("classical"))
+    new = dict(link_mass=args.link_mass, integral=args.integral, use_offsets=args.use_offsets)
+    if new != dict(link_mass=1.0, integral=False, use_offsets=False):    # lines of earlier runs carry none of these
+        settings.update(new, cart_rule=dict(end_m=CART_END_M, end_speed_mps=CART_END_SPEED))
+        if args.integral:
+            from npend.control import lqg
+            settings["controller"] = dict(settings["controller"], Q_CART_INT=lqg.Q_CART_INT, INT_FORCE_CAP=lqg.INT_FORCE_CAP)
     done = {}
     if os.path.exists(args.out):
         with open(args.out, encoding="utf-8") as fh:
@@ -203,12 +246,12 @@ def main():
         with open(args.fits_from, encoding="utf-8") as fh:
             for rec in map(json.loads, filter(str.strip, fh)):
                 same = all(rec.get(k) == settings[k] for k in ("n", "grade", "joint_friction", "last_tip_mass", "trials",
-                                                               "seed", "identify"))
+                                                               "seed", "identify")) and rec.get("link_mass", 1.0) == args.link_mass
                 if not same:
-                    ap.error(f"{args.fits_from} is from a run on another rig set (grade, seed, trials or calibration)")
+                    ap.error(f"{args.fits_from} is from a run on another rig set (rig, grade, seed, trials or calibration)")
                 if "theta" in rec:
-                    fits[rec["trial"]] = rec["theta"]
-    spec = dict(settings, line=settings, fits=fits)
+                    fits[rec["trial"]] = (rec["theta"], rec.get("offsets"))
+    spec = dict(new, **settings, line=settings, fits=fits)
     workers = min(args.workers, max(len(todo), 1))
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     t0 = time.perf_counter()
@@ -235,7 +278,7 @@ def main():
     import numpy as np
     stats = run_trials(args.n, args.grade, args.start, args.target, trials=args.trials, seed=args.seed,
                        joint_friction=args.joint_friction, last_tip_mass=args.last_tip_mass,
-                       library_root=args.library_root)
+                       library_root=args.library_root, link_mass=args.link_mass)
     ran = sorted(done)
     base = float(np.asarray(stats.success)[ran].mean()) if ran else float("nan")
     rate = sum(r["success"] for r in done.values()) / max(len(done), 1)

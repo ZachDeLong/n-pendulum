@@ -47,7 +47,36 @@ Collected from the two execution ledgers on 2026-12-06, in the order they were m
 29. the off-policy baseline (TQC, `npend.rl.tqc`) and probe 1 (a learned correction on the tracker, `npend.rl.residual_env`) were built before the method brainstorm with Zach — the literature check showed PPO is a weak baseline, and the agreed approach allows probes of an hour or less with a drop criterion written first (`docs/reports/method-search/probes.md`) — if wrong: Zach wanted no method-shaped work before the brainstorm; the probe is labelled as a probe and chooses nothing.
 30. a fourth link was added to the parameter table by continuing the pattern (`LINK_LENGTHS` gains 0.15 m; no end mass, so 15 g; the third link then carries a joint's 50 g), and `nominal` accepts n = 4 — Zach chose four links as the next direction (2026-12-07) and the first probe needed some fourth link — if wrong: the four-link hold result (probe 5) is for this link; a different one is a one-line change and a 5-minute rerun. Nothing for n = 1 to 3 changes.
 
+## Zach's rulings of 2026-12-10, after the independent review
+
+The review ([Independent review before stage 6](https://claude.ai/artifact/4Q6SMHMXQaVW8ozweNr72B)) put six decisions to Zach, each with a recommendation. His answer, in the project chat on 2026-12-10: "Okay, tell Fable to apply it and to set up doing work. I'm going to bed, so it can run whatever, do whatever it has to." That is recorded here as taking the recommended option on each of the six. He did not rule on them one by one, so each line also says what it costs to reverse. Everything that follows from them was done on the branch `claude/project-thread-mzvikp`, not on `main`.
+
+1. **The rig.** The study's base rig has links of 0.8, 0.75 and 0.2 kg (ten times the starting ones), joint Coulomb friction of 2e-4 N m and joint viscous friction of 1e-3 N m s, on each grade's own cart: `params.BASE_RIG`, libraries in `data/references_jf0.2_lm10`. Stage 6 sweeps the friction dead zone (joint friction against link weight) from there. Why: built rigs use links of 0.13 to 0.94 kg, and 2e-4 N m is two ordinary instrument bearings with a contactless encoder and some margin; 2e-5 N m on 20 g links is a figure no listed part reaches for a whole joint. With the cart ten times heavier as well this rig would move exactly as the low-friction variant does, so the earlier results carry over to that extent; with the grade's own cart it is a new rig and is measured again. If wrong: the earlier results on the 20 to 80 g links stand as they are, reported as a best case; the new libraries and runs are unused.
+2. **The stage 6 base.** Identify-then-plan on `mid` with the classical tracker and the 2 s calibration. The spec's stage 6 clauses about the network (grids for "the neural and the classical controller", retraining either side of a collapse) are struck; the spec carries a dated amendment. If wrong: the sweeps say nothing about a learned controller, which they could not have anyway, since none exists for three links on `mid`.
+3. **The cart.** A transition must end with the cart at rest near the centre, as the spec says, and the cause of the wander is fixed first: the hold carries the integral of the cart's position error as a state (`tracker.design(integral=True)`), and the tracker removes the encoder offsets the calibration reads at rest (`offsets=`). The spec gives no figures for "at rest near the centre"; Claude's are within 0.10 m of where the reference ends and under 0.10 m/s at the end of the trial (`evaluate.CART_END_M`, `CART_END_SPEED`). Both rules are recorded for every trial: `success` is the links-only rule every earlier figure used, `success_cart` adds the cart. If wrong: drop `success_cart` from the tables; nothing else changes. Zach has not seen the two cart figures.
+4. **The neural question.** One bounded probe before the report: fit one `mid` rig, train TQC on the fitted model, score the swing-up on that rig. It is the recipe Koo et al. (2026) used on hardware. It needs the GPU and hours of training, so it is written up as a probe with its prediction and waits for Zach's machine; it was not run in the cloud. If wrong: the report says a learned controller on an identified model was not tried and cites Koo et al.
+5. **Routes.** A transition done through another configuration counts, and direct and routed figures are reported side by side. No time limit is set beyond reporting the time used. If wrong: `lab` reads 55 of 56.
+6. **The ready-to-move claim.** No report says a rig is ready after 2 seconds. The unbroken sequence (calibrate, settle, move, no reset) is the condition for any such claim, and probe 21 has now run it: about two minutes on 55 of 60 `mid` rigs, with the hand-over hold as the failing step. The README says so.
+
+Done with them, needing no ruling: `--joint-friction` is required in every script (there is no default rig on the command line); the tests that asserted measured rates and failures were removed and their figures recorded in `recorded-measurements.md`; three README claims were reworded; `scripts/score_calibrated.py` records where the cart ends and how fast it is moving.
+
+Corrections to the record above, from the same review:
+
+- Ruling 3a.8 reads as if Zach had decided to keep `mu_joint = 1e-3 N m`. He had not: the value was Claude's stage 1 starting value and "Zach's decision" meant that changing it was left to him. Ruling 1 above is that decision.
+- Rulings 3a.2, 3a.3 and 3a.17 rest on "his goal says not to pause" or "he did not object". They are recorded as what happened, not as decisions of his.
+
 ## Decisions explicitly left to Zach
+
+Settled since this list was written: the rig, the cart criterion and routes (rulings of 2026-12-10 above); calibration (built, probes 6 to 21). The lines are kept as they were.
+
+Still open after 2026-12-10:
+
+- The two cart figures of ruling 3 (0.10 m and 0.10 m/s), which are Claude's.
+- Whether `full` realism should randomize motor lag, delay and force scale. Stage 6 sweeps them as axes; the base point does not randomize them.
+- Whether to merge the branch `claude/project-thread-mzvikp`.
+
+The list as written on 2026-12-06 and 2026-12-07:
+
 
 - Merging `stage-2-planner` and `stage-3-tracker` into `main`.
 - The rig assumption: default joint friction (1e-3 N m) fails with this tracker; lower friction, a heavier last link, or both.

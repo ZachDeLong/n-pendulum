@@ -29,6 +29,14 @@ LOW_JOINT_FRICTION = 0.02
 # last link.  Design choices from a hold-only simulation study (docs/reports/stage-3a/mass-study.md),
 # not measured hardware.
 DESIGN_B = dict(joint_friction=0.3, last_tip_mass=0.3)
+# The base rig of stage 6 (docs/reports/rulings.md, 2026-12-10): links ten times the weight of the
+# starting ones (0.8, 0.75 and 0.2 kg for three links) on joints of 2e-4 N m Coulomb friction and
+# 1e-3 N m s viscous friction, on the grade's own cart.  Link weights are those of built rigs and
+# the friction is two ordinary instrument bearings with a contactless encoder and a few times
+# margin (sources in the review linked from rulings.md); it is still not a measured rig.  With the
+# cart, its friction and the force limit also ten times larger this rig would move exactly as the
+# low-friction variant does; with the grade's cart it does not, so it has its own libraries.
+BASE_RIG = dict(joint_friction=0.2, link_mass=10.0)
 
 # track length m, peak accel m/s^2, top speed m/s, cart mass kg, encoder bits,
 # control rate Hz, delay s, parameter uncertainty, motor lag s, cart resolution m, jitter s
@@ -78,12 +86,12 @@ def _f(x) -> Array:
     return jnp.asarray(x, dtype=jnp.float64)
 
 
-def link_from_rod(length: float, tip_mass: float) -> tuple[float, float, float]:
-    """Uniform rod of `length` at ROD_DENSITY plus a point mass at its far end.
+def link_from_rod(length: float, tip_mass: float, rod_scale: float = 1.0) -> tuple[float, float, float]:
+    """Uniform rod of `length` at ROD_DENSITY * `rod_scale` plus a point mass at its far end.
 
     Returns (m, c, J): total mass, near joint to centre of mass, inertia about it.
     """
-    m_rod = ROD_DENSITY * length
+    m_rod = ROD_DENSITY * rod_scale * length
     m = m_rod + tip_mass
     c = (m_rod * length / 2 + tip_mass * length) / m
     J = (m_rod * length**2 / 12 + m_rod * (length / 2 - c) ** 2
@@ -119,33 +127,40 @@ def _exact(name: str, value: float) -> None:
                          f">= 0 and written exactly by :g ({value:g})")
 
 
-def variant_suffix(joint_friction: float = 1.0, last_tip_mass: float = 0.0) -> str:
+def variant_suffix(joint_friction: float = 1.0, last_tip_mass: float = 0.0, link_mass: float = 1.0) -> str:
     """Path suffix of a hardware variant: "" for the default, else "_jf<joint_friction>" when the
-    joint friction is not the default, then "_tip<last_tip_mass>" when the tip mass is not zero.
+    joint friction is not the default, then "_tip<last_tip_mass>" when the tip mass is not zero,
+    then "_lm<link_mass>" when the link weight is not the default.
 
     Raises ValueError for a value that `:g` does not write exactly (0.0200001 would share
     0.02's directory), and for a negative or NaN one.
     """
     _exact("joint_friction", joint_friction)
     _exact("last_tip_mass", last_tip_mass)
+    _exact("link_mass", link_mass)
     return (("" if joint_friction == 1.0 else f"_jf{joint_friction:g}")
-            + ("" if last_tip_mass == 0.0 else f"_tip{last_tip_mass:g}"))
+            + ("" if last_tip_mass == 0.0 else f"_tip{last_tip_mass:g}")
+            + ("" if link_mass == 1.0 else f"_lm{link_mass:g}"))
 
 
-def variant_root(joint_friction: float = 1.0, last_tip_mass: float = 0.0) -> str:
+def variant_root(joint_friction: float = 1.0, last_tip_mass: float = 0.0, link_mass: float = 1.0) -> str:
     """Where the reference libraries of a hardware variant live: "data/references" for the
     default, else "data/references" plus `variant_suffix` (e.g. "data/references_jf0.3_tip0.3")."""
-    return "data/references" + variant_suffix(joint_friction, last_tip_mass)
+    return "data/references" + variant_suffix(joint_friction, last_tip_mass, link_mass)
 
 
 def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float = 1.0,
-            last_tip_mass: float = 0.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
+            last_tip_mass: float = 0.0, link_mass: float = 1.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
     """Nominal parameters of a grade, checked with `checks.validate` before return.
 
     `joint_friction` scales the joint Coulomb friction `mu_joint` (default MU_JOINT); everything
     else, joint viscous friction and cart friction included, is unchanged.  `last_tip_mass` (kg)
     is a point mass at the far end of the last link (for one link, the only link); the other
     links and every length are unchanged, and the force limit follows the new total mass.
+    `link_mass` multiplies the weight of every link (rod and end mass, so mass and inertia; not
+    `last_tip_mass`, which is given in kg) and the joints' viscous friction with it, so that the
+    viscous friction stays the same against the link's weight; lengths, the cart and its friction
+    are unchanged and the force limit follows the new total mass.
     """
     if n not in (1, 2, 3, 4):
         raise ValueError(f"n must be 1, 2, 3 or 4, got {n!r}")
@@ -153,6 +168,8 @@ def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float
         raise ValueError(f"joint_friction must be >= 0, got {joint_friction!r}")
     if not last_tip_mass >= 0:
         raise ValueError(f"last_tip_mass must be >= 0, got {last_tip_mass!r}")
+    if not link_mass > 0:
+        raise ValueError(f"link_mass must be > 0, got {link_mass!r}")
     g = _grade(grade)
     substeps = _phys_steps(1 / g["rate"], "control period")
     delay_steps = _phys_steps(g["delay"], "delay")
@@ -160,8 +177,8 @@ def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float
     ls, ms, cs, Js = [], [], [], []
     for i in range(n):
         length = LINK_LENGTHS[i] * length_scale
-        tip = TIP_MASS if i < n - 1 else last_tip_mass
-        m, c, J = link_from_rod(length, tip)
+        tip = TIP_MASS * link_mass if i < n - 1 else last_tip_mass
+        m, c, J = link_from_rod(length, tip, link_mass)
         ls.append(length)
         ms.append(m)
         cs.append(c)
@@ -173,7 +190,7 @@ def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float
         l=_f(ls),
         c=_f(cs),
         J=_f(Js),
-        b_joint=jnp.full((n,), 1e-4, dtype=jnp.float64),
+        b_joint=jnp.full((n,), 1e-4 * link_mass, dtype=jnp.float64),
         mu_joint=jnp.full((n,), MU_JOINT * joint_friction, dtype=jnp.float64),
         b_cart=_f(1.0),
         mu_cart=_f(0.5),

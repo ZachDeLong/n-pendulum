@@ -39,6 +39,12 @@ Q_ANGLE_HOLD = 0.01    # rad: the angle scale of the gain that holds the target 
 HOLD_DOWN_ANGLE = 1.0  # multiplier on the hold gain's angle scale for links that hang at the target
 HOLD_DOWN_RATE = 1.0   # the same on their rate scale.  1.0 leaves the hold gain as it was; other values are a
 # probe's knob (probe 12 in docs/reports/method-search/probes.md) and are recorded in a run's settings.
+Q_CART_INT = 0.2        # m s: error scale of the time integral of the cart's position in the hold (`hold_integral`)
+INT_FORCE_CAP = 0.3     # share of f_max the integral term may ask for; the integral stops growing there
+# Why the hold can carry an integral state (ruling of 2026-12-10 in docs/reports/rulings.md): without one the hold
+# balances the links around whatever cart position cancels a constant error.  A fixed encoder offset of 0.1 degrees
+# on the last joint of three then moves the cart 0.5 to 0.6 m and 0.2 degrees takes it off the track (review of
+# 2026-12-10).  Published controllers for these rigs carry the state.  Q_CART_INT is a first value, not tuned.
 # process noise per tick, as standard deviations, scaled by sqrt(control_dt / 1e-3)
 W_POS = 1e-6           # m and rad
 W_CART_RATE = 0.01     # m/s
@@ -86,6 +92,23 @@ def steady(A, B, C, Q, R, W, V) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     S = steady_filter_cov(A, C, W, V)
     L = S @ C.T @ np.linalg.inv(C @ S @ C.T + V)
     return K, L, P
+
+
+def hold_integral(A, B, Q, R, control_dt: float) -> tuple[np.ndarray, float]:
+    """Steady LQR gain for the hold with one more state, the time integral of the cart's position error
+    (xi' = xi + control_dt * cart error, cost scale Q_CART_INT).  Returns (K over the 2n+3 states, the gain on xi)."""
+    A, B = np.asarray(A, dtype=np.float64), np.asarray(B, dtype=np.float64)
+    d = A.shape[0]
+    Aa = np.zeros((d + 1, d + 1))
+    Aa[:d, :d] = A
+    Aa[d, 0], Aa[d, d] = control_dt, 1.0
+    Ba = np.concatenate([B, [0.0]])
+    Qa = np.zeros((d + 1, d + 1))
+    Qa[:d, :d] = Q
+    Qa[d, d] = 1.0 / Q_CART_INT**2
+    P = _sym(solve_discrete_are(Aa, Ba[:, None], Qa, np.array([[R]])))
+    K = (Ba @ P @ Aa) / (R + Ba @ P @ Ba)
+    return K[:d], float(K[d])
 
 
 def lqr_along(As, Bs, Q, R, P_end) -> np.ndarray:

@@ -122,7 +122,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--n", type=int, required=True, choices=[1, 2, 3])
     ap.add_argument("--grade", required=True, choices=["lab", "mid", "hobby"])
-    ap.add_argument("--joint-friction", type=float, default=1.0)
+    ap.add_argument("--joint-friction", type=float, required=True,
+                    help="joint Coulomb friction as a multiple of MU_JOINT (1e-3 N m); required, there is no default rig: 0.02 is the low-friction variant, 1 the starting value at which two and three links fail")
     ap.add_argument("--last-tip-mass", type=float, default=0.0)
     ap.add_argument("--trials", type=int, required=True, help="the trial count of the --identify run (it fixes the rigs)")
     ap.add_argument("--first", type=int, default=None, help="use only the first N rigs")

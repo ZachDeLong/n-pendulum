@@ -1,8 +1,8 @@
 """Render planned transitions from the reference libraries to MP4.
 
-    python scripts/render_plans.py --n 3 --grade lab            # the default three videos
-    python scripts/render_plans.py --n 2 --grade mid --only 00_11 01_10
-    python scripts/render_plans.py --n 1 --grade hobby --all
+    python scripts/render_plans.py --joint-friction 1 --n 3 --grade lab            # the default three videos
+    python scripts/render_plans.py --joint-friction 1 --n 2 --grade mid --only 00_11 01_10
+    python scripts/render_plans.py --joint-friction 1 --n 1 --grade hobby --all
     python scripts/render_plans.py --n 3 --grade lab --joint-friction 0.02
     python scripts/render_plans.py --n 3 --grade lab --joint-friction 0.3 --last-tip-mass 0.3
 
@@ -88,8 +88,8 @@ def main():
     ap.add_argument("--only", nargs="+", default=None, help="transition ids, e.g. 00_11")
     ap.add_argument("--all", action="store_true", help="every transition with a stored motion")
     ap.add_argument("--out", default=None, help="default: out/plans plus the variant's suffix")
-    ap.add_argument("--joint-friction", type=float, default=1.0,
-                    help="joint Coulomb friction as a multiple of the default (default 1)")
+    ap.add_argument("--joint-friction", type=float, required=True,
+                    help="joint Coulomb friction as a multiple of MU_JOINT (1e-3 N m); required, there is no default rig: 0.02 is the low-friction variant, 1 the starting value at which two and three links fail")
     ap.add_argument("--last-tip-mass", type=float, default=0.0,
                     help="point mass at the far end of the last link, kg (default 0)")
     args = ap.parse_args()

@@ -262,7 +262,7 @@ def _sorted(libraries: Sequence[Library]) -> list[Library]:
 
 
 def feasibility_markdown(libraries: Sequence[Library], joint_friction: float = 1.0,
-                         last_tip_mass: float = 0.0) -> str:
+                         last_tip_mass: float = 0.0, link_mass: float = 1.0) -> str:
     """The feasibility document: opening paragraph, then a section per library.
 
     For a hardware variant other than the default, the paragraph opens by naming it: its joint
@@ -271,7 +271,11 @@ def feasibility_markdown(libraries: Sequence[Library], joint_friction: float = 1
     _, sentence = stop_point(libraries)
     friction = (f"{joint_friction:g} times the default joint Coulomb friction "
                 f"({MU_JOINT * joint_friction:g} N m per joint)")
-    if last_tip_mass != 0.0:
+    if link_mass != 1.0:
+        tip = "" if last_tip_mass == 0.0 else f", a {last_tip_mass:g} kg point mass at the far end of the last link"
+        variant = (f"These tables are for the hardware variant with links {link_mass:g} times the default weight"
+                   f"{tip} and {friction}. ")
+    elif last_tip_mass != 0.0:
         variant = (f"These tables are for the hardware variant with {friction} and a {last_tip_mass:g} kg "
                    "point mass at the far end of the last link. ")
     elif joint_friction != 1.0:

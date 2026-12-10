@@ -1,16 +1,19 @@
 """Plan every transition for the chosen link counts and grades; resumable.
 
-    python scripts/plan_all.py                       # everything: n = 1, 2, 3 on lab, mid, hobby
-    python scripts/plan_all.py --n 3 --grades lab --workers 12
-    python scripts/plan_all.py --n 2 --only 00_11 01_10 --redo
+    python scripts/plan_all.py --joint-friction 1                       # everything: n = 1, 2, 3 on lab, mid, hobby
+    python scripts/plan_all.py --joint-friction 1 --n 3 --grades lab --workers 12
+    python scripts/plan_all.py --joint-friction 1 --n 2 --only 00_11 01_10 --redo
     python scripts/plan_all.py --joint-friction 0.02         # the low-joint-friction variant
     python scripts/plan_all.py --joint-friction 0.3 --last-tip-mass 0.3     # design B
+    python scripts/plan_all.py --joint-friction 0.2 --link-mass 10          # the base rig of stage 6
 
 Writes data/references/n{n}_{grade}.npz, feasibility.md and feasibility.json; run files go to
 out/plan_runs, so an interrupted run continues where it stopped.  With --joint-friction other than
 1, both directories carry the variant's suffix (data/references_jf0.02, out/plan_runs_jf0.02); with
 --last-tip-mass (kg at the far end of the last link) other than 0, a "_tip" part follows
-(data/references_jf0.3_tip0.3).
+(data/references_jf0.3_tip0.3), and with --link-mass (the weight of every link as a multiple of the
+default) other than 1, a "_lm" part (data/references_jf0.2_lm10, the base rig of stage 6).
+--joint-friction is required: there is no default rig.
 --redo deletes the run files of the chosen groups (with --only, of those transitions) first.
 """
 
@@ -39,17 +42,21 @@ def main():
     ap.add_argument("--workers", type=int, default=None, help="default: CPU count - 4")
     ap.add_argument("--only", nargs="+", default=None, help="transition ids, e.g. 00_11")
     ap.add_argument("--redo", action="store_true", help="delete the groups' run files first")
-    ap.add_argument("--joint-friction", type=float, default=1.0,
-                    help="joint Coulomb friction as a multiple of the default (default 1)")
+    ap.add_argument("--joint-friction", type=float, required=True,
+                    help="joint Coulomb friction as a multiple of MU_JOINT (1e-3 N m); required, there is no default rig: 0.02 is the low-friction variant, 1 the starting value at which two and three links fail")
     ap.add_argument("--last-tip-mass", type=float, default=0.0,
                     help="point mass at the far end of the last link, kg (default 0)")
+    ap.add_argument("--link-mass", type=float, default=1.0,
+                    help="weight of every link as a multiple of the default (default 1)")
     args = ap.parse_args()
-    jf, tip = args.joint_friction, args.last_tip_mass
+    jf, tip, lm = args.joint_friction, args.last_tip_mass, args.link_mass
     if not jf >= 0:
         ap.error(f"--joint-friction must be >= 0, got {jf:g}")
     if not tip >= 0:
         ap.error(f"--last-tip-mass must be >= 0, got {tip:g}")
-    run_dir, root = default_run_dir(jf, tip), variant_root(jf, tip)
+    if not lm > 0:
+        ap.error(f"--link-mass must be > 0, got {lm:g}")
+    run_dir, root = default_run_dir(jf, tip, lm), variant_root(jf, tip, lm)
 
     if args.redo:
         for n in args.n:
@@ -62,8 +69,8 @@ def main():
 
     plan_all(args.n, args.grades, workers=args.workers, run_dir=run_dir, root=root, only=args.only,
              on_group=lambda lib, s: print(group_summary(lib, s), flush=True), joint_friction=jf,
-             last_tip_mass=tip)
-    print(stop_point(stored_libraries(root, jf, tip))[1])     # every group planned so far, not only this call's
+             last_tip_mass=tip, link_mass=lm)
+    print(stop_point(stored_libraries(root, jf, tip, lm))[1])     # every group planned so far, not only this call's
 
 
 if __name__ == "__main__":

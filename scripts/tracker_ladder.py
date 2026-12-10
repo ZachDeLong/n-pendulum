@@ -1,10 +1,10 @@
 """Success of the classical tracker on one transition at each realism level.
 
-    python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 [--trials 200] [--seed 0]
+    python scripts/tracker_ladder.py --joint-friction 0.02 --n 3 --grade lab --start 000 --target 111 [--trials 200] [--seed 0]
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --joint-friction 0.1
-    python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --seed 1 --levels full
+    python scripts/tracker_ladder.py --joint-friction 0.02 --n 3 --grade lab --start 000 --target 111 --seed 1 --levels full
     python scripts/tracker_ladder.py --n 3 --grade lab --start 000 --target 111 --joint-friction 0.3 --last-tip-mass 0.3
-    python scripts/tracker_ladder.py --n 3 --grade lab --start 010 --target 101 --library-root data/references_jf0.02_trackable
+    python scripts/tracker_ladder.py --joint-friction 0.02 --n 3 --grade lab --start 010 --target 101 --library-root data/references_jf0.02_trackable
 
 Prints one `summarize` line per level: ideal, nominal, the five single-effect levels (nominal
 plus one part of full: pushes, spread, friction, offsets, jitter) and full.  A level whose trials
@@ -13,7 +13,7 @@ and marked "deterministic, 1 run".  Each line ends with what the success rule do
 over the successful trials: the link hunt (median and 90th percentile of the hold error), the
 cart's peak excursion in the hold window and its position and speed at the end of the trial
 (median and maximum).  --joint-friction and --last-tip-mass
-pick the hardware variant (default LOW_JOINT_FRICTION and no tip mass); the reference comes from
+pick the hardware variant (--joint-friction is required; no tip mass by default); the reference comes from
 the variant with a planned library, the same tip mass and the nearest joint friction, named in
 the first line, read from --library-root when given (for instance the trackable library
 data/references_jf0.02_trackable of scripts/plan_trackable.py).  Runs on the CPU unless
@@ -28,7 +28,6 @@ import argparse  # noqa: E402
 import time  # noqa: E402
 
 from npend.control.evaluate import EFFECTS, deterministic, nearest_planned, run_trials, summarize  # noqa: E402
-from npend.params import LOW_JOINT_FRICTION  # noqa: E402
 
 LEVELS = ("ideal", "nominal") + tuple(f"nominal+{e}" for e in EFFECTS) + ("full",)
 
@@ -60,8 +59,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS), metavar="LEVEL",
                     help="levels to run, from: " + ", ".join(LEVELS) + " (default: all)")
-    ap.add_argument("--joint-friction", type=float, default=LOW_JOINT_FRICTION,
-                    help=f"joint Coulomb friction as a multiple of the default (default {LOW_JOINT_FRICTION})")
+    ap.add_argument("--joint-friction", type=float, required=True,
+                    help="joint Coulomb friction as a multiple of MU_JOINT (1e-3 N m); required, there is no default rig: 0.02 is the low-friction variant, 1 the starting value at which two and three links fail")
     ap.add_argument("--last-tip-mass", type=float, default=0.0,
                     help="point mass at the far end of the last link, kg (default 0)")
     ap.add_argument("--library-root", default=None,
