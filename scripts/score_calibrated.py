@@ -38,6 +38,10 @@ offsets the calibration read at rest; both are off unless given, so earlier runs
 own commands.  Every record carries the cart's peak excursion in the hold window (`hold_cart_m`), its
 position and speed at the end of the trial (`end_cart_m`, `end_cart_speed_mps`) and `success_cart`: the
 success rule plus the cart at rest near the centre (`npend.control.evaluate.cart_ok`).
+
+--set NAME=VALUE ... changes one hardware figure of the grade for the plant and for the controller that is
+built for it (a stage 6 sweep point; `OVERRIDES` lists the names).  None of them needs another reference
+library.  The comparison with the nominal design at the end is skipped for such a run.
 """
 
 import os
@@ -59,6 +63,44 @@ from npend.control.evaluate import (BAND, CART_END_M, CART_END_SPEED, HOLD_S, SE
 from npend.planner.batch import _worker_env, _Workers  # noqa: E402
 
 MAX_WORKERS = 6
+# --set names: what each changes.  The controller is designed for the changed hardware (it knows its own delay,
+# motor lag and encoder resolution); the spread, the pushes and the offsets are drawn per trial and unknown to it.
+OVERRIDES = {
+    "push_scale": "size of the random pushes, as a share of the reference load (grades: 0.05)",
+    "push_rate": "pushes per second (grades: 0.5)",
+    "spread": "per-trial spread of masses, lengths, centres of mass and inertias (grades: 0.10, 0.05, 0.02)",
+    "enc_bits": "joint encoder resolution in bits per turn (grades: 12, 16, 20)",
+    "enc_offset_deg": "largest fixed offset of a joint encoder, degrees (default 0.05)",
+    "delay_s": "command delay, s; a whole number of control ticks (grades: 4e-3, 2e-3, 5e-4)",
+    "motor_lag_s": "motor lag time constant, s (grades: 5e-3, 2e-3, 1e-3)",
+}
+
+
+def apply_overrides(cfg, hw, grade: str, overrides: dict):
+    """(hw, frac) of a sweep point: the grade's hardware and parameter spread with `overrides` applied.
+    Also sets `params.ENC_OFFSET_MAX` for "enc_offset_deg" (call it in every process that draws trials)."""
+    import math
+
+    import jax.numpy as jnp
+
+    from npend import params
+    frac = params.uncertainty(grade)
+    for name, v in overrides.items():
+        if name not in OVERRIDES:
+            raise ValueError(f"unknown --set name {name!r}; known: {sorted(OVERRIDES)}")
+        if name == "spread":
+            frac = float(v)
+        elif name == "enc_bits":
+            hw = hw._replace(enc_res=jnp.asarray(2 * math.pi / 2 ** float(v), jnp.float64))
+        elif name == "enc_offset_deg":
+            params.ENC_OFFSET_MAX = math.radians(float(v))
+        elif name == "delay_s":
+            hw = hw._replace(delay_steps=jnp.asarray(params._phys_steps(float(v), "delay"), jnp.int32))
+        elif name == "motor_lag_s":
+            hw = hw._replace(tau_motor=jnp.asarray(float(v), jnp.float64))
+        else:
+            hw = hw._replace(**{name: jnp.asarray(float(v), jnp.float64)})
+    return hw, frac
 
 
 def _config(text: str) -> tuple:
@@ -74,7 +116,7 @@ def _task(job):
     from npend.control.evaluate import _conditions, trial_params
     from npend.control.tracker import design, init_state, make_policy
     from npend.env import reset, rollout_reduce
-    from npend.params import uncertainty, variant_root
+    from npend.params import variant_root
     import numpy as np
 
     from npend.planner.library import load
@@ -91,6 +133,10 @@ def _task(job):
     t0 = time.perf_counter()
     try:
         cfg, p, hw = _conditions(n, grade, jf, "full", tip, lm)
+        hw, frac = apply_overrides(cfg, hw, grade, spec["overrides"])
+        if spec["overrides"]:
+            from npend import checks
+            checks.validate(cfg, p, hw, frac)
         root = variant_root(jf, tip, lm) if spec["library_root"] is None else spec["library_root"]
         model = from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip, link_mass=lm)
         lib = load(n, grade, root, model=model)
@@ -99,12 +145,12 @@ def _task(job):
         dt = cfg.control_dt
         S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
 
-        fit_fn = (ident.make_identify(cfg, p, hw, uncertainty(grade), spec["identify"])
+        fit_fn = (ident.make_identify(cfg, p, hw, frac, spec["identify"])
                   if spec["identify"] is not None else None)
         keys = jax.random.split(jax.random.key(spec["seed"]), spec["trials"])
         records = []
         for i in indices:
-            p_i, hw_i = trial_params("full", keys[i], p, hw, uncertainty(grade))
+            p_i, hw_i = trial_params("full", keys[i], p, hw, frac)
             ref, note, extra = ref0, None, {}
             p_d = p_i                                      # the parameters the planner and tracker are given
             offsets = None                                 # the joint encoder offsets the tracker is given
@@ -183,6 +229,8 @@ def main():
                     help="the hold carries the integral of the cart's position error as a state")
     ap.add_argument("--use-offsets", action="store_true",
                     help="with --identify: the tracker removes the encoder offsets the calibration read at rest")
+    ap.add_argument("--set", nargs="+", default=[], metavar="NAME=VALUE",
+                    help="hardware figures of this sweep point: " + "; ".join(f"{k}: {v}" for k, v in OVERRIDES.items()))
     ap.add_argument("--library-root", default=None, help="default: the variant's stored library")
     ap.add_argument("--start", type=_config, default=None)
     ap.add_argument("--target", type=_config, default=None)
@@ -220,8 +268,14 @@ def main():
                     seed=args.seed, realism="full", replan=args.replan, identify=args.identify,
                     design="true physical parameters" if args.identify is None else "parameters fitted to a calibration run",
                     controller=controller_settings("classical"))
-    new = dict(link_mass=args.link_mass, integral=args.integral, use_offsets=args.use_offsets)
-    if new != dict(link_mass=1.0, integral=False, use_offsets=False):    # lines of earlier runs carry none of these
+    overrides = {}
+    for item in args.set:
+        name, _, value = item.partition("=")
+        if name not in OVERRIDES or not value:
+            ap.error(f"--set takes NAME=VALUE with NAME one of {sorted(OVERRIDES)}, got {item!r}")
+        overrides[name] = float(value)
+    new = dict(link_mass=args.link_mass, integral=args.integral, use_offsets=args.use_offsets, overrides=overrides)
+    if new != dict(link_mass=1.0, integral=False, use_offsets=False, overrides={}):    # lines of earlier runs carry none of these
         settings.update(new, cart_rule=dict(end_m=CART_END_M, end_speed_mps=CART_END_SPEED))
         if args.integral:
             from npend.control import lqg
@@ -246,7 +300,8 @@ def main():
         with open(args.fits_from, encoding="utf-8") as fh:
             for rec in map(json.loads, filter(str.strip, fh)):
                 same = all(rec.get(k) == settings[k] for k in ("n", "grade", "joint_friction", "last_tip_mass", "trials",
-                                                               "seed", "identify")) and rec.get("link_mass", 1.0) == args.link_mass
+                                                               "seed", "identify")) and rec.get("link_mass", 1.0) == args.link_mass \
+                    and rec.get("overrides", {}) == overrides
                 if not same:
                     ap.error(f"{args.fits_from} is from a run on another rig set (rig, grade, seed, trials or calibration)")
                 if "theta" in rec:
@@ -274,6 +329,11 @@ def main():
             ok_n = sum(r["success"] for r in done.values())
             print(f"[{time.perf_counter() - t0:.0f} s] {len(done)} trials, {ok_n} succeeded", flush=True)
 
+    rate = sum(r["success"] for r in done.values()) / max(len(done), 1)
+    if overrides:
+        print(f"done, {time.perf_counter() - t0:.0f} s; {rate:.3f} of {len(done)} at {overrides} "
+              "(no comparison with the nominal design at a sweep point)", flush=True)
+        return
     from npend.control.evaluate import run_trials
     import numpy as np
     stats = run_trials(args.n, args.grade, args.start, args.target, trials=args.trials, seed=args.seed,

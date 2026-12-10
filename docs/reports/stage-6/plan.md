@@ -1,0 +1,101 @@
+# Stage 6: sensitivity sweeps
+
+Written 2026-12-10 after Zach's rulings of that date (`../rulings.md`), before any run of it. Predictions are written here before their runs, as in `../method-search/probes.md`; results go under them when the runs finish, and the tables are written by `scripts/stage6.py report` into `results.md`.
+
+## The question
+
+Starting from a rig on which identify-then-plan works, change one thing about the hardware at a time and find where three-link success collapses. The controller is rebuilt at each value: each rig is identified, its motion planned again and its tracker designed, which takes seconds.
+
+## The base point
+
+| | |
+|---|---|
+| Rig | `params.BASE_RIG`: links of 0.8, 0.75 and 0.2 kg, joint Coulomb friction 2e-4 N m, joint viscous friction 1e-3 N m s, the grade's own cart (ruling 1) |
+| Grade | `mid`: 1 kg cart, 30 m/s² (82.5 N with these links), 16 bit encoders, 1 kHz, 2 ms delay, parts within 5% |
+| Method | 2 s calibration from hanging at rest, constants fitted, the library motion planned again for the fit, classical tracker designed for the fit |
+| Hold | with the integral of the cart's position error as a state, and the encoder offsets read at rest removed (ruling 3) |
+| Trials | `full` realism, from rest, 60 rigs on seed 21 (no earlier decision used this seed) |
+| Rules | recorded for every trial: links within 5 degrees for 10 s without a track end (`success`, the rule of every earlier figure), and the same with the cart within 0.10 m of the centre and under 0.10 m/s at the end (`success_cart`) |
+
+What differs from the rig of probes 4 to 21: the links are ten times heavier and the joint friction ten times larger, which by itself changes nothing (the equations scale), but the cart and its friction are not ten times larger, so the links now weigh 1.75 kg on a 1 kg cart instead of 0.175 kg. That is a new rig and its libraries were planned for it (`data/references_jf0.2_lm10`, all 56 three-link transitions planned on `mid` at 2.5 s each).
+
+## How a point is scored
+
+Eight transitions, 60 rigs each: 000 to 111, 101 to 111, 111 to 000, 010 to 101, 110 to 001, 100 to 010, 011 to 100, and 000 to 011. The first seven are pooled and reported with a 95% interval. 000 to 011 is reported on its own, because holding 011 on `mid` is the known weak case (probes 9 to 12) and would set every pooled figure.
+
+Per-transition pass counts are not used to locate a collapse: at 60 trials a transition whose true rate is 93% passes 57 of 60 four times in ten. A point "passes" when the pooled rate's interval lies above 95%, "fails" when it lies below, and is otherwise reported as its interval.
+
+A first pass along an axis uses four of the eight (000 to 111, 101 to 111, 111 to 000, 000 to 011) to find where the rate changes; the eight are run at the base and at the last value that passes. All 56 are run only at the base and at the last passing value of each axis, and only once the axis is settled.
+
+One reference column, at the base only: the same trials with the nominal plan and the nominal tracker, to show what identification buys.
+
+## Axes
+
+| Axis | Values | Needs | State |
+|---|---|---|---|
+| Friction dead zone: joint friction against link weight | joint friction 5e-4, 1e-3, 2e-3 and 5e-3 N m on the base links (dead zone of the last link 0.15, 0.29, 0.58 and 1.5 degrees; base 0.06) | a planned library at each value (about 20 minutes each for `mid`) | planned below |
+| Push size | 0.025, 0.10, 0.20 of the reference load (base 0.05) | nothing | planned below |
+| Parameter spread | 10% and 20% (base 5%) | nothing | planned below |
+| Encoder offset | up to 0.2 and 0.5 degrees (base 0.05) | nothing | planned below |
+| Encoder resolution | 14, 12, 10 bit (base 16) | nothing | not yet written |
+| Command delay, motor lag | 4, 6, 8 ms; 5, 10 ms | nothing | not yet written |
+| Encoder error that varies with angle, and noise | 0.05 to 0.8 degrees | a change to the simulator's encoder model | not yet built |
+| Control rate | 500 Hz, 250 Hz | a library at each rate | not yet written |
+| Force limit, top speed, track length | | a library at each value | not yet written |
+| Link length scale | down to 0.5 | a library at each value | not yet written |
+| Actuator error the model does not have (force scale, lag and delay unknown to the controller) | | plant-side changes; a scratch check exists (review of 2026-12-10) | not yet built |
+| Calibration length and amplitude | | nothing; probes 14 and 20 started it on the light rig | not yet written |
+
+Also owed before the report, from the review: one and two links through identify-then-plan on every grade, three links on `hobby` beyond the swing-up, the base on `lab`, chains of 20 on the base rig, and the unbroken sequence (probe 21) on the base rig.
+
+## Run 1: the base point
+
+`./dev python scripts/stage6.py run --point base`
+
+**Prediction** (written before the run). The seven pooled transitions: 408 or more of 420 under the links-only rule (97%). 000 to 011: 48 to 58 of 60. With the cart judged, the pooled rate is at least 90%: the integral hold kept the cart within 8 cm in four trials on the light rig, but a push in the last second of a trial can leave the cart moving faster than 0.10 m/s, so some loss is expected. The nominal plan passes (57 of 60) on at most three of the eight transitions.
+
+Why it could be wrong: nothing has been run on this rig. Its links outweigh its cart, which the light rig's never did, and the integral hold has not been scored under pushes.
+
+**What each outcome means.** If the pooled rate is 97% or more: the heavier rig on a realistic cart behaves as the light one did, ruling 1's rig stands as the base, and the sweeps start from it. If it is clearly lower (interval below 95%): the cause is read from the records first (falls during the motion, the band, or the calibration leaving the track), and the same eight are run with `--rig light` on the same seed to tell the rig from the seed and from the new hold, before any sweep.
+
+## Run 2: the hold of probes 4 to 21 on the base rig
+
+`./dev python scripts/stage6.py run --point base_plain_hold --plain-hold --transitions 000_111 111_000 000_011`
+
+The same rigs and fits with no integral state and the offsets not removed, on three transitions.
+
+**Prediction.** Links-only rule: within two points of run 1 on each transition. Cart judged: under half of the trials pass, against 90% or more in run 1. If the links-only rate is clearly higher here than in run 1, the integral state costs link accuracy and its weight (`lqg.Q_CART_INT`, a first value) is the thing to look at.
+
+## Run 3: push size
+
+`./dev python scripts/stage6.py run --point push_0.10 --set push_scale=0.10 --transitions 000_111 101_111 111_000 000_011`, and the same at 0.20 and 0.025.
+
+**Prediction.** At 0.10 the three pooled transitions fall to between 85% and 97% and 000 to 011 falls below 40 of 60. At 0.20 the pooled rate is under 70%. At 0.025 everything is at or above the base and 000 to 011 reaches 57 of 60. So the result depends on an invented number, and the report has to plot it.
+
+## Run 4: encoder offset
+
+`... --point offset_0.2 --set enc_offset_deg=0.2`, and 0.5.
+
+**Prediction.** With the offsets read at rest and removed, both values score within two points of the base under both rules. This is the simulator's most generous case: the links hang exactly plumb before the calibration, so the reading at rest is the offset to within one count. On a rig the reading is only as good as the friction dead zone at rest (0.06 degrees for the last link here). That limit is the dead-zone axis, not this one.
+
+## Run 5: parameter spread
+
+`... --point spread_0.10 --set spread=0.10`, and 0.20.
+
+**Prediction.** 10%: within two points of the base. 20%: pooled 90% or more. The method's claim is that this axis is nearly flat, because the plan is made for the fit and not for the drawing. If 20% collapses, the first things to read are the fits' errors and how many calibrations leave the track: the calibration's cart loop is tuned on the nominal mass.
+
+## Run 6: the friction dead zone
+
+`./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.5 --link-mass 10`, then `./dev python scripts/stage6.py run --point jf_0.5 --joint-friction 0.5 --transitions 000_111 101_111 111_000 000_011`; the same at 1, 2 and 5.
+
+**Prediction.** 5e-4 N m (dead zone 0.15 degrees): pooled 85 to 97%. 1e-3 N m (0.29 degrees): 50 to 90%. 2e-3 and 5e-3: under 50%, with 5e-3 near zero. I am least sure of this one. The only evidence is the uncalibrated tracker on a library planned for another friction (0.455 and 0.135 on the swing-up at the values that correspond to 5e-4 and 1e-3 here), and part of that fall was the plan not matching; against that, the tracker's gains still ignore Coulomb friction.
+
+**What it means.** The last value that passes is the joint friction a three-link rig with these links has to reach, in N m, to be compared with bearing and slip-ring figures. If 1e-3 N m passes, a slip ring is still out (0.02 to 0.05 N m) but sealed bearings are in.
+
+## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
+
+Not run in the cloud: it needs hours of GPU training.
+
+Fit one `mid` rig of the base set from its 2 s calibration. Train TQC (`scripts/train_tqc.py`) on the fitted model with no parameter spread, on 000 to 111, as a correction to the replanned reference and, separately, from scratch. Score each on that one rig (200 trials of pushes and jitter) and on the 59 other rigs' true parameters.
+
+**Prediction.** On its own rig the trained controller reaches 95% within 12 plant hours, as TQC did on `lab` with nominal parts. On the other rigs it scores under 50%. If so, the recipe that works on hardware (Koo et al., 2026) works here too, and the README's "30 hours got nothing" describes training against unknown parts, not learning as such. `train_tqc.py` takes the grade's nominal parameters today; it needs a way to be given a fitted rig before this can run.

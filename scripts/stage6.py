@@ -1,0 +1,165 @@
+"""Stage 6: score one point of a sensitivity sweep, or write the table of every point scored so far.
+
+usage (from the repository root):
+  ./dev python scripts/stage6.py run --point base
+  ./dev python scripts/stage6.py run --point push_0.10 --set push_scale=0.10
+  ./dev python scripts/stage6.py report [--out docs/reports/stage-6/results.md]
+
+A point is the base of stage 6 (docs/reports/stage-6/plan.md) with the --set figures changed: three links
+on `mid`, the base rig (`params.BASE_RIG`), each rig identified from a 2 s calibration run, the motion
+planned again for the fit, the classical tracker with the integral hold and the measured encoder offsets,
+`full` realism, 60 rigs on seed 21.  `run` scores the eight transitions of TRANSITIONS on those rigs with
+`scripts/score_calibrated.py`, one after another, into out/stage6/<point>/<start>_<target>.jsonl; the
+rigs are identified once, in the first transition's run, and the others take their fits from it.
+Everything is appended and resumable: a rerun does only what is missing.  --grade, --seed, --rigs,
+--transitions, --identify, --rig, --joint-friction and --plain-hold change the base itself (give such a run
+its own --point name).
+
+`report` reads every point under out/stage6 and writes one table: per transition the successes under the
+links-only rule and with the cart judged, and the pooled rate over the transitions that do not end at 011
+with its 95% Wilson interval.  000 to 011 is reported on its own: holding 011 on `mid` is the known weak
+case and would otherwise set every pooled figure.
+"""
+
+import argparse
+import glob
+import json
+import math
+import os
+import subprocess
+import sys
+
+TRANSITIONS = ("000_111", "101_111", "111_000", "010_101", "110_001", "100_010", "011_100", "000_011")
+SEED, RIGS, GRADE, IDENTIFY = 21, 60, "mid", 2.0
+RIGS_OF = {"base": dict(joint_friction=0.2, link_mass=10.0),            # params.BASE_RIG
+           "light": dict(joint_friction=0.02, link_mass=1.0)}           # the low-friction variant of probes 4 to 21
+ROOT = "out/stage6"
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson interval of k successes in n."""
+    if n == 0:
+        return math.nan, math.nan
+    ph, d = k / n, 1 + z * z / n
+    mid, half = (ph + z * z / (2 * n)) / d, z * math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / d
+    return mid - half, mid + half
+
+
+def run(args):
+    folder = os.path.join(ROOT, args.point)
+    os.makedirs(folder, exist_ok=True)
+    rig = RIGS_OF[args.rig]
+    first = None
+    for tid in args.transitions:
+        start, target = tid.split("_")
+        out = os.path.join(folder, tid + ".jsonl")
+        cmd = [sys.executable, os.path.join(os.path.dirname(__file__), "score_calibrated.py"), "--n", "3",
+               "--grade", args.grade, "--joint-friction", f"{rig['joint_friction']:g}", "--link-mass", f"{rig['link_mass']:g}",
+               "--start", start, "--target", target, "--trials", str(args.rigs), "--seed", str(args.seed),
+               "--identify", f"{args.identify:g}", "--workers", str(args.workers), "--out", out]
+        if not args.plain_hold:
+            cmd += ["--integral", "--use-offsets"]
+        if args.joint_friction is not None:
+            cmd[cmd.index("--joint-friction") + 1] = f"{args.joint_friction:g}"
+        if args.set:
+            cmd += ["--set", *args.set]
+        if first is not None:
+            cmd += ["--fits-from", first]
+        print("+ " + " ".join(cmd), flush=True)
+        subprocess.run(cmd, check=True)
+        first = out if first is None else first
+
+
+def _point(folder: str) -> dict:
+    """{transition id: list of records} of one point's folder."""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(folder, "*.jsonl"))):
+        with open(path, encoding="utf-8") as fh:
+            out[os.path.basename(path)[:-6]] = [json.loads(line) for line in fh if line.strip()]
+    return out
+
+
+def report(args):
+    lines = ["# Stage 6 results", "",
+             "Written by `scripts/stage6.py report` from the trial records under `out/stage6`. Each cell is successes "
+             "of trials under the links-only rule, then with the cart judged as well (in brackets). \"Pooled\" is over "
+             "the transitions that do not end at 011, links-only rule, with its 95% Wilson interval; the last column "
+             "is the same with the cart judged.", ""]
+    points = sorted(d for d in glob.glob(os.path.join(ROOT, "*")) if os.path.isdir(d))
+    tids = [t for t in TRANSITIONS]
+    head = ["point", "set"] + [t.replace("_", " to ") for t in tids] + ["pooled", "pooled, cart judged"]
+    lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    for folder in points:
+        recs = _point(folder)
+        if not recs:
+            continue
+        any_rec = next(iter(recs.values()))[0]
+        row = [os.path.basename(folder), ", ".join(f"{k}={v:g}" for k, v in any_rec.get("overrides", {}).items()) or "none"]
+        k = kc = n = 0
+        for t in tids:
+            rs = recs.get(t)
+            if not rs:
+                row.append("")
+                continue
+            ok, okc = sum(r["success"] for r in rs), sum(r.get("success_cart", False) for r in rs)
+            row.append(f"{ok} of {len(rs)} ({okc})")
+            if not t.endswith("_011"):
+                k, kc, n = k + ok, kc + okc, n + len(rs)
+        lo, hi = wilson(k, n)
+        loc, hic = wilson(kc, n)
+        row += [f"{k} of {n}, {100 * k / max(n, 1):.1f}% ({100 * lo:.1f} to {100 * hi:.1f})",
+                f"{kc} of {n}, {100 * kc / max(n, 1):.1f}% ({100 * loc:.1f} to {100 * hic:.1f})"]
+        lines.append("| " + " | ".join(row) + " |")
+    lines += ["", "## Failures by kind", "",
+              "| point | trials | calibration left the track | not replanned | plant failed (track end or fall) | "
+              "links outside the band | cart not at rest near the centre only | median cart at end, cm | "
+              "largest cart excursion in the hold, cm |", "|" + "---|" * 9]
+    for folder in points:
+        rs = [r for v in _point(folder).values() for r in v]
+        if not rs:
+            continue
+        cal = sum(r.get("replan_status") == "calibration left the track" for r in rs)
+        unplanned = sum(r.get("replan_status") not in (None, "verified", "calibration left the track") for r in rs)
+        plant = sum(r["failed"] for r in rs) - cal - unplanned
+        band = sum((not r["failed"]) and (not r["success"]) for r in rs)
+        cart = sum(r["success"] and not r.get("success_cart", False) for r in rs)
+        ends = sorted(abs(r["end_cart_m"]) for r in rs if r["success"] and "end_cart_m" in r)
+        holds = [r["hold_cart_m"] for r in rs if r["success"] and "hold_cart_m" in r]
+        lines.append(f"| {os.path.basename(folder)} | {len(rs)} | {cal} | {unplanned} | {plant} | {band} | {cart} | "
+                     f"{100 * ends[len(ends) // 2]:.1f} | {100 * max(holds):.0f} |" if ends else
+                     f"| {os.path.basename(folder)} | {len(rs)} | {cal} | {unplanned} | {plant} | {band} | {cart} | | |")
+    text = "\n".join(lines) + "\n"
+    if args.out:
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+        with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+    print(text)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="what", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--point", required=True, help="name of the point: its folder under out/stage6")
+    r.add_argument("--set", nargs="+", default=[], metavar="NAME=VALUE", help="as scripts/score_calibrated.py --set")
+    r.add_argument("--rig", default="base", choices=sorted(RIGS_OF))
+    r.add_argument("--grade", default=GRADE, choices=["lab", "mid", "hobby"])
+    r.add_argument("--seed", type=int, default=SEED)
+    r.add_argument("--rigs", type=int, default=RIGS)
+    r.add_argument("--identify", type=float, default=IDENTIFY, help="s of calibration run")
+    r.add_argument("--transitions", nargs="+", default=list(TRANSITIONS))
+    r.add_argument("--plain-hold", action="store_true",
+                   help="the hold of probes 4 to 21: no integral state, encoder offsets not removed")
+    r.add_argument("--joint-friction", type=float, default=None,
+                   help="another joint friction than the rig's (multiple of MU_JOINT); its library must be planned")
+    r.add_argument("--workers", type=int, default=4)
+    r.set_defaults(fn=run)
+    t = sub.add_parser("report")
+    t.add_argument("--out", default=None)
+    t.set_defaults(fn=report)
+    args = ap.parse_args()
+    args.fn(args)
+
+
+if __name__ == "__main__":
+    main()
