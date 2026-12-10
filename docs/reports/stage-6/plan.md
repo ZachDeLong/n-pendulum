@@ -230,6 +230,8 @@ So on the base rig of rulings 1 and 7 the method passes all eight scored transit
 
 **Prediction (written before the library is planned).** The dead zone is friction against link weight and the cart does not enter it, so 5e-4 N m should cost about what it cost on the 1 kg cart (52, 52 and 60 of 60): 000 to 111 and 101 to 111 between 46 and 57, 111 to 000 at 59 or 60, 000 to 011 under 50, failures in the band and not the plant. If the two all-up transitions are back at 58 or more, the 1 kg failures were the cart's and the friction limit moves up.
 
+**Result at 5e-4 N m (2026-12-10). Prediction held.** 000 to 111: 51 of 60 (26 with the cart judged). 101 to 111: 50 (28). 111 to 000: 60 (60). 000 to 011: 38 (38). The three pooled: 161 of 180 (89.4%, 84.1 to 93.1), against 164 on the 1 kg cart. All 41 links-only failures are the band with the plant alive. So the friction limit is the links' and not the cart's: at two and a half times the base friction the bar is lost on either cart, and holding 011 goes first. The cart-judged figures fall much further (63%) because the cart creeps in the dead zone and is still moving at the last tick. Still to do on this axis: a value between 2e-4 and 5e-4 N m (3e-4), to place the edge.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
