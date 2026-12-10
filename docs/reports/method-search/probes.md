@@ -586,3 +586,19 @@ Not a probe: no prediction was written, and it was seen while rendering one tria
 **After it** (`out/settle_after_calibration.py`): with the calibration's cart loop holding the cart at the centre and pushes still arriving, the largest link swing in a 5 s window is 14 to 44 degrees at 30 s, 10 to 28 at 2 minutes and 6 to 17 at just under 4 minutes, for both calibration lengths. None of the six runs stays inside 5 degrees within 4 minutes.
 
 **What it means.** Every scored trial starts from rest (`reset`), as a separate run from the calibration. The figure of 2 s is the plant data the fit needs. It is not the time until a rig with these joints is ready for its first transition: that includes minutes of waiting, or a step that damps the swing, or a gentler calibration, and none of the three has been tried. The earlier descriptions of the calibration as the links swaying were wrong.
+
+## Probe 20: does the fit need the violent calibration?
+
+Written 2026-12-09, before the run. Probe 19 is still running; this one runs in a single process beside it.
+
+**The doubt.** The observation above: the calibration throws the links over the top and they take minutes to settle on these joints, so a rig is not ready 2 s after it starts. The cart amplitude (`TRAVEL`, 0.3 of the track half-length) was a first guess, never tested. If a much smaller shake gives a fit that carries the plan just as well, the links stay near hanging and the wait can become short. If it does not, the method needs the violent motion and the wait is part of its cost.
+
+**What was measured first, to choose the amplitudes** (`out/excitation_vs_travel.py`, eight `mid` rigs, the 2 s run, no trial scored). The links' largest swing from hanging grows in proportion to the cart's amplitude: 140 to 158 degrees at 0.3 (cart peak 22.5 cm), 25 to 30 at 0.05 (3.75 cm), 10 to 12 at 0.02 (1.5 cm), 2.0 to 2.5 at 0.005 (0.38 cm). The swing does not end with the run: 15 to 20 s later it is 10 to 13, about 4 and about 1 degree for those three amplitudes.
+
+**Setup.** Everything as probe 14's 2 s runs (`mid`, joint friction 0.02, seed 1, the first 60 rigs of 120, direct motions, each trial from rest, each amplitude identifying its own fits) except `TRAVEL`: 0.05, 0.02 and 0.005. The same two transitions: the swing-up 000->111 and the direct 101->111, which at 0.3 score 60 and 59 of 60 and with no calibration 20 and 0. `out/score_gentle.py` sets the amplitude and calls `scripts/score_calibrated.py` unchanged with one worker; `out/probe20/`. The records do not store the amplitude, so each amplitude has its own files, named for it.
+
+**Prediction.** 0.05 and 0.02 pass both transitions (57 of 60 or more). 0.005 fails 101->111 and keeps the swing-up at 50 or more. The reasoning: near hanging the links still show every constant the full motion depends on, so the fit should survive a smaller swing until the encoder steps, the pushes and the fit's prior at nominal are no longer small beside it; at 2 degrees of swing they are not. The fit has been sturdier than predicted before (probe 14).
+
+**What each outcome means.** If 0.02 passes both: a calibration that keeps the links within about 12 degrees of hanging is enough on these two, and the next probe is the whole sequence as one unbroken run (calibrate, damp the swing with the hold at all-down, then the transition, with no reset in between), which is what a rig would do. If only 0.05 passes: the same, with a larger swing to damp. If none passes: the method needs the violent motion, and the minutes of settling (or a controller that brings spinning links to rest) are part of what it costs. Either way this is two transitions on one seed and says nothing yet about all 56.
+
+**Result.** (to be filled in)
