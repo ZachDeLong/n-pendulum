@@ -222,6 +222,12 @@ So on the base rig of rulings 1 and 7 the method passes all eight scored transit
 
 **Prediction (written as the run started, before any trial of it was read).** On the 1 kg cart pushes of twice the base size dropped the two transitions that end at all-up to 36 and 34 of 60, all in the hold with the plant alive. A heavier cart with more force gives the hold more to work with but the pushes act on the links, which are the same, so a partial recovery: the three pooled between 75% and 92%, 111 to 000 at 59 or 60, and 000 to 011 under 45 of 60. If the pooled three are back above 95% the 1 kg result was about the cart and not the pushes.
 
+## Run 9: the friction dead zone on the 5 kg cart
+
+`./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.5 --link-mass 10 --cart-mass 5`, then `./dev python scripts/stage6.py run --point jf_0.5_cm5 --joint-friction 0.5 --transitions 000_111 101_111 111_000 000_011`.
+
+**Prediction (written before the library is planned).** The dead zone is friction against link weight and the cart does not enter it, so 5e-4 N m should cost about what it cost on the 1 kg cart (52, 52 and 60 of 60): 000 to 111 and 101 to 111 between 46 and 57, 111 to 000 at 59 or 60, 000 to 011 under 50, failures in the band and not the plant. If the two all-up transitions are back at 58 or more, the 1 kg failures were the cart's and the friction limit moves up.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
