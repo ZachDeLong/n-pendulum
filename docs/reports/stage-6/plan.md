@@ -51,6 +51,8 @@ Also owed before the report, from the review: one and two links through identify
 
 ## Run 1: the base point
 
+(Runs 1 to 6 were made while the base had the grade's own 1 kg cart. Their records are now the points `cart1` and `cart1_plain_hold`, and to repeat them the commands below take `--rig cart1`. The base on the 5 kg cart is run 7.)
+
 `./dev python scripts/stage6.py run --point base`
 
 **Prediction** (written before the run). The seven pooled transitions: 408 or more of 420 under the links-only rule (97%). 000 to 011: 48 to 58 of 60. With the cart judged, the pooled rate is at least 90%: the integral hold kept the cart within 8 cm in four trials on the light rig, but a push in the last second of a trial can leave the cart moving faster than 0.10 m/s, so some loss is expected. The nominal plan passes (57 of 60) on at most three of the eight transitions.
