@@ -23,7 +23,7 @@ MU_JOINT = 1e-3            # N m, default joint Coulomb friction
 # value is measured: 2e-5 N m is an unverified estimate (Claude's, from the standard bearing-friction
 # formula) for a joint on small open ball bearings with a contactless encoder; seals, slip rings or
 # encoder cabling on joints 2 and 3 would raise it.  Tracker results are steep in it (three links, lab,
-# full realism, seed 0: 0.875 / 0.455 / 0.135 success at 0.02 / 0.05 / 0.1; README "Classical tracker").
+# full realism, seed 0: 0.875 / 0.455 / 0.135 success at 0.02 / 0.05 / 0.1; docs/reference/tracker.md).
 LOW_JOINT_FRICTION = 0.02
 # Design B: ordinary joints (0.3 x MU_JOINT = 3e-4 N m) with a 0.3 kg point mass at the far end of the
 # last link.  Design choices from a hold-only simulation study (docs/reports/stage-3a/mass-study.md),
