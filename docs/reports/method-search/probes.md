@@ -576,3 +576,13 @@ Written 2026-12-09, before the run. Stages 4 and 5 are closed; this is the first
 **What each outcome means.** If every transition passes directly or as that route: three links meet the design's bar from rest on `lab` with a 2 s calibration and no training (one seed). If others fall short: they are tried as routes through all-down, and what still fails is reported as failing.
 
 **Result.** (to be filled in)
+
+## Observation (2026-12-09): what the calibration run does to the links
+
+Not a probe: no prediction was written, and it was seen while rendering one trial of probe 19's rigs as a video (`out/demo_calibrated.py`, single process, alongside the run). It bears on every identify-then-plan result above.
+
+**What was seen.** The calibration's cart motion peaks at 0.3 m (`TRAVEL` of the track half-length) and is hard enough to throw the links over the top. On three `lab` rigs (trials 0, 6 and 17 of probe 19's set, joint friction 0.02): in the 2 s run a link makes 1.0 to 1.1 full turns, in the 10 s run 4.5 to 9.2; no run reached a track end. At the end of the 2 s run the links are about 90 degrees from hanging and still turning at 8 to 15 rad/s.
+
+**After it** (`out/settle_after_calibration.py`): with the calibration's cart loop holding the cart at the centre and pushes still arriving, the largest link swing in a 5 s window is 14 to 44 degrees at 30 s, 10 to 28 at 2 minutes and 6 to 17 at just under 4 minutes, for both calibration lengths. None of the six runs stays inside 5 degrees within 4 minutes.
+
+**What it means.** Every scored trial starts from rest (`reset`), as a separate run from the calibration. The figure of 2 s is the plant data the fit needs. It is not the time until a rig with these joints is ready for its first transition: that includes minutes of waiting, or a step that damps the swing, or a gentler calibration, and none of the three has been tried. The earlier descriptions of the calibration as the links swaying were wrong.
