@@ -6,6 +6,7 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | base | none | 60 of 60 (52) | 60 of 60 (52) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (59) | 60 of 60 (60) | 60 of 60 (60) | 19 of 60 (18) | 420 of 420, 100.0% (99.1 to 100.0) | 403 of 420, 96.0% (93.6 to 97.5) |
 | base_plain_hold | plain hold | 60 of 60 (21) |  | 60 of 60 (60) |  |  |  |  | 17 of 60 (7) | 120 of 120, 100.0% (96.9 to 100.0) | 81 of 120, 67.5% (58.7 to 75.2) |
+| jf_0.5 | joint friction 0.5, link weight 10 | 52 of 60 (31) | 52 of 60 (27) | 60 of 60 (60) |  |  |  |  |  | 164 of 180, 91.1% (86.0 to 94.5) | 118 of 180, 65.6% (58.4 to 72.1) |
 | jf_1 | joint friction 1, link weight 10 | 14 of 60 (4) | 20 of 60 (10) | 60 of 60 (60) |  |  |  |  |  | 94 of 180, 52.2% (45.0 to 59.4) | 74 of 180, 41.1% (34.2 to 48.4) |
 | light | joint friction 0.02, link weight 1 |  |  |  |  |  |  |  | 58 of 60 (57) |  |  |
 | lm_2 | joint friction 0.04, link weight 2 | 60 of 60 (47) |  |  |  |  |  |  | 58 of 60 (57) | 60 of 60, 100.0% (94.0 to 100.0) | 47 of 60, 78.3% (66.4 to 86.9) |
@@ -17,6 +18,7 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 |---|---|---|---|---|---|---|---|---|
 | base | 480 | 0 | 0 | 40 | 1 | 18 | 0.5 | 14 |
 | base_plain_hold | 180 | 0 | 0 | 43 | 0 | 49 | 4.3 | 39 |
+| jf_0.5 | 180 | 0 | 0 | 1 | 15 | 46 | 0.5 | 11 |
 | jf_1 | 180 | 0 | 0 | 23 | 63 | 20 | 0.2 | 12 |
 | light | 60 | 0 | 0 | 1 | 1 | 1 | 1.5 | 10 |
 | lm_2 | 120 | 0 | 1 | 0 | 1 | 14 | 1.1 | 9 |

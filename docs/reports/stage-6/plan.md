@@ -33,7 +33,8 @@ One reference column, at the base only: the same trials with the nominal plan an
 
 | Axis | Values | Needs | State |
 |---|---|---|---|
-| Friction dead zone: joint friction against link weight | joint friction 5e-4, 1e-3, 2e-3 and 5e-3 N m on the base links (dead zone of the last link 0.15, 0.29, 0.58 and 1.5 degrees; base 0.06) | a planned library at each value (about 20 minutes each for `mid`) | planned below |
+| Friction dead zone: joint friction against link weight | joint friction 5e-4, 1e-3, 2e-3 and 5e-3 N m on the base links (dead zone of the last link 0.15, 0.29, 0.58 and 1.5 degrees; base 0.06) | a planned library at each value (about 20 minutes each for `mid`) | 5e-4 and 1e-3 run (run 6): the bar is lost between 2e-4 and 5e-4 |
+| The cart's weight against the links' | carts of 1, 2, 5 and 10 kg under the base links | a planned library at each value | run (run 1c): holding 011 needs about 5 kg |
 | Push size | 0.025, 0.10, 0.20 of the reference load (base 0.05) | nothing | planned below |
 | Parameter spread | 10% and 20% (base 5%) | nothing | planned below |
 | Encoder offset | up to 0.2 and 0.5 degrees (base 0.05) | nothing | planned below |
@@ -171,6 +172,16 @@ The links-only prediction held (no difference). The cart prediction held where t
 **What it means.** The last value that passes is the joint friction a three-link rig with these links has to reach, in N m, to be compared with bearing and slip-ring figures. If 1e-3 N m passes, a slip ring is still out (0.02 to 0.05 N m) but sealed bearings are in.
 
 **Result at 1e-3 N m (2026-12-10; run before 5e-4, on three transitions: 000 to 111, 101 to 111, 111 to 000).** 14, 20 and 60 of 60. The two motions that end at all-up collapse and the swing-down does not notice. The prediction for this value was 50 to 90% over the transitions scored; the two all-up ones give 34 of 120 (28%), so it is counted as wrong, on the low side. The failures are in the hold, not the motion: 63 of the 86 are the links outside the 5 degree band with the plant alive (median hold error 5.4 and 6.2 degrees), and 23 swing-ups end at a track end. The dead zone of the last link is 0.29 degrees at this friction, so the hold error is some twenty times the dead zone: the hold hunts, as it did on the light links at the corresponding friction. So on these links the limit lies between 2e-4 and 1e-3 N m; 5e-4 is queued. A sealed bearing pair is not yet in. The hold's gains still ignore Coulomb friction, and a hold that does not is the untried thing that could move this limit.
+
+**Result at 5e-4 N m (2026-12-10, the same three transitions).** 52, 52 and 60 of 60: 164 of 180 (91%), inside the predicted 85 to 97%. The two that end at all-up are at 87% each, under the 95% bar; 15 of their 16 failures are the band, with the plant alive, and the median hold error is 3.6 degrees against 2.5 at the base. With the cart judged they fall to 31 and 27 of 60, again on the speed figure: the hold hunts harder.
+
+| Joint friction on the base links | Dead zone of the last link | 000 to 111 | 101 to 111 | 111 to 000 |
+|---|---|---|---|---|
+| 2e-4 N m (base) | 0.06 degrees | 60 | 60 | 60 |
+| 5e-4 N m | 0.15 | 52 | 52 | 60 |
+| 1e-3 N m | 0.29 | 14 | 20 | 60 |
+
+So with this hold the 95% bar is lost somewhere between 2e-4 and 5e-4 N m per joint on links of 0.2 to 0.8 kg, and holding the links up is what fails, not moving them. 2e-4 N m is about what two instrument bearings give with little margin. 2e-3 and 5e-3 were not run: 1e-3 already fails. Values between 2e-4 and 5e-4, and a hold whose design accounts for Coulomb friction, are the next things on this axis. One seed, three transitions, `mid` only.
 
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
