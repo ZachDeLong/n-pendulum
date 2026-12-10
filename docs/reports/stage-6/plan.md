@@ -197,6 +197,29 @@ Zach chose the 5 kg cart on 2026-12-10. `cart_mass` is now a rig parameter (cart
 
 **What this does to runs 3, 4 and 6.** They were made on the 1 kg cart. The friction dead zone and the push size both act in the hold, where the cart matters, so both are run again from the new base before anything is concluded from them. The offset result (flat) is expected to carry over and is rerun last.
 
+**Result (2026-12-10). Prediction held, except that the cart rule did better than predicted.**
+
+| transition | identified, links only | cart judged | nominal plan, same trials |
+|---|---|---|---|
+| 000 to 111 | 60 of 60 | 45 | 26 |
+| 101 to 111 | 60 | 49 | 3 |
+| 111 to 000 | 60 | 60 | 54 |
+| 010 to 101 | 60 | 59 | 26 |
+| 110 to 001 | 60 | 60 | 10 |
+| 100 to 010 | 59 | 59 | 53 |
+| 011 to 100 | 60 | 60 | 49 |
+| 000 to 011 | 59 | 58 | 4 |
+
+Seven pooled: 419 of 420 (99.8%, 98.7 to 100.0). With the cart judged: 392 of 420 (93.3%, 90.5 to 95.3), above the predicted 75 to 90%, so that part is counted as wrong on the pessimistic side. 000 to 011: 59 of 60, against 19 on the 1 kg cart. No trial lost the plant: the two links-only failures are one rig not replanned inside the time limit and one hold outside the band. All 28 cart-only failures are the speed figure at the last tick, 26 of them at all-up; the median cart position at the end is 1.0 cm and the largest excursion in any hold 12 cm. The scaling argument holds: the `lm_2` point gave 60 (47) and 58 (57) on the two transitions it ran, this gives 60 (45) and 59 (58).
+
+So on the base rig of rulings 1 and 7 the method passes all eight scored transitions on one seed of 60 rigs, 011 included. The cart-judged figure is set by one number of Claude's (0.10 m/s at the last tick), which is still Zach's to rule on.
+
+## Run 8: push size on the 5 kg cart
+
+`./dev python scripts/stage6.py run --point push_0.10_cm5 --set push_scale=0.10 --transitions 000_111 101_111 111_000 000_011`
+
+**Prediction (written as the run started, before any trial of it was read).** On the 1 kg cart pushes of twice the base size dropped the two transitions that end at all-up to 36 and 34 of 60, all in the hold with the plant alive. A heavier cart with more force gives the hold more to work with but the pushes act on the links, which are the same, so a partial recovery: the three pooled between 75% and 92%, 111 to 000 at 59 or 60, and 000 to 011 under 45 of 60. If the pooled three are back above 95% the 1 kg result was about the cart and not the pushes.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.

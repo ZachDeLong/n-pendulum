@@ -37,10 +37,11 @@ That rig is a best case. No listed bearing gives 2e-5 N m for a whole joint, and
 
 **Stage 6** starts again from a rig people could build and asks where the method breaks. The base rig (rulings of 2026-12-10): links of 0.8, 0.75 and 0.2 kg, joint friction 2e-4 N m, a 5 kg cart with about 200 N of force, `mid` electronics, 2 second calibration, and a hold that returns the cart to the centre.
 
-First results (one seed, 60 rigs per transition):
+Results so far (one seed, 60 rigs per transition):
 
-- On the grade's own 1 kg cart, seven of the eight scored transitions pass 420 of 420 trials, and the new hold ends with the cart within a centimetre of the centre. Holding 011 fails there (19 of 60): the links weigh 1.75 kg and need a cart about three times their weight, which is why the base cart is now 5 kg. The rerun of the base on that cart is in progress.
-- Measured on the 1 kg cart, to be repeated on the 5 kg one: the 95% bar is lost between 2e-4 and 5e-4 N m of joint friction; pushes twice the base size drop the swing-up to 36 of 60; a fixed encoder offset of 0.2 degrees changes nothing once the calibration reads it at rest.
+- **The base rig passes all eight scored transitions**: 419 of 420 trials on the seven pooled ones (99.8%) and 59 of 60 on 000 to 011, the hold that is marginal on the first rig. With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule 392 of 420 pass (93.3%); every one of those failures is the cart still moving slightly faster than 0.10 m/s at the last tick, a figure that is not settled yet, and the cart ends a centimetre from the centre.
+- **The cart has to outweigh the links about three times.** On a 1 kg cart the same rig holds 011 in 19 of 60 trials, on 2 kg in 50, on 5 kg in 59.
+- Measured on the 1 kg cart and being repeated on the 5 kg one: the 95% bar is lost between 2e-4 and 5e-4 N m of joint friction; pushes twice the base size drop the swing-up to 36 of 60; a fixed encoder offset of 0.2 degrees changes nothing once the calibration reads it at rest.
 
 The plan, each prediction as written before its run, and every result are in [docs/reports/stage-6/plan.md](docs/reports/stage-6/plan.md). The table of all points is [docs/reports/stage-6/results.md](docs/reports/stage-6/results.md).
 
