@@ -41,7 +41,8 @@ Results so far (one seed, 60 rigs per transition):
 
 - **The base rig passes all eight scored transitions**: 419 of 420 trials on the seven pooled ones (99.8%) and 59 of 60 on 000 to 011, the hold that is marginal on the first rig. With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule 392 of 420 pass (93.3%); every one of those failures is the cart still moving slightly faster than 0.10 m/s at the last tick, a figure that is not settled yet, and the cart ends a centimetre from the centre.
 - **The cart has to outweigh the links about three times.** On a 1 kg cart the same rig holds 011 in 19 of 60 trials, on 2 kg in 50, on 5 kg in 59.
-- Measured on the 1 kg cart and being repeated on the 5 kg one: the 95% bar is lost between 2e-4 and 5e-4 N m of joint friction; pushes twice the base size drop the swing-up to 36 of 60; a fixed encoder offset of 0.2 degrees changes nothing once the calibration reads it at rest.
+- **The result is sensitive to how hard the rig is pushed.** The simulator's random pushes are an invented figure. At twice the base size the swing-up falls to 32 of 60 and 000 to 011 to 18, on the 5 kg cart as on the 1 kg one, always by the links leaving the 5 degree band during the hold.
+- Measured on the 1 kg cart and being repeated on the 5 kg one: the 95% bar is lost between 2e-4 and 5e-4 N m of joint friction; a fixed encoder offset of 0.2 degrees changes nothing once the calibration reads it at rest.
 
 The plan, each prediction as written before its run, and every result are in [docs/reports/stage-6/plan.md](docs/reports/stage-6/plan.md). The table of all points is [docs/reports/stage-6/results.md](docs/reports/stage-6/results.md).
 

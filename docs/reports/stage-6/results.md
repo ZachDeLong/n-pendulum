@@ -14,6 +14,7 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | lm_5 | joint friction 0.1, link weight 5, cart 1 times the grade's | 59 of 60 (49) |  |  |  |  |  |  | 50 of 60 (49) | 59 of 60, 98.3% (91.1 to 99.7) | 49 of 60, 81.7% (70.1 to 89.4) |
 | offset_0.2 | enc_offset_deg=0.2, cart 1 times the grade's | 60 of 60 (52) | 60 of 60 (52) | 59 of 60 (59) |  |  |  |  |  | 179 of 180, 99.4% (96.9 to 99.9) | 163 of 180, 90.6% (85.4 to 94.0) |
 | push_0.10 | push_scale=0.1, cart 1 times the grade's | 36 of 60 (30) | 34 of 60 (29) | 60 of 60 (60) |  |  |  |  |  | 130 of 180, 72.2% (65.3 to 78.2) | 119 of 180, 66.1% (58.9 to 72.6) |
+| push_0.10_cm5 | push_scale=0.1 | 32 of 60 (25) | 31 of 60 (26) | 60 of 60 (60) |  |  |  |  | 18 of 60 (17) | 123 of 180, 68.3% (61.2 to 74.7) | 111 of 180, 61.7% (54.4 to 68.5) |
 
 ## Failures by kind
 
@@ -29,3 +30,4 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | lm_5 | 120 | 0 | 0 | 10 | 1 | 11 | 1.0 | 9 |
 | offset_0.2 | 180 | 0 | 1 | 0 | 0 | 16 | 0.4 | 7 |
 | push_0.10 | 180 | 0 | 0 | 1 | 49 | 11 | 0.4 | 15 |
+| push_0.10_cm5 | 240 | 0 | 0 | 2 | 97 | 13 | 0.4 | 22 |
