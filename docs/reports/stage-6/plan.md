@@ -170,6 +170,8 @@ The links-only prediction held (no difference). The cart prediction held where t
 
 **What it means.** The last value that passes is the joint friction a three-link rig with these links has to reach, in N m, to be compared with bearing and slip-ring figures. If 1e-3 N m passes, a slip ring is still out (0.02 to 0.05 N m) but sealed bearings are in.
 
+**Result at 1e-3 N m (2026-12-10; run before 5e-4, on three transitions: 000 to 111, 101 to 111, 111 to 000).** 14, 20 and 60 of 60. The two motions that end at all-up collapse and the swing-down does not notice. The prediction for this value was 50 to 90% over the transitions scored; the two all-up ones give 34 of 120 (28%), so it is counted as wrong, on the low side. The failures are in the hold, not the motion: 63 of the 86 are the links outside the 5 degree band with the plant alive (median hold error 5.4 and 6.2 degrees), and 23 swing-ups end at a track end. The dead zone of the last link is 0.29 degrees at this friction, so the hold error is some twenty times the dead zone: the hold hunts, as it did on the light links at the corresponding friction. So on these links the limit lies between 2e-4 and 1e-3 N m; 5e-4 is queued. A sealed bearing pair is not yet in. The hold's gains still ignore Coulomb friction, and a hold that does not is the untried thing that could move this limit.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
