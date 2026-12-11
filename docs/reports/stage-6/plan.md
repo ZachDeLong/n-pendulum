@@ -256,6 +256,25 @@ The cart rule now takes the mean speed over the last second in place of the spee
 
 Under the same rule: pushes at 0.075 give 53 (45) on the swing-up and 36 (36) on 000 to 011; friction at 3e-4 N m gives 60 (49), 60 (46), 60 (60) and 55 (55).
 
+## Run 12: the remaining axes from the 5 kg base (Zach, 2026-12-10: "let's go on to stage 6")
+
+All on the base rig of ruling 7 under the cart rule of ruling 8. None needs a new library. In this order:
+
+    ./dev python scripts/stage6.py run --point spread_0.10 --set spread=0.10 --transitions 000_111 101_111 111_000 000_011
+    ./dev python scripts/stage6.py run --point spread_0.20 --set spread=0.20 --transitions 000_111 101_111 111_000 000_011
+    ./dev python scripts/stage6.py run --point offset_0.5 --set enc_offset_deg=0.5 --transitions 000_111 101_111 111_000 000_011
+    ./dev python scripts/stage6.py run --point base_seed22 --seed 22
+    ./dev python scripts/stage6.py run --point push_0.025 --set push_scale=0.025 --transitions 000_111 000_011
+
+The base on the same four transitions, seed 21: 60, 60, 60 and 59 of 60 (57, 57, 60 and 59 with the cart judged).
+
+**Predictions (written before any of these runs).**
+
+- *Spread.* The predictions of run 5 stand: at 10% the three pooled are within two points of the base (176 or more of 180) and 000 to 011 is 55 or more; at 20% the three pooled are 162 or more of 180. At 20% the likeliest failure is not the plan but the calibration: its cart loop is tuned on nominal masses, so some calibrations may leave the track, and the fit starts further from the rig.
+- *Offset at 0.5 degrees.* The prediction of run 4 stands: within two points of the base under both rules, because the offsets are read at rest to one count. If it fails it fails in the calibration's fit, which sees offset readings before they are removed.
+- *A second seed* (22, 60 new rigs; no earlier decision used it). The seven pooled: 410 or more of 420 with the interval above 95%. 000 to 011: 54 or more. Cart judged: 400 or more of 420. On the first rig a second seed cost 011 several trials and nothing else, so the same is expected here.
+- *Pushes at half the base size.* Nothing to lose on the swing-up (60); 000 to 011 at 59 or 60. This only shows whether the base's single 011 failure is a push.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
