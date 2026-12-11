@@ -244,6 +244,8 @@ So on the base rig of rulings 1 and 7 the method passes all eight scored transit
 
 **Result, pushes at 0.075 (2026-12-10). Prediction held: a slope.** 000 to 111: 53 of 60. 000 to 011: 36 of 60. So along the push axis the swing-up goes 60, 53, 32 and 000 to 011 goes 59, 36, 18 at 0.05, 0.075 and 0.10: the base sits at the top of a slope, and one and a half times its pushes already loses the bar. (The swing-up's cart-judged figure is from its rerun under ruling 8, below.)
 
+**Result, joint friction at 3e-4 N m (2026-12-10). Prediction held.** 000 to 111, 101 to 111 and 111 to 000: 60 of 60 each, so 180 of 180 pooled (97.9 to 100.0). 000 to 011: 55 of 60 (four holds outside the band, one rig not replanned in time). So the friction edge for these links is between 3e-4 and 5e-4 N m for the transitions that do not end at 011, and 011 starts to give at 3e-4. Under the cart rule of ruling 8 the two all-up transitions score 49 and 46: the cart there is not at rest over the last second either (25 cart-only failures), which is larger than at the base and is the dead zone's limit cycle, not a last-tick accident.
+
 ## Run 11: the base point under the cart rule of ruling 8
 
 The cart rule now takes the mean speed over the last second in place of the speed at the last tick. Stored records kept only the last-tick speed, so the base point is run again (`./dev python scripts/stage6.py run --point base`); the earlier records are the point `base_lasttick`. Runs started after the change (000 to 011 at pushes of 0.075, friction at 3e-4 N m) are judged by the new rule; the swing-up at 0.075 was in progress and is run again.
