@@ -279,6 +279,8 @@ The base on the same four transitions, seed 21: 60, 60, 60 and 59 of 60 (57, 57,
 
 **Result, encoder offset at 0.5 degrees (2026-12-11). Prediction held: flat.** 60, 60, 60 of 60 and 58 on 000 to 011, against the base's 60, 60, 60 and 59. A fixed offset ten times the default costs nothing once the calibration reads it with the links hanging at rest. This says nothing about error that varies with angle, which the simulator does not model.
 
+**Result, second seed (2026-12-11; seed 22, 60 new rigs). Prediction held.** The seven pooled: 418 of 420 (99.5%, 98.3 to 99.9), with 101 to 111 at 58 of 60 and the other six at 60. Cart judged: 413 of 420 (98.3%), the same count as on seed 21. 000 to 011: 54 of 60, at the bottom of the predicted range (six holds outside the band). Two trials lost the plant. Over both seeds the seven pooled transitions score 837 of 840 (99.6%) and 000 to 011 scores 113 of 120 (94.2%): on this rig, as on the first one, holding 011 is the one case that sits at the bar and not above it.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.

@@ -6,6 +6,7 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | base | none | 60 of 60 (57) | 60 of 60 (57) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 59 of 60 (59) | 60 of 60 (60) | 59 of 60 (59) | 419 of 420, 99.8% (98.7 to 100.0) | 413 of 420, 98.3% (96.6 to 99.2) |
 | base_lasttick | cart speed judged at the last tick | 60 of 60 (45) | 60 of 60 (49) | 60 of 60 (60) | 60 of 60 (59) | 60 of 60 (60) | 59 of 60 (59) | 60 of 60 (60) | 59 of 60 (58) | 419 of 420, 99.8% (98.7 to 100.0) | 392 of 420, 93.3% (90.5 to 95.3) |
+| base_seed22 | none | 60 of 60 (58) | 58 of 60 (55) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 54 of 60 (54) | 418 of 420, 99.5% (98.3 to 99.9) | 413 of 420, 98.3% (96.6 to 99.2) |
 | cart1 | cart 1 times the grade's, cart speed judged at the last tick | 60 of 60 (52) | 60 of 60 (52) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (59) | 60 of 60 (60) | 60 of 60 (60) | 19 of 60 (18) | 420 of 420, 100.0% (99.1 to 100.0) | 403 of 420, 96.0% (93.6 to 97.5) |
 | cart1_plain_hold | cart 1 times the grade's, cart speed judged at the last tick, plain hold | 60 of 60 (21) |  | 60 of 60 (60) |  |  |  |  | 17 of 60 (7) | 120 of 120, 100.0% (96.9 to 100.0) | 81 of 120, 67.5% (58.7 to 75.2) |
 | jf_0.3 | joint friction 0.3, link weight 10 | 60 of 60 (49) | 60 of 60 (46) | 60 of 60 (60) |  |  |  |  | 55 of 60 (55) | 180 of 180, 100.0% (97.9 to 100.0) | 155 of 180, 86.1% (80.3 to 90.4) |
@@ -29,6 +30,7 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 |---|---|---|---|---|---|---|---|---|
 | base | 480 | 0 | 1 | 0 | 1 | 6 | 1.0 | 12 |
 | base_lasttick | 480 | 0 | 1 | 0 | 1 | 28 | 1.0 | 12 |
+| base_seed22 | 480 | 0 | 0 | 2 | 6 | 5 | 1.1 | 12 |
 | cart1 | 480 | 0 | 0 | 40 | 1 | 18 | 0.5 | 14 |
 | cart1_plain_hold | 180 | 0 | 0 | 43 | 0 | 49 | 4.3 | 39 |
 | jf_0.3 | 240 | 0 | 1 | 0 | 4 | 25 | 0.8 | 11 |
