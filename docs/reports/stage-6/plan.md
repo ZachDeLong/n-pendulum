@@ -252,6 +252,10 @@ The cart rule now takes the mean speed over the last second in place of the spee
 
 **Prediction (written before the rerun).** Links only: the same trials, so 419 of 420 and 59 of 60 again, give or take one trial where a replanning time limit falls differently. Cart judged: 412 or more of 420 on the seven pooled and 58 or 59 on 000 to 011, because the cart ends a centimetre from the centre and the last-tick failures were a slow residual oscillation. If more than 15 pooled trials still fail the cart rule, the cart is not at rest in the last second and the hold's integral gain is what to look at.
 
+**Result (2026-12-10). Prediction held.** Links only: 419 of 420 and 59 of 60, trial for trial as before (the runs are deterministic; the swing-up at pushes of 0.075 also repeated its 53). Cart judged: 413 of 420 on the seven pooled (98.3%, 96.6 to 99.2), against 392 under the last-tick rule, and 59 of 60 on 000 to 011. The six cart-only failures are three swing-ups and three 101 to 111, all on the speed and none on the position. At all-up the cart's mean speed over the last second has a median of 0.055 m/s and reaches 0.12: holding three links up keeps the cart moving a few centimetres a second, and the 0.10 m/s figure (Claude's) sits in the tail of that. At every other target the median is 0.02 m/s or less. So the base rig passes under both rules with the interval above 95%.
+
+Under the same rule: pushes at 0.075 give 53 (45) on the swing-up and 36 (36) on 000 to 011; friction at 3e-4 N m gives 60 (49), 60 (46), 60 (60) and 55 (55).
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
