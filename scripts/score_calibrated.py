@@ -36,7 +36,8 @@ the base rig of stage 6).  --integral gives the hold the integral of the cart's 
 (`npend.control.tracker.design`), and --use-offsets, with --identify, has the tracker remove the encoder
 offsets the calibration read at rest; both are off unless given, so earlier runs are reproduced by their
 own commands.  Every record carries the cart's peak excursion in the hold window (`hold_cart_m`), its
-position and speed at the end of the trial (`end_cart_m`, `end_cart_speed_mps`) and `success_cart`: the
+position and speed at the end of the trial (`end_cart_m`, `end_cart_speed_mps`), its mean speed over the last
+second (`end_cart_mean_speed_mps`) and `success_cart`: the
 success rule plus the cart at rest near the centre (`npend.control.evaluate.cart_ok`).
 
 --set NAME=VALUE ... changes one hardware figure of the grade for the plant and for the controller that is
@@ -58,7 +59,7 @@ import contextlib  # noqa: E402
 import json  # noqa: E402
 import time  # noqa: E402
 
-from npend.control.evaluate import (BAND, CART_END_M, CART_END_SPEED, HOLD_S, SETTLE_S, cart_ok,  # noqa: E402
+from npend.control.evaluate import (BAND, CART_END_M, CART_END_SPEED, CART_REST_S, HOLD_S, SETTLE_S, cart_ok,  # noqa: E402
                                     controller_settings)
 from npend.planner.batch import _worker_env, _Workers  # noqa: E402
 
@@ -144,6 +145,7 @@ def _task(job):
         ref0 = join([lib.reference(a, b) for a, b in zip(chain, chain[1:])])
         dt = cfg.control_dt
         S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
+        R = round(CART_REST_S / dt)                        # ticks of the cart rule's last second
 
         fit_fn = (ident.make_identify(cfg, p, hw, frac, spec["identify"])
                   if spec["identify"] is not None else None)
@@ -192,24 +194,25 @@ def _task(job):
             x_end = float(ref.x[-1, 0])
 
             def reduce(acc, t, s, ps, cmd):
-                failed, hold, peak, hold_cart = acc
+                failed, hold, peak, hold_cart, rest_v = acc
                 err = jnp.abs(s.x[1:n + 1] - target).max()
                 in_hold = t >= K + S
                 return (failed | s.failed, jnp.where(in_hold, jnp.maximum(hold, err), hold),
                         jnp.maximum(peak, jnp.abs(s.x[0]) / hw_i.track_half),
-                        jnp.where(in_hold, jnp.maximum(hold_cart, jnp.abs(s.x[0] - x_end)), hold_cart))
+                        jnp.where(in_hold, jnp.maximum(hold_cart, jnp.abs(s.x[0] - x_end)), hold_cart),
+                        rest_v + jnp.where(t >= K + S + H - R, jnp.abs(s.x[n + 1]) / R, 0.0))
 
             def whole(s0):
                 acc, s_end, _ = rollout_reduce(cfg, p_i, hw_i, s0, policy, init_state(d), K + S + H,
-                                               (jnp.zeros((), bool), jnp.zeros(()), jnp.zeros(()), jnp.zeros(())), reduce)
+                                               (jnp.zeros((), bool), jnp.zeros(()), jnp.zeros(()), jnp.zeros(()), jnp.zeros(())), reduce)
                 return acc + (s_end.x[0], s_end.x[n + 1])
 
-            failed, hold, peak, hold_cart, end_x, end_v = (float(v) for v in jax.jit(whole)(reset(cfg, keys[i], chain[0])))
+            failed, hold, peak, hold_cart, rest_v, end_x, end_v = (float(v) for v in jax.jit(whole)(reset(cfg, keys[i], chain[0])))
             ok = bool(not failed and hold <= BAND)
             records.append(dict(trial=i, success=ok, failed=bool(failed),
                                 hold_err_deg=float(jnp.degrees(hold)), track_use=peak, hold_cart_m=hold_cart,
-                                end_cart_m=end_x, end_cart_speed_mps=end_v,
-                                success_cart=bool(ok and cart_ok(end_x, end_v, x_end)),
+                                end_cart_m=end_x, end_cart_speed_mps=end_v, end_cart_mean_speed_mps=rest_v,
+                                success_cart=bool(ok and cart_ok(end_x, rest_v, x_end)),
                                 replan_status=note, **extra, **spec["line"]))
             jax.clear_caches()
     except Exception as exc:
@@ -279,7 +282,7 @@ def main():
     if args.cart_mass != 1.0:                    # lines of runs on the grade's own cart do not carry it
         new["cart_mass"] = args.cart_mass
     if new != dict(link_mass=1.0, integral=False, use_offsets=False, overrides={}):    # lines of earlier runs carry none of these
-        settings.update(new, cart_rule=dict(end_m=CART_END_M, end_speed_mps=CART_END_SPEED))
+        settings.update(new, cart_rule=dict(end_m=CART_END_M, end_speed_mps=CART_END_SPEED, rest_s=CART_REST_S))
         if args.integral:
             from npend.control import lqg
             settings["controller"] = dict(settings["controller"], Q_CART_INT=lqg.Q_CART_INT, INT_FORCE_CAP=lqg.INT_FORCE_CAP)

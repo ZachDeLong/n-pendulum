@@ -242,6 +242,12 @@ So on the base rig of rulings 1 and 7 the method passes all eight scored transit
 
 **Prediction, joint friction at 3e-4 N m (one and a half times the base).** Mostly intact: 000 to 111 and 101 to 111 at 56 or more of 60 each, 111 to 000 at 60, the three pooled 172 or more of 180, and 000 to 011 between 48 and 58. The cart-judged figures fall more than the links-only ones, as they did at 5e-4. If the two all-up transitions are already at 52 or below, the base rig sits right on the friction edge.
 
+## Run 11: the base point under the cart rule of ruling 8
+
+The cart rule now takes the mean speed over the last second in place of the speed at the last tick. Stored records kept only the last-tick speed, so the base point is run again (`./dev python scripts/stage6.py run --point base`); the earlier records are the point `base_lasttick`. Runs started after the change (000 to 011 at pushes of 0.075, friction at 3e-4 N m) are judged by the new rule; the swing-up at 0.075 was in progress and is run again.
+
+**Prediction (written before the rerun).** Links only: the same trials, so 419 of 420 and 59 of 60 again, give or take one trial where a replanning time limit falls differently. Cart judged: 412 or more of 420 on the seven pooled and 58 or 59 on 000 to 011, because the cart ends a centimetre from the centre and the last-tick failures were a slow residual oscillation. If more than 15 pooled trials still fail the cart rule, the cart is not at rest in the last second and the hold's integral gain is what to look at.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
