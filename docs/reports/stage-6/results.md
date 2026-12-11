@@ -19,6 +19,8 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | push_0.075 | push_scale=0.075 | 53 of 60 (45) |  |  |  |  |  |  | 36 of 60 (36) | 53 of 60, 88.3% (77.8 to 94.2) | 45 of 60, 75.0% (62.8 to 84.2) |
 | push_0.10 | push_scale=0.1, cart 1 times the grade's, cart speed judged at the last tick | 36 of 60 (30) | 34 of 60 (29) | 60 of 60 (60) |  |  |  |  |  | 130 of 180, 72.2% (65.3 to 78.2) | 119 of 180, 66.1% (58.9 to 72.6) |
 | push_0.10_cm5 | push_scale=0.1, cart speed judged at the last tick | 32 of 60 (25) | 31 of 60 (26) | 60 of 60 (60) |  |  |  |  | 18 of 60 (17) | 123 of 180, 68.3% (61.2 to 74.7) | 111 of 180, 61.7% (54.4 to 68.5) |
+| spread_0.10 | spread=0.1 | 60 of 60 (58) | 60 of 60 (58) | 60 of 60 (60) |  |  |  |  | 56 of 60 (55) | 180 of 180, 100.0% (97.9 to 100.0) | 176 of 180, 97.8% (94.4 to 99.1) |
+| spread_0.20 | spread=0.2 | 60 of 60 (55) | 59 of 60 (55) | 60 of 60 (60) |  |  |  |  | 53 of 60 (52) | 179 of 180, 99.4% (96.9 to 99.9) | 170 of 180, 94.4% (90.1 to 97.0) |
 
 ## Failures by kind
 
@@ -39,3 +41,5 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | push_0.075 | 120 | 0 | 0 | 0 | 31 | 8 | 1.5 | 14 |
 | push_0.10 | 180 | 0 | 0 | 1 | 49 | 11 | 0.4 | 15 |
 | push_0.10_cm5 | 240 | 0 | 0 | 2 | 97 | 13 | 0.4 | 22 |
+| spread_0.10 | 240 | 0 | 1 | 0 | 3 | 5 | 0.7 | 9 |
+| spread_0.20 | 240 | 0 | 1 | 0 | 7 | 10 | 0.7 | 10 |

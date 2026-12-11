@@ -275,6 +275,8 @@ The base on the same four transitions, seed 21: 60, 60, 60 and 59 of 60 (57, 57,
 - *A second seed* (22, 60 new rigs; no earlier decision used it). The seven pooled: 410 or more of 420 with the interval above 95%. 000 to 011: 54 or more. Cart judged: 400 or more of 420. On the first rig a second seed cost 011 several trials and nothing else, so the same is expected here.
 - *Pushes at half the base size.* Nothing to lose on the swing-up (60); 000 to 011 at 59 or 60. This only shows whether the base's single 011 failure is a push.
 
+**Result, spread (2026-12-11). Prediction held: the axis is nearly flat.** At 10%: 60, 60, 60 of 60 and 56 on 000 to 011 (pooled 180 of 180). At 20%: 60, 59, 60 and 53 (pooled 179 of 180, 96.9 to 99.9). No calibration left the track at either value. Parts four times further from the drawing than the grade's 5% cost the three pooled transitions one trial; holding 011 gives a little, 59 then 56 then 53. The cart-judged figures are in `results.md`.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
