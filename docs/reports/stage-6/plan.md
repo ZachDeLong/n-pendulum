@@ -277,6 +277,8 @@ The base on the same four transitions, seed 21: 60, 60, 60 and 59 of 60 (57, 57,
 
 **Result, spread (2026-12-11). Prediction held: the axis is nearly flat.** At 10%: 60, 60, 60 of 60 and 56 on 000 to 011 (pooled 180 of 180). At 20%: 60, 59, 60 and 53 (pooled 179 of 180, 96.9 to 99.9). No calibration left the track at either value. Parts four times further from the drawing than the grade's 5% cost the three pooled transitions one trial; holding 011 gives a little, 59 then 56 then 53. The cart-judged figures are in `results.md`.
 
+**Result, encoder offset at 0.5 degrees (2026-12-11). Prediction held: flat.** 60, 60, 60 of 60 and 58 on 000 to 011, against the base's 60, 60, 60 and 59. A fixed offset ten times the default costs nothing once the calibration reads it with the links hanging at rest. This says nothing about error that varies with angle, which the simulator does not model.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
