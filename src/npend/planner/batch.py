@@ -259,11 +259,11 @@ def _read_runs(paths: dict, fp: dict, label: str) -> dict:
 
 
 def _load_or_none(n: int, grade: str, root: str, joint_friction: float,
-                  last_tip_mass: float) -> Library | None:
+                  last_tip_mass: float, link_mass: float = 1.0, cart_mass: float = 1.0) -> Library | None:
     """A library to seed from, or None if there is none or it is stale (seeds are only guesses)."""
     try:
         return load(n, grade, root, model=from_nominal(n, grade, joint_friction=joint_friction,
-                                                       last_tip_mass=last_tip_mass))
+                                                       last_tip_mass=last_tip_mass, link_mass=link_mass, cart_mass=cart_mass))
     except FileNotFoundError:
         return None
     except ValueError as exc:
@@ -296,20 +296,21 @@ def _line(n: int, grade: str, pass_no: int, r: Result) -> str:
     return text + (f" ({r.message})" if r.status == "error" else "")
 
 
-def default_run_dir(joint_friction: float = 1.0, last_tip_mass: float = 0.0) -> str:
+def default_run_dir(joint_friction: float = 1.0, last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0) -> str:
     """Where a hardware variant's run files live by default: "out/plan_runs" plus the
     variant's suffix."""
-    return "out/plan_runs" + variant_suffix(joint_friction, last_tip_mass)
+    return "out/plan_runs" + variant_suffix(joint_friction, last_tip_mass, link_mass, cart_mass)
 
 
 def plan_group(n: int, grade: str, workers: int, run_dir: str | None = None,
                root: str | None = None, only: Sequence[str] | None = None,
-               joint_friction: float = 1.0, last_tip_mass: float = 0.0, *,
+               joint_friction: float = 1.0, last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0, *,
                _task: Callable = _work) -> Library:
     """Plan every transition of `n` links on `grade` (or the ids in `only`); see the module docstring.
 
     Plans for the hardware variant whose joint Coulomb friction is `joint_friction` times the
-    default and whose last link carries a `last_tip_mass` kg point mass (`params.nominal`);
+    default, whose last link carries a `last_tip_mass` kg point mass and whose links weigh
+    `link_mass` times the default (`params.nominal`);
     `run_dir` and `root` left at None become that variant's
     `default_run_dir` and `params.variant_root`.  Saves and returns every result the group's run
     directory holds, plus this call's errors.  `workers=1` runs in the calling process with no
@@ -318,9 +319,10 @@ def plan_group(n: int, grade: str, workers: int, run_dir: str | None = None,
     """
     if grade not in GRADE_ORDER:
         raise ValueError(f"unknown grade {grade!r}; known: {GRADE_ORDER}")
-    run_dir = default_run_dir(joint_friction, last_tip_mass) if run_dir is None else run_dir
-    root = variant_root(joint_friction, last_tip_mass) if root is None else root
-    model: PlanModel = from_nominal(n, grade, joint_friction=joint_friction, last_tip_mass=last_tip_mass)
+    run_dir = default_run_dir(joint_friction, last_tip_mass, link_mass, cart_mass) if run_dir is None else run_dir
+    root = variant_root(joint_friction, last_tip_mass, link_mass, cart_mass) if root is None else root
+    model: PlanModel = from_nominal(n, grade, joint_friction=joint_friction, last_tip_mass=last_tip_mass,
+                                    link_mass=link_mass, cart_mass=cart_mass)
     configs = list(itertools.product((0, 1), repeat=n))
     keys: list[Key] = list(itertools.product(configs, configs))
     if only is not None:
@@ -352,9 +354,9 @@ def plan_group(n: int, grade: str, workers: int, run_dir: str | None = None,
         return r.status not in FINISHED and done == pass_no - 1
 
     pending = [k for k in work if any(due(k, p) for p in range(1, LAST_PASS + 1))]
-    lower = _load_or_none(n - 1, grade, root, joint_friction, last_tip_mass) if n > 1 and pending else None
+    lower = _load_or_none(n - 1, grade, root, joint_friction, last_tip_mass, link_mass, cart_mass) if n > 1 and pending else None
     i = GRADE_ORDER.index(grade)
-    other = (_load_or_none(n, GRADE_ORDER[i - 1], root, joint_friction, last_tip_mass)
+    other = (_load_or_none(n, GRADE_ORDER[i - 1], root, joint_friction, last_tip_mass, link_mass, cart_mass)
              if i > 0 and pending else None)
 
     def jobs(pass_no: int) -> list:
@@ -408,10 +410,10 @@ def plan_all(ns: Sequence[int] = (1, 2, 3), grades: Sequence[str] = GRADE_ORDER,
              workers: int | None = None, run_dir: str | None = None,
              root: str | None = None, only: Sequence[str] | None = None,
              on_group: Callable[[Library, float], None] | None = None,
-             joint_friction: float = 1.0, last_tip_mass: float = 0.0) -> list[Library]:
+             joint_friction: float = 1.0, last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0) -> list[Library]:
     """Every group, link counts ascending and grades in GRADE_ORDER; then the feasibility files.
 
-    Plans the hardware variant (`joint_friction`, `last_tip_mass`), with `run_dir` and `root`
+    Plans the hardware variant (`joint_friction`, `last_tip_mass`, `link_mass`), with `run_dir` and `root`
     defaulting as in `plan_group`.  `on_group(library, wall_seconds)` is called as each group finishes.  Then
     writes `feasibility.md` and `feasibility.json` under `root` from every library stored there,
     including those of earlier calls.  Returns this call's libraries.
@@ -421,39 +423,40 @@ def plan_all(ns: Sequence[int] = (1, 2, 3), grades: Sequence[str] = GRADE_ORDER,
         raise ValueError(f"unknown grades {sorted(unknown)}; known: {GRADE_ORDER}")
     if workers is None:
         workers = max(1, (os.cpu_count() or 1) - 4)
-    root = variant_root(joint_friction, last_tip_mass) if root is None else root
+    root = variant_root(joint_friction, last_tip_mass, link_mass, cart_mass) if root is None else root
     libraries = []
     for n in sorted(set(ns)):
         for grade in (g for g in GRADE_ORDER if g in grades):
             t0 = time.perf_counter()
             lib = plan_group(n, grade, workers, run_dir=run_dir, root=root, only=only,
-                             joint_friction=joint_friction, last_tip_mass=last_tip_mass)
+                             joint_friction=joint_friction, last_tip_mass=last_tip_mass, link_mass=link_mass, cart_mass=cart_mass)
             libraries.append(lib)
             if on_group is not None:
                 on_group(lib, time.perf_counter() - t0)
 
-    write_feasibility(root, joint_friction, last_tip_mass)
+    write_feasibility(root, joint_friction, last_tip_mass, link_mass, cart_mass)
     return libraries
 
 
 def stored_libraries(root: str | None = None, joint_friction: float = 1.0,
-                     last_tip_mass: float = 0.0) -> list[Library]:
+                     last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0) -> list[Library]:
     """Every `n{n}_{grade}.npz` library under `root` (default `variant_root(joint_friction,
     last_tip_mass)`), whichever call planned it, loaded for that hardware variant; by n, then grade."""
-    root = variant_root(joint_friction, last_tip_mass) if root is None else root
+    root = variant_root(joint_friction, last_tip_mass, link_mass, cart_mass) if root is None else root
     found = []
     for path in glob.glob(os.path.join(root, "n*_*.npz")):
         m = re.fullmatch(r"n(\d+)_(\w+)\.npz", os.path.basename(path))
         if m:
             n, grade = int(m[1]), m[2]
-            model = from_nominal(n, grade, joint_friction=joint_friction, last_tip_mass=last_tip_mass)
+            model = from_nominal(n, grade, joint_friction=joint_friction, last_tip_mass=last_tip_mass,
+                                 link_mass=link_mass, cart_mass=cart_mass)
             found.append(load(n, grade, root, model=model))
     order = {g: i for i, g in enumerate(GRADE_ORDER)}
     return sorted(found, key=lambda lib: (lib.n, order.get(lib.grade, len(order)), lib.grade))
 
 
 def write_feasibility(root: str | None = None, joint_friction: float = 1.0,
-                      last_tip_mass: float = 0.0) -> list[Library]:
+                      last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0) -> list[Library]:
     """`feasibility.md` and `feasibility.json` under `root` (default `variant_root(joint_friction,
     last_tip_mass)`), from every library stored there for that hardware variant; returns them.
 
@@ -461,16 +464,20 @@ def write_feasibility(root: str | None = None, joint_friction: float = 1.0,
     `mu_joint` (N m per joint), and, for a variant with a tip mass on its last link, also
     `last_tip_mass` (kg); the default table is written as before.
     """
-    root = variant_root(joint_friction, last_tip_mass) if root is None else root
-    libraries = stored_libraries(root, joint_friction, last_tip_mass)
+    root = variant_root(joint_friction, last_tip_mass, link_mass, cart_mass) if root is None else root
+    libraries = stored_libraries(root, joint_friction, last_tip_mass, link_mass, cart_mass)
     os.makedirs(root, exist_ok=True)
     with open(os.path.join(root, "feasibility.md"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(feasibility_markdown(libraries, joint_friction, last_tip_mass))
+        fh.write(feasibility_markdown(libraries, joint_friction, last_tip_mass, link_mass, cart_mass))
     variant = {}
-    if joint_friction != 1.0 or last_tip_mass != 0.0:
+    if joint_friction != 1.0 or last_tip_mass != 0.0 or link_mass != 1.0 or cart_mass != 1.0:
         variant = {"joint_friction": joint_friction, "mu_joint": MU_JOINT * joint_friction}
     if last_tip_mass != 0.0:
         variant["last_tip_mass"] = last_tip_mass
+    if link_mass != 1.0:
+        variant["link_mass"] = link_mass
+    if cart_mass != 1.0:
+        variant["cart_mass"] = cart_mass
     table = [{"n": lib.n, "grade": lib.grade, **variant,
               "results": {transition_id(*k): result_meta(r) for k, r in lib.results.items()}}
              for lib in libraries]

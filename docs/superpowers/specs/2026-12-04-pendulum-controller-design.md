@@ -1,7 +1,7 @@
 # Neural controller for an n-link cart-pendulum: simulation design
 
 Date: 2026-12-04
-Status: awaiting approval
+Status: never formally approved. Amended 2026-12-10 by Zach's rulings after the independent review (`docs/reports/rulings.md`); the amendments are marked where they apply.
 
 Items marked **(call)** were decided by Claude, not by Zach. Everything else Zach said or approved.
 
@@ -135,7 +135,7 @@ At run time the controller needs the reference library alongside the network. Se
 
 Details settled during review **(call)**:
 
-- Each transition must end with the cart at rest near the centre of the track.
+- Each transition must end with the cart at rest near the centre of the track. *(Amended 2026-12-10: confirmed by Zach's ruling 3. Until then the trial code did not judge the cart. Both rules are now recorded for every trial.)*
 - The time limit is generous, and the time actually used is reported.
 - References are planned with a margin below the force and track limits. Whether a transition is possible at the full limits is reported separately.
 - The 5° band applies to each link's absolute angle.
@@ -145,6 +145,7 @@ Details settled during review **(call)**:
 
 - Per link count and grade: a grid of transition success rates for the neural and the classical controller.
 - Sensitivity: starting from the Mid grade, each hardware parameter is varied alone to find the value where three-link success collapses. The question is "what is the worst hardware a working controller can still be designed for", so the controller is rebuilt at each swept value, not frozen. **(call)** Replanning and retuning the classical controller is cheap and happens at every value. The network is retrained only at the values either side of where the classical controller collapses, starting from the nearest trained network. Sweeps are capped at about one week of GPU time in total; if that is not enough, the report says which sweeps are classical only.
+- *(Amended 2026-12-10, rulings 1 and 2.)* The sweeps start from identify-then-plan on Mid with the base rig of ruling 1 (links of 0.8, 0.75 and 0.2 kg, joints of 2e-4 N m), the classical tracker and the 2 s calibration: each rig is identified, the motion planned again for it and the tracker designed for it, which is the rebuild this section asks for. The clauses above about the network do not apply: stages 4 and 5 were closed on 2026-12-09 with no neural controller for three links, so the grids are for the identified classical controller only and nothing is retrained. The plan of the sweeps, with the axes and how a point is scored, is `docs/reports/stage-6/plan.md`.
 - Because of the sweeps, the whole chain of plan, tune, train and evaluate must run unattended from one configuration and resume after an interruption.
 - Videos of representative successes and failures, with the reference drawn as a ghost.
 - A written recommendation, including the limits listed under anti-goals.
@@ -158,7 +159,7 @@ Each stage ends with something Zach can look at, and a decision to continue.
 3. **Classical baseline.** Shows: the first feasibility map, classical only.
 4. **Neural controller, one link then two.** *Stop point: if the two-link neural controller cannot match the classical baseline, judged by Zach from the two maps side by side, stop and report. The rig, if built, should run the classical controller.*
 5. **Neural controller, three links.**
-6. **Map, sensitivity sweeps and report.**
+6. **Map, sensitivity sweeps and report.** *(Amended 2026-12-10: for identify-then-plan with the classical tracker; see the amendment under "Feasibility map and report".)*
 
 ## Stretch, only after the report
 

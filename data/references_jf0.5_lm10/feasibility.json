@@ -1,0 +1,7787 @@
+[
+ {
+  "n": 1,
+  "grade": "mid",
+  "joint_friction": 0.5,
+  "mu_joint": 0.0005,
+  "link_mass": 10.0,
+  "results": {
+   "0_0": {
+    "start": [
+     0
+    ],
+    "target": [
+     0
+    ],
+    "status": "hold",
+    "net": [
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 2.113918774999995,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0,
+     "window_cart": 4.044670182954441e-20,
+     "t_diverge": null,
+     "final_angle": 0.0,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "0_1": {
+    "start": [
+     0
+    ],
+    "target": [
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1
+    ],
+    "T": 1.5,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:linear",
+    "seconds": 5.152930089000002,
+    "message": "",
+    "attempts": [
+     [
+      1.0,
+      [
+       1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      6.676491359769443e-09
+     ],
+     [
+      1.0,
+      [
+       1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      4.680293375081135e-09
+     ],
+     [
+      1.5,
+      [
+       1
+      ],
+      "slower:linear",
+      "Solve_Succeeded",
+      1.3812284649361573e-11
+     ],
+     [
+      1.5,
+      [
+       1
+      ],
+      "slower:linear+polish",
+      "Solve_Succeeded; verified",
+      3.4044989050130425e-13
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0009442096887548601,
+     "window_cart": 0.0002051322605522432,
+     "t_diverge": null,
+     "final_angle": 0.029433410272805993,
+     "use": [
+      0.5116898406013096,
+      0.2711781958193204,
+      0.26207106284877885
+     ]
+    }
+   },
+   "1_0": {
+    "start": [
+     1
+    ],
+    "target": [
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1
+    ],
+    "T": 1.5,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:linear",
+    "seconds": 5.230692688999994,
+    "message": "",
+    "attempts": [
+     [
+      1.0,
+      [
+       1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      4.984863632984116e-10
+     ],
+     [
+      1.0,
+      [
+       1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      3.0595315170245385e-10
+     ],
+     [
+      1.5,
+      [
+       1
+      ],
+      "slower:linear",
+      "Solve_Succeeded",
+      5.7833737798773655e-12
+     ],
+     [
+      1.5,
+      [
+       1
+      ],
+      "slower:linear+polish",
+      "Solve_Succeeded; verified",
+      4.793704322381132e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00042764749799850676,
+     "window_cart": 8.73304533718644e-05,
+     "t_diverge": null,
+     "final_angle": 0.0006837234570546968,
+     "use": [
+      0.3336832825786465,
+      0.28145303480014044,
+      0.30327424540880005
+     ]
+    }
+   },
+   "1_1": {
+    "start": [
+     1
+    ],
+    "target": [
+     1
+    ],
+    "status": "hold",
+    "net": [
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 2.1157238389999975,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0,
+     "window_cart": 0.0,
+     "t_diverge": null,
+     "final_angle": 0.0,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ },
+ {
+  "n": 2,
+  "grade": "mid",
+  "joint_friction": 0.5,
+  "mu_joint": 0.0005,
+  "link_mass": 10.0,
+  "results": {
+   "00_00": {
+    "start": [
+     0,
+     0
+    ],
+    "target": [
+     0,
+     0
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 1.888962570000004,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0,
+     "window_cart": 2.1090379084872228e-19,
+     "t_diverge": null,
+     "final_angle": 0.0,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "00_01": {
+    "start": [
+     0,
+     0
+    ],
+    "target": [
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 7.469759191999998,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      7.758212738906423e-09
+     ],
+     [
+      1.5,
+      [
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.853867721787424e-12
+     ],
+     [
+      2.0,
+      [
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      3.9968028886505635e-14
+     ],
+     [
+      2.0,
+      [
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.9923030170065914e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00046294020309289863,
+     "window_cart": 0.00013648114154030545,
+     "t_diverge": 1.831,
+     "final_angle": 0.34119033415683475,
+     "use": [
+      0.28267814516106227,
+      0.20447120512682834,
+      0.20891584368355717
+     ]
+    }
+   },
+   "00_10": {
+    "start": [
+     0,
+     0
+    ],
+    "target": [
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:wiggle0",
+    "seconds": 13.636671643,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "lower_n",
+      "Infeasible_Problem_Detected",
+      0.024727462621256246
+     ],
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.6404737504984972
+     ],
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "wiggle0",
+      "Solve_Succeeded",
+      9.81981806980059e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "wiggle0+polish",
+      "Solve_Succeeded; verified",
+      9.72445579616732e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0
+      ],
+      "slower:wiggle0",
+      "Solve_Succeeded",
+      6.772360450213455e-15
+     ],
+     [
+      2.0,
+      [
+       1,
+       0
+      ],
+      "slower:wiggle0+polish",
+      "Solve_Succeeded; verified",
+      1.7870626090044084e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0004808222950032359,
+     "window_cart": 0.00017051037850657202,
+     "t_diverge": 1.545,
+     "final_angle": 0.05468203982717679,
+     "use": [
+      0.8013881848151791,
+      0.5790410596265234,
+      0.31056216327349934
+     ]
+    }
+   },
+   "00_11": {
+    "start": [
+     0,
+     0
+    ],
+    "target": [
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 14.554040440999998,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.823485358495532e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.638393416722124e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.813010848347403e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.635213626957295e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.537104661561102e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.079025975466948e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00029701652303026904,
+     "window_cart": 8.509218648616867e-05,
+     "t_diverge": 1.418,
+     "final_angle": 4.657773028897202,
+     "use": [
+      0.8049420979904942,
+      0.5059616467892005,
+      0.4228264284107486
+     ]
+    }
+   },
+   "01_00": {
+    "start": [
+     0,
+     1
+    ],
+    "target": [
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 6.79235940800001,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.0672918104859264e-10
+     ],
+     [
+      1.5,
+      [
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.410250356722827e-13
+     ],
+     [
+      2.0,
+      [
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      3.8072859309679075e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.553779049867643e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00044111454163831,
+     "window_cart": 0.00012483352312792073,
+     "t_diverge": null,
+     "final_angle": 0.004089610814911548,
+     "use": [
+      0.179189055224394,
+      0.18470444455931898,
+      0.19608197469852828
+     ]
+    }
+   },
+   "01_01": {
+    "start": [
+     0,
+     1
+    ],
+    "target": [
+     0,
+     1
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 1.6645798250000041,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 4.416471169475432e-17,
+     "window_cart": 2.2310747255904045e-19,
+     "t_diverge": null,
+     "final_angle": 2.825607106966357e-14,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "01_10": {
+    "start": [
+     0,
+     1
+    ],
+    "target": [
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 13.979346125000006,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.88006187974122e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.762504915578063e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.83229986317724e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.677854961864796e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.872280770650832e-11
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.6685128279014805e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.000597036703899434,
+     "window_cart": 0.0001762360035093757,
+     "t_diverge": 0.897,
+     "final_angle": 5.423360008100746,
+     "use": [
+      0.7606724771499782,
+      0.5324613915784426,
+      0.37346704601553365
+     ]
+    }
+   },
+   "01_11": {
+    "start": [
+     0,
+     1
+    ],
+    "target": [
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 7.006278812999994,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.809374645897151e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.618399188227045e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.550579216366373e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.100134201744936e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.000667239927719443,
+     "window_cart": 0.0001789907459420828,
+     "t_diverge": 1.35,
+     "final_angle": 5.051854180549124,
+     "use": [
+      0.8049892266604995,
+      0.54023672897668,
+      0.5625619890362139
+     ]
+    }
+   },
+   "10_00": {
+    "start": [
+     1,
+     0
+    ],
+    "target": [
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 7.187336516000002,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.3811541627338784e-08
+     ],
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.3748886857077878e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.483188345704718e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.157022695660544e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00034303624471876404,
+     "window_cart": 0.00010089597414048024,
+     "t_diverge": null,
+     "final_angle": 0.0037880225891839814,
+     "use": [
+      0.496100611360348,
+      0.4698276585562771,
+      0.7000000122093635
+     ]
+    }
+   },
+   "10_01": {
+    "start": [
+     1,
+     0
+    ],
+    "target": [
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 14.436539490999998,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.378865904262284e-08
+     ],
+     [
+      1.5,
+      [
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.377183427881846e-08
+     ],
+     [
+      1.5,
+      [
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.865174681370263e-13
+     ],
+     [
+      1.5,
+      [
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      5.409006575973763e-13
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      3.9523939676655573e-13
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.6209256159527285e-13
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.000395774219220435,
+     "window_cart": 0.00010334513241705423,
+     "t_diverge": 1.341,
+     "final_angle": 5.356387900549919,
+     "use": [
+      0.31129777051014407,
+      0.5064199654315028,
+      0.3409886309768404
+     ]
+    }
+   },
+   "10_10": {
+    "start": [
+     1,
+     0
+    ],
+    "target": [
+     1,
+     0
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 1.7023488150000077,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 5.035423811593293e-18,
+     "window_cart": 1.3694257318075173e-20,
+     "t_diverge": null,
+     "final_angle": 4.794059436107702e-15,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "10_11": {
+    "start": [
+     1,
+     0
+    ],
+    "target": [
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 7.250859579000007,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.558544622478848e-09
+     ],
+     [
+      1.5,
+      [
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.057995242756078e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      5.1307846860026984e-12
+     ],
+     [
+      2.0,
+      [
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.329720329631641e-11
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0003679645730486625,
+     "window_cart": 0.00010789424698307015,
+     "t_diverge": 0.905,
+     "final_angle": 6.724300653465037,
+     "use": [
+      0.7664465835964824,
+      0.661876083781456,
+      0.3917784622207074
+     ]
+    }
+   },
+   "11_00": {
+    "start": [
+     1,
+     1
+    ],
+    "target": [
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 13.688018542000002,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.007019796669624e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      7.906977739224885e-09
+     ],
+     [
+      1.5,
+      [
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      6.66835475726657e-11
+     ],
+     [
+      1.5,
+      [
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      4.8599457791453915e-12
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      6.957168174892558e-11
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.7677470598442824e-11
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00035717928708889346,
+     "window_cart": 0.00010415221503506933,
+     "t_diverge": null,
+     "final_angle": 0.004142615569600938,
+     "use": [
+      0.37362814389153776,
+      0.42581026078959733,
+      0.6431203624928703
+     ]
+    }
+   },
+   "11_01": {
+    "start": [
+     1,
+     1
+    ],
+    "target": [
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 7.0660171500000075,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.2902495455667804e-08
+     ],
+     [
+      1.5,
+      [
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.2678185107594118e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      5.816547243853165e-11
+     ],
+     [
+      2.0,
+      [
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.687050664780145e-13
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00022566602982676542,
+     "window_cart": 6.507277373964115e-05,
+     "t_diverge": 1.141,
+     "final_angle": 3.295290664797768,
+     "use": [
+      0.39629795959367003,
+      0.5043544468424509,
+      0.5045290745400175
+     ]
+    }
+   },
+   "11_10": {
+    "start": [
+     1,
+     1
+    ],
+    "target": [
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1
+    ],
+    "T": 2.0,
+    "T_fastest": 1.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 8.194248772000009,
+    "message": "",
+    "attempts": [
+     [
+      1.5,
+      [
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.815306706821957e-09
+     ],
+     [
+      1.5,
+      [
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      7.4080535039655615e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.9089274605477158e-10
+     ],
+     [
+      2.0,
+      [
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.7623275061495747e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0005622381078323468,
+     "window_cart": 0.00016460022164099808,
+     "t_diverge": 0.999,
+     "final_angle": 7.3153604608102984,
+     "use": [
+      0.6771069719237282,
+      0.5556119010360563,
+      0.45808149533715764
+     ]
+    }
+   },
+   "11_11": {
+    "start": [
+     1,
+     1
+    ],
+    "target": [
+     1,
+     1
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 1.2798786159999906,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0,
+     "window_cart": 0.0,
+     "t_diverge": null,
+     "final_angle": 0.0,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ },
+ {
+  "n": 3,
+  "grade": "mid",
+  "joint_friction": 0.5,
+  "mu_joint": 0.0005,
+  "link_mass": 10.0,
+  "results": {
+   "000_000": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 1.5275854689999733,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0,
+     "window_cart": 3.7309775035238428e-19,
+     "t_diverge": null,
+     "final_angle": 0.0,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "000_001": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 31.55620645700003,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      6.072831126857636e-11
+     ],
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      5.88398774148402e-12
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      8.224787517718823e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      7.543084891079022e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0004964447180477727,
+     "window_cart": 0.0001444640972039224,
+     "t_diverge": 1.774,
+     "final_angle": 5.009064277087445,
+     "use": [
+      0.2569096828157709,
+      0.1866944275839769,
+      0.14651921946841032
+     ]
+    }
+   },
+   "000_010": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 33.555953250000016,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      5.773159728050814e-13
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      6.282274700453172e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.558576152812748e-12
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.318145675417327e-13
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0004515189322509272,
+     "window_cart": 0.00013485744245199383,
+     "t_diverge": 2.082,
+     "final_angle": 2.0575590617597825,
+     "use": [
+      0.7339604972322691,
+      0.5203912105890455,
+      0.31139778563433756
+     ]
+    }
+   },
+   "000_011": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 43.827009299,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      4.246096363402785e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.372114311060102e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      6.543654507140673e-13
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      4.759387328689968e-13
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      4.3789416537265424e-11
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.9945634305583724e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00037148529324237956,
+     "window_cart": 0.00010972344231546804,
+     "t_diverge": 1.3840000000000001,
+     "final_angle": 2.718450744921904,
+     "use": [
+      0.5447428072766252,
+      0.3894348033523561,
+      0.30596447772410235
+     ]
+    }
+   },
+   "000_100": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     0
+    ],
+    "T": 3.0,
+    "T_fastest": 2.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:wiggle0",
+    "seconds": 164.939450104,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.707819548232521e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 5.60e-04 rad",
+      9.63630353290057e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.8198170973127834
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "wiggle0",
+      "Infeasible_Problem_Detected",
+      0.7738594930234233
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "wiggle1",
+      "Infeasible_Problem_Detected",
+      0.11024182636013485
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.349791635886561e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 3.57e-04 rad",
+      7.492740206060944e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.6305310978162785
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "wiggle0",
+      "Solve_Succeeded",
+      9.988721849651938e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "wiggle0+polish",
+      "Solve_Succeeded; verified",
+      9.992551230908475e-09
+     ],
+     [
+      3.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:wiggle0",
+      "Solve_Succeeded",
+      9.791958577309856e-09
+     ],
+     [
+      3.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:wiggle0+polish",
+      "Solve_Succeeded; verified",
+      9.656398236579378e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0004899296183467072,
+     "window_cart": 0.000162147131713114,
+     "t_diverge": 1.981,
+     "final_angle": 21.397304346649396,
+     "use": [
+      0.8119828341311015,
+      0.6957520508771967,
+      0.700006487624565
+     ]
+    }
+   },
+   "000_101": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:linear",
+    "seconds": 93.12068604600003,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.700164560477731e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 6.62e-04 rad",
+      9.439364290209085e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.097160802440385e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 3.17e-04 rad",
+      9.239226939072864e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.4310959911222642
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.26333276751734e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      8.54217163670512e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:linear",
+      "Solve_Succeeded",
+      7.162418769190992e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:linear+polish",
+      "Solve_Succeeded; verified",
+      7.799232482064156e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00035972542945961195,
+     "window_cart": 0.00010988369791159469,
+     "t_diverge": 2.122,
+     "final_angle": 1.801609040136297,
+     "use": [
+      0.8023300522455515,
+      0.6342744948378308,
+      0.3387978977227262
+     ]
+    }
+   },
+   "000_110": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:linear",
+    "seconds": 42.566739619999964,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.860383398674344e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.731507821797436e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.912181964111255e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.824075997144632e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       0
+      ],
+      "slower:linear",
+      "Solve_Succeeded",
+      9.393291255932468e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       0
+      ],
+      "slower:linear+polish",
+      "Solve_Succeeded; verified",
+      8.973402687573184e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00020779422437211537,
+     "window_cart": 8.148033229787854e-05,
+     "t_diverge": 1.437,
+     "final_angle": 14.21473963027124,
+     "use": [
+      0.8047000582083925,
+      0.562426882183591,
+      0.6018007110398621
+     ]
+    }
+   },
+   "000_111": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 81.473247331,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.42716254549091653
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.984233440007984e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.979790771552643e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.934863820504347e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.867095362992018e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.864544958659849e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.73909219936786e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.731430550274922e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.4774527115149e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00030223182989619346,
+     "window_cart": 7.838315496623647e-05,
+     "t_diverge": 1.458,
+     "final_angle": 12.143296463473334,
+     "use": [
+      0.8088164406494368,
+      0.6713326493851666,
+      0.47427064504455463
+     ]
+    }
+   },
+   "001_000": {
+    "start": [
+     0,
+     0,
+     1
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 29.243462616999977,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      4.8276265207647384e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.1499270979875575e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      7.571721027943568e-14
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      5.462236218889416e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00041814677239759845,
+     "window_cart": 0.00011939294099252984,
+     "t_diverge": 1.067,
+     "final_angle": 0.026677964494849604,
+     "use": [
+      0.13822584819888634,
+      0.14542654816129436,
+      0.12958007063205695
+     ]
+    }
+   },
+   "001_001": {
+    "start": [
+     0,
+     0,
+     1
+    ],
+    "target": [
+     0,
+     0,
+     1
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 0.043775832000051196,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 3.668323301708799e-17,
+     "window_cart": 3.749528762194801e-19,
+     "t_diverge": null,
+     "final_angle": 1.2090614624654496e-14,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "001_010": {
+    "start": [
+     0,
+     0,
+     1
+    ],
+    "target": [
+     0,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 43.353729378000025,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      3.312994323323437e-10
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.3926896020043387e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.5099788086558874e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.8974691262663157e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      6.045428602163838e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.138811294212118e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00014835545807745376,
+     "window_cart": 4.3435114066653346e-05,
+     "t_diverge": 1.043,
+     "final_angle": 27.525706276842477,
+     "use": [
+      0.5267493388463962,
+      0.4050969263578135,
+      0.2462085672016651
+     ]
+    }
+   },
+   "001_011": {
+    "start": [
+     0,
+     0,
+     1
+    ],
+    "target": [
+     0,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 34.02661071499995,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      6.843781985566011e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.2405163274962234e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.432187701766452e-11
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.5354512933617457e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00020635907921651153,
+     "window_cart": 6.294591953111273e-05,
+     "t_diverge": 1.063,
+     "final_angle": 41.41596155965406,
+     "use": [
+      0.5571119276326733,
+      0.3993924609698132,
+      0.2644717765316369
+     ]
+    }
+   },
+   "001_100": {
+    "start": [
+     0,
+     0,
+     1
+    ],
+    "target": [
+     1,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     -1
+    ],
+    "T": 3.0,
+    "T_fastest": 2.5,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:linear",
+    "seconds": 233.48176736499994,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.159241504657189e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 5.26e-04 rad",
+      6.7630496758397385e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.100141751261503e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 3.09e-04 rad",
+      9.303048331688046e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.8422174488685713
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.7486360857285341
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "wiggle0",
+      "Infeasible_Problem_Detected",
+      1.0277406825858808
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "wiggle0",
+      "Infeasible_Problem_Detected",
+      0.8968243796521086
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "wiggle1",
+      "Infeasible_Problem_Detected",
+      0.7321213758862612
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "wiggle1",
+      "Infeasible_Problem_Detected",
+      0.06036073254756691
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.804060147582504e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 1.74e-04 rad",
+      7.67437857707165e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.576937271520535e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 7.24e-04 rad",
+      7.93729171277846e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       1
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.4689789172352415
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.999238215208095e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.998656347320889e-09
+     ],
+     [
+      3.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:linear",
+      "Solve_Succeeded",
+      9.629002595268332e-09
+     ],
+     [
+      3.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:linear+polish",
+      "Solve_Succeeded; verified",
+      9.310906601278646e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0005492907241193556,
+     "window_cart": 0.0001619459367489598,
+     "t_diverge": 0.784,
+     "final_angle": 49.52385054386552,
+     "use": [
+      0.8062773574113278,
+      0.8032343505313898,
+      0.5302302427452196
+     ]
+    }
+   },
+   "001_101": {
+    "start": [
+     0,
+     0,
+     1
+    ],
+    "target": [
+     1,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     0
+    ],
+    "T": 2.0,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "lower_n",
+    "seconds": 32.194005997999966,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.883330737674555e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      8.107204241269983e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      8.858258571109445e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; check failed 1.13e-04 rad",
+      7.221261477674545e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.000534798436692796,
+     "window_cart": 0.00015744733764086645,
+     "t_diverge": 0.8220000000000001,
+     "final_angle": 9.817357960699617,
+     "use": [
+      0.8092259343627943,
+      0.632553511029719,
+      0.37513050173410073
+     ]
+    }
+   },
+   "001_110": {
+    "start": [
+     0,
+     0,
+     1
+    ],
+    "target": [
+     1,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 99.558740376,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.97772886535131e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.966025227292619e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.819281165945881e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.656020427684098e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.690081403945783e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.415534130141623e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.843323933722559e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.691659919042195e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.629952502088202e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.323776639647008e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.000910390555519669,
+     "window_cart": 0.00023019035083074804,
+     "t_diverge": 1.141,
+     "final_angle": 22.27422981779635,
+     "use": [
+      0.804744255129094,
+      0.6506014583317369,
+      0.3979816922597603
+     ]
+    }
+   },
+   "001_111": {
+    "start": [
+     0,
+     0,
+     1
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 60.440533741000024,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.010974561190588821
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.838769354786336e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.671522360754636e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.719848259592823e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.48410816548062e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0002299152722317621,
+     "window_cart": 7.208980582212865e-05,
+     "t_diverge": 1.165,
+     "final_angle": 43.87962657767373,
+     "use": [
+      0.8084021929463713,
+      0.6778407679402908,
+      0.4026943930262823
+     ]
+    }
+   },
+   "010_000": {
+    "start": [
+     0,
+     1,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 34.89206170500006,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.9265478929119126e-12
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      4.9324988538046455e-12
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      3.804068171575636e-12
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      4.192202140984591e-13
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0004639551179939083,
+     "window_cart": 0.00014600363761952295,
+     "t_diverge": 1.037,
+     "final_angle": 0.05165229277868866,
+     "use": [
+      0.4396392216151034,
+      0.48010365833016627,
+      0.25876509726285424
+     ]
+    }
+   },
+   "010_001": {
+    "start": [
+     0,
+     1,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 59.863648748,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      3.240350210376164e-10
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.7753910281091976e-12
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      3.933372738629259e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.531574949671267e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      6.460831869503636e-12
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      6.383869127768449e-13
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0005111662037906584,
+     "window_cart": 0.00015570470272719458,
+     "t_diverge": 1.676,
+     "final_angle": 4.014336694851918,
+     "use": [
+      0.20188996907578827,
+      0.36524996232030654,
+      0.2644406756397362
+     ]
+    }
+   },
+   "010_010": {
+    "start": [
+     0,
+     1,
+     0
+    ],
+    "target": [
+     0,
+     1,
+     0
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 0.048688256999980695,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 6.9546371919448e-17,
+     "window_cart": 3.947011872651976e-19,
+     "t_diverge": null,
+     "final_angle": 8.287518331470898e-13,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "010_011": {
+    "start": [
+     0,
+     1,
+     0
+    ],
+    "target": [
+     0,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 33.204328186,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      4.7793990987088364e-11
+     ],
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.9700108974674002e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      6.552105524804119e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      5.3229920471409287e-11
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00034265357111396,
+     "window_cart": 0.00010589425400076014,
+     "t_diverge": 1.079,
+     "final_angle": 16.233111692097697,
+     "use": [
+      0.3349596912566002,
+      0.29462420564233227,
+      0.22831886760151665
+     ]
+    }
+   },
+   "010_100": {
+    "start": [
+     0,
+     1,
+     0
+    ],
+    "target": [
+     1,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:wiggle0",
+    "seconds": 106.61906334399998,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.30682175093873637
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.762348374131591e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 5.98e-04 rad",
+      9.703434278307554e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "wiggle0",
+      "Solve_Succeeded",
+      6.571854171966152e-11
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "wiggle0+polish",
+      "Solve_Succeeded; verified",
+      7.482818586979079e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.951056423318505e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.903067033079083e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       0
+      ],
+      "slower:wiggle0",
+      "Solve_Succeeded",
+      9.039617610007156e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       0
+      ],
+      "slower:wiggle0+polish",
+      "Solve_Succeeded; verified",
+      8.952174779253141e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0005800406806519831,
+     "window_cart": 0.00015619269328023128,
+     "t_diverge": 0.855,
+     "final_angle": 26.299084548172427,
+     "use": [
+      0.8047224212859232,
+      0.6056823135255468,
+      0.4244427278961742
+     ]
+    }
+   },
+   "010_101": {
+    "start": [
+     0,
+     1,
+     0
+    ],
+    "target": [
+     1,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:linear",
+    "seconds": 77.58947088800001,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.950088974974847e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.898496577953608e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.940876122271902e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.874004502918865e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.711590198691056e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 7.47e-04 rad",
+      9.62895518874518e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.601450301488512e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 4.26e-04 rad",
+      9.596533123712447e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       -1
+      ],
+      "slower:linear",
+      "Solve_Succeeded",
+      9.633092989957959e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       -1
+      ],
+      "slower:linear+polish",
+      "Solve_Succeeded; verified",
+      9.299771397408563e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0004921117690472876,
+     "window_cart": 0.00015864852344867064,
+     "t_diverge": 0.804,
+     "final_angle": 27.004303297683474,
+     "use": [
+      0.8066184962744104,
+      0.6446979861100287,
+      0.6710621170540518
+     ]
+    }
+   },
+   "010_110": {
+    "start": [
+     0,
+     1,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:linear",
+    "seconds": 52.23673847400005,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.992521032842205e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 4.64e-04 rad",
+      9.99352300912193e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.807978873510592e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.655690358378877e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:linear",
+      "Solve_Succeeded",
+      9.766782493869641e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:linear+polish",
+      "Solve_Succeeded; verified",
+      9.618300933489365e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0004515952839332371,
+     "window_cart": 0.00013827330731208676,
+     "t_diverge": 0.9380000000000001,
+     "final_angle": 12.640603286091165,
+     "use": [
+      0.8135935689024363,
+      0.6488454626049881,
+      0.4708466537731062
+     ]
+    }
+   },
+   "010_111": {
+    "start": [
+     0,
+     1,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 51.74224914199999,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.876840234568363e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.753373109155916e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.846700566029654e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.63292579037045e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.74990177482482e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.586095695013341e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00015470205545664584,
+     "window_cart": 4.561916070464252e-05,
+     "t_diverge": 0.994,
+     "final_angle": 29.83091804635321,
+     "use": [
+      0.8126652920944271,
+      0.5815311405569716,
+      0.494043568597897
+     ]
+    }
+   },
+   "011_000": {
+    "start": [
+     0,
+     1,
+     1
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 54.36920488100003,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.1533885785629536e-12
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.8468629675870716e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      4.377875839622902e-11
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.173689478939366e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.0160761121369433e-12
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      6.1329982342650524e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0006650781521564397,
+     "window_cart": 0.00019754168038829678,
+     "t_diverge": 1.327,
+     "final_angle": 0.12803272625725626,
+     "use": [
+      0.24789634592738982,
+      0.37095292318445455,
+      0.32213786073864603
+     ]
+    }
+   },
+   "011_001": {
+    "start": [
+     0,
+     1,
+     1
+    ],
+    "target": [
+     0,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 35.809191689000045,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.841647414215004e-10
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      5.235811784132238e-13
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      7.757083864134984e-11
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.3182872288529666e-11
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0005464471802922866,
+     "window_cart": 0.00017237768545863563,
+     "t_diverge": 1.047,
+     "final_angle": 7.955535388828781,
+     "use": [
+      0.2201728696273137,
+      0.3693441274026131,
+      0.2923388442120627
+     ]
+    }
+   },
+   "011_010": {
+    "start": [
+     0,
+     1,
+     1
+    ],
+    "target": [
+     0,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 31.337278751999975,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      3.461300135398915e-10
+     ],
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.9435522635724567e-11
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      6.1704494846992475e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      8.629568587492642e-11
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00031699253533634675,
+     "window_cart": 0.00011448102917174102,
+     "t_diverge": 0.8,
+     "final_angle": 2.1839647433632225,
+     "use": [
+      0.31576034428843797,
+      0.26148383467958164,
+      0.19069576559811743
+     ]
+    }
+   },
+   "011_011": {
+    "start": [
+     0,
+     1,
+     1
+    ],
+    "target": [
+     0,
+     1,
+     1
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 1.6724577549999822,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 5.64252169859091e-17,
+     "window_cart": 3.9015026608620027e-19,
+     "t_diverge": null,
+     "final_angle": 3.2917618920295146e-13,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "011_100": {
+    "start": [
+     0,
+     1,
+     1
+    ],
+    "target": [
+     1,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     1,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:linear",
+    "seconds": 78.207301407,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.476485041126637e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.01036489864282e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      1.865885224106023e-11
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      3.4094949086238557e-13
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.30787891206819e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 6.55e-04 rad",
+      9.071150053330257e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.844371679472829e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 3.19e-04 rad",
+      7.830000536834802e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       1
+      ],
+      "slower:linear",
+      "Solve_Succeeded",
+      5.06289454804687e-13
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       1
+      ],
+      "slower:linear+polish",
+      "Solve_Succeeded; verified",
+      4.8870554270052935e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0006518192795041955,
+     "window_cart": 0.0001834286651177519,
+     "t_diverge": 0.85,
+     "final_angle": 14.204280367653762,
+     "use": [
+      0.8053128298464112,
+      0.5514956118722499,
+      0.4303463930796323
+     ]
+    }
+   },
+   "011_101": {
+    "start": [
+     0,
+     1,
+     1
+    ],
+    "target": [
+     1,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:linear",
+    "seconds": 42.960501599,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear",
+      "Solve_Succeeded",
+      9.523562161106724e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.136057799175035e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.827416575485358e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 2.66e-04 rad",
+      8.416710439718145e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       0
+      ],
+      "slower:linear",
+      "Solve_Succeeded",
+      8.577496712902644e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       1,
+       0
+      ],
+      "slower:linear+polish",
+      "Solve_Succeeded; verified",
+      9.02148822312654e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0008210523571685613,
+     "window_cart": 0.00021410718710135335,
+     "t_diverge": 0.729,
+     "final_angle": 17.689089543927032,
+     "use": [
+      0.8061278034490573,
+      0.5748433871355391,
+      0.41946093558254377
+     ]
+    }
+   },
+   "011_110": {
+    "start": [
+     0,
+     1,
+     1
+    ],
+    "target": [
+     1,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 46.084220259999995,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.906622411293142e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.832921810115636e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.820893986933754e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.72836333712479e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.801491396288498e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.638530085176455e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00046106220358588246,
+     "window_cart": 0.00012811098686331054,
+     "t_diverge": 0.766,
+     "final_angle": 26.312086067868485,
+     "use": [
+      0.8129542816047208,
+      0.6201788236050622,
+      0.5224756288895563
+     ]
+    }
+   },
+   "011_111": {
+    "start": [
+     0,
+     1,
+     1
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 61.42724587800001,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.904026043727754e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.82205294874916e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.836792047579479e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.60391322024634e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.000312747491472809,
+     "window_cart": 9.590477580766199e-05,
+     "t_diverge": 0.861,
+     "final_angle": 7.605671610096399,
+     "use": [
+      0.8140024538213011,
+      0.6401019005995462,
+      0.3998510753170034
+     ]
+    }
+   },
+   "100_000": {
+    "start": [
+     1,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 62.85043719100008,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.840179004960703e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.84772385859145e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      2.1386886039920228e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      7.528405635004454e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0002526863696813708,
+     "window_cart": 7.115487217129735e-05,
+     "t_diverge": 1.688,
+     "final_angle": 0.09389624111270445,
+     "use": [
+      0.5258282111327134,
+      0.7298158080648983,
+      0.6181681104953466
+     ]
+    }
+   },
+   "100_001": {
+    "start": [
+     1,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.5,
+    "need": {},
+    "blocking": null,
+    "seed": "lower_n",
+    "seconds": 247.01717323400004,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.3722155795269373e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 3.97e-04 rad",
+      2.2548177991410512e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.2395760801430242e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 4.74e-04 rad",
+      2.2391583698322393e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.9048743380731927
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.5606876193247928
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "wiggle0",
+      "Infeasible_Problem_Detected",
+      0.8127367823546541
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "wiggle0",
+      "Infeasible_Problem_Detected",
+      0.3682618294582825
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "wiggle1",
+      "Infeasible_Problem_Detected",
+      0.5419209154145014
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "wiggle1",
+      "Solve_Succeeded",
+      3.0762148384155807e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "wiggle1+polish",
+      "Solve_Succeeded; check failed 4.02e-04 rad",
+      2.2929511622749033e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      3.1515678955429394e-11
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      4.12725231768718e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      5.112805290252709e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.3986589664227722e-12
+     ],
+     [
+      3.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.738165167353145e-12
+     ],
+     [
+      3.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; check failed 8.51e-04 rad",
+      1.6004825464932537e-08
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0006320340492420584,
+     "window_cart": 0.0001871239803359348,
+     "t_diverge": 1.371,
+     "final_angle": 1.7530272916068423,
+     "use": [
+      0.38093209231453823,
+      0.8143022956191297,
+      0.5414506360222772
+     ]
+    }
+   },
+   "100_010": {
+    "start": [
+     1,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 83.52512035300003,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear",
+      "Infeasible_Problem_Detected",
+      0.17310835579964015
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.0867275019043063e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.109123009574887e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      3.449119878595752e-10
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.239147756100124e-11
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00045119959164274803,
+     "window_cart": 0.00013327427317022782,
+     "t_diverge": 0.72,
+     "final_angle": 6.879250144342771,
+     "use": [
+      0.36933084842917413,
+      0.7275823134160769,
+      0.3486675204843004
+     ]
+    }
+   },
+   "100_011": {
+    "start": [
+     1,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 68.87395119800001,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      1.5569767697343195e-11
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      7.988609773690314e-13
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      5.717870621424481e-12
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      8.788303418327814e-12
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.9512109261654587e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 5.33e-04 rad",
+      2.0975135406331447e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.737721078143295e-12
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      6.88142876015263e-11
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      4.4642067820177544e-12
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.7002488306161467e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.000253459875834694,
+     "window_cart": 7.553689670006768e-05,
+     "t_diverge": 0.9410000000000001,
+     "final_angle": 4.217405858554426,
+     "use": [
+      0.2789331879051313,
+      0.7151070072216276,
+      0.18791333456240625
+     ]
+    }
+   },
+   "100_100": {
+    "start": [
+     1,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     0,
+     0
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 0.04246805200000381,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 2.508605199255245e-17,
+     "window_cart": 4.006689700655693e-20,
+     "t_diverge": null,
+     "final_angle": 1.24752552741555e-13,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "100_101": {
+    "start": [
+     1,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 31.25051754499998,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.4263924203182796e-12
+     ],
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.931022174441523e-13
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.3136780552258642e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      4.236333506213441e-13
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0007623924019208774,
+     "window_cart": 0.00019355630414259316,
+     "t_diverge": 0.747,
+     "final_angle": 12.24764382449818,
+     "use": [
+      0.4208281554807465,
+      0.3602481745566897,
+      0.32394339244727605
+     ]
+    }
+   },
+   "100_110": {
+    "start": [
+     1,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 39.2519904940001,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.981508841683251e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.99025617787197e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.495930708425249e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.53423628935468e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00042109982544935587,
+     "window_cart": 0.00011404525211783367,
+     "t_diverge": 0.6980000000000001,
+     "final_angle": 19.19595753836951,
+     "use": [
+      0.8021124887565796,
+      0.7338759265211682,
+      0.7000000127123149
+     ]
+    }
+   },
+   "100_111": {
+    "start": [
+     1,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 49.91070878300002,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n",
+      "Infeasible_Problem_Detected",
+      0.3671862808499725
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.531343492241717e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.057844030380124e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.430190406334304e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      8.879822988028252e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0001202144539849126,
+     "window_cart": 4.2154719659459605e-05,
+     "t_diverge": 1.077,
+     "final_angle": 49.37093386531824,
+     "use": [
+      0.8040789914897917,
+      0.7439684794906621,
+      0.5494740270823807
+     ]
+    }
+   },
+   "101_000": {
+    "start": [
+     1,
+     0,
+     1
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 62.26545622100002,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      7.993779249648725e-13
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.2092288826390813e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      5.999922780830502e-13
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.568703163154169e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.193434240320812e-12
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      6.443965139268926e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0007614756658571586,
+     "window_cart": 0.00020592861061919515,
+     "t_diverge": 1.482,
+     "final_angle": 0.4384454996317033,
+     "use": [
+      0.4321817591346882,
+      0.7641328688326013,
+      0.3710785005893484
+     ]
+    }
+   },
+   "101_001": {
+    "start": [
+     1,
+     0,
+     1
+    ],
+    "target": [
+     0,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 31.90755056699993,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.473222123939195e-13
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.011257909690812e-12
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      8.421319197537969e-13
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.291766859092604e-11
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0003106516982511742,
+     "window_cart": 6.999711346963519e-05,
+     "t_diverge": 1.282,
+     "final_angle": 7.99945577701614,
+     "use": [
+      0.27126574532959313,
+      0.8005320918772701,
+      0.4717571629450638
+     ]
+    }
+   },
+   "101_010": {
+    "start": [
+     1,
+     0,
+     1
+    ],
+    "target": [
+     0,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 75.48247708300002,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      5.801435332131177e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      2.0070185513532124e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      2.3223110101611155e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      2.3247400005033114e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      5.270156533399017e-10
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; check failed 5.47e-04 rad",
+      1.7509462768572348e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      6.439046851269836e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.1995275378827728e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      5.418998583195389e-13
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      4.730577041200945e-11
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0005262733377467792,
+     "window_cart": 0.0001385061639076595,
+     "t_diverge": 1.381,
+     "final_angle": 11.694173444229824,
+     "use": [
+      0.23579216677346765,
+      0.7272648426526439,
+      0.20832551779084288
+     ]
+    }
+   },
+   "101_011": {
+    "start": [
+     1,
+     0,
+     1
+    ],
+    "target": [
+     0,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 51.95050294200007,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear",
+      "Solve_Succeeded",
+      7.639167076689546e-13
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      6.315558964686829e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      5.251827861485481e-10
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.350153487957641e-12
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      7.424061365668422e-13
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.5538426101358027e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00026568527707784666,
+     "window_cart": 6.983614058038e-05,
+     "t_diverge": 1.351,
+     "final_angle": 4.69374479777747,
+     "use": [
+      0.19521523117926048,
+      0.7059359097738932,
+      0.19005752101524398
+     ]
+    }
+   },
+   "101_100": {
+    "start": [
+     1,
+     0,
+     1
+    ],
+    "target": [
+     1,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 31.549349897999946,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.992406239992306e-12
+     ],
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      6.395452389895695e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      3.079758670310184e-13
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.413449186812528e-12
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0004598438989063952,
+     "window_cart": 0.00012400628322843579,
+     "t_diverge": 0.856,
+     "final_angle": 12.67499961693783,
+     "use": [
+      0.32560307657753484,
+      0.29147494905414195,
+      0.26305516208113716
+     ]
+    }
+   },
+   "101_101": {
+    "start": [
+     1,
+     0,
+     1
+    ],
+    "target": [
+     1,
+     0,
+     1
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 0.04224449799994545,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 6.457893639894739e-17,
+     "window_cart": 4.537845369599744e-20,
+     "t_diverge": null,
+     "final_angle": 2.4796124035437784e-13,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "101_110": {
+    "start": [
+     1,
+     0,
+     1
+    ],
+    "target": [
+     1,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 49.078713434000065,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      8.837991116728006e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      8.029832465616948e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.21549947463518e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      8.891799518906396e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      5.948492365348557e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.2035467880872637e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0002849108870041084,
+     "window_cart": 9.089728424377386e-05,
+     "t_diverge": 0.8300000000000001,
+     "final_angle": 11.008546425445154,
+     "use": [
+      0.6721429970449504,
+      0.5667733626550431,
+      0.37776570194201525
+     ]
+    }
+   },
+   "101_111": {
+    "start": [
+     1,
+     0,
+     1
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 32.487894755999946,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.392860156332006e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      8.813737961688162e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      8.946843266244286e-12
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.3894074219210637e-11
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0007797695663372961,
+     "window_cart": 0.00021044964478546258,
+     "t_diverge": 0.749,
+     "final_angle": 26.135559256338414,
+     "use": [
+      0.6957318939315977,
+      0.6042510593099113,
+      0.39586155025714787
+     ]
+    }
+   },
+   "110_000": {
+    "start": [
+     1,
+     1,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 55.23950151199995,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear",
+      "Solve_Succeeded",
+      2.240652108298491e-12
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      4.4750630978640515e-10
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.5001333508735115e-12
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.336079107934097e-10
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      2.968017831506131e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.6850794537504044e-08
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00045713457551332937,
+     "window_cart": 0.0001334929189791799,
+     "t_diverge": 1.578,
+     "final_angle": 0.03719806051074892,
+     "use": [
+      0.49890075783225896,
+      0.8113062933957697,
+      0.561300274353876
+     ]
+    }
+   },
+   "110_001": {
+    "start": [
+     1,
+     1,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 71.45557822200001,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      8.912696913832008e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      9.81529968413497e-10
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      2.112443553414778e-11
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      4.928774055557028e-11
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.3811499882953058e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.3795861281428188e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.6397093460795986e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.9503029857759202e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.692639228778603e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.0555744661976405e-08
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0006410211091574863,
+     "window_cart": 0.00016499231975337534,
+     "t_diverge": 0.847,
+     "final_angle": 10.952992639711582,
+     "use": [
+      0.39402771904063527,
+      0.810874569870155,
+      0.4730671787508602
+     ]
+    }
+   },
+   "110_010": {
+    "start": [
+     1,
+     1,
+     0
+    ],
+    "target": [
+     0,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 32.240294275,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.594999776699524e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.807131555509045e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.22116903256142e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.9349680968616667e-08
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.000806954305359083,
+     "window_cart": 0.00020729654376917556,
+     "t_diverge": 0.795,
+     "final_angle": 20.05710370303592,
+     "use": [
+      0.5230264770732979,
+      0.8106475195358983,
+      0.3665263649700979
+     ]
+    }
+   },
+   "110_011": {
+    "start": [
+     1,
+     1,
+     0
+    ],
+    "target": [
+     0,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 54.214018972000076,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      1.9548096474863996e-10
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      6.3296745622665185e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.3429727935564415e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.3393748271871573e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.527045818913393e-12
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.600494048403789e-08
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00028465409239240413,
+     "window_cart": 7.112432572042079e-05,
+     "t_diverge": 1.044,
+     "final_angle": 24.259038968479132,
+     "use": [
+      0.25984726634317806,
+      0.8133717468341591,
+      0.3305495066771966
+     ]
+    }
+   },
+   "110_100": {
+    "start": [
+     1,
+     1,
+     0
+    ],
+    "target": [
+     1,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 33.595429490000015,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.1994959187310315e-08
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.0680679835294313e-08
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      2.265629461817298e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      5.774047906470514e-12
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0005030458220646739,
+     "window_cart": 0.00014779744151316443,
+     "t_diverge": 0.909,
+     "final_angle": 9.42599549140639,
+     "use": [
+      0.48422525595554466,
+      0.44608530040765393,
+      0.44454496178124875
+     ]
+    }
+   },
+   "110_101": {
+    "start": [
+     1,
+     1,
+     0
+    ],
+    "target": [
+     1,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 49.08902922799996,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.512347576290381e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      7.912840382928721e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.871507476243096e-10
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.2484706601867401e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      4.229239181086086e-11
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.4670426812534174e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0005770284514977075,
+     "window_cart": 0.00016685841321617545,
+     "t_diverge": 0.658,
+     "final_angle": 16.153476456489354,
+     "use": [
+      0.4625095178132241,
+      0.41897835942300543,
+      0.3707151617976117
+     ]
+    }
+   },
+   "110_110": {
+    "start": [
+     1,
+     1,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     0
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 0.0475082550000252,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 5.8527003135764866e-18,
+     "window_cart": 8.934189479577084e-22,
+     "t_diverge": null,
+     "final_angle": 7.275967198637403e-14,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "110_111": {
+    "start": [
+     1,
+     1,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 36.96136835000004,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.50367051721912e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      9.034988091016771e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      9.50090228712952e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.12944115066216e-12
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0005649113406269602,
+     "window_cart": 0.00014485959509057816,
+     "t_diverge": 0.5670000000000001,
+     "final_angle": 35.24307050682768,
+     "use": [
+      0.8021319274834529,
+      0.726492238829256,
+      0.5970542307781336
+     ]
+    }
+   },
+   "111_000": {
+    "start": [
+     1,
+     1,
+     1
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 77.42474248600001,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      2.392748310597881e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      2.380067876117664e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear",
+      "Solve_Succeeded",
+      2.2315866043953747e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       -1
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      2.298981760517904e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      5.080202925000776e-11
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      7.727086526188032e-09
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.32545707321708e-13
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      8.363445047621099e-09
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.881085420762929e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.0870678074658144e-08
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0006310384860297447,
+     "window_cart": 0.00011900196665662333,
+     "t_diverge": 0.6950000000000001,
+     "final_angle": 17.74597017592794,
+     "use": [
+      0.3692683157462189,
+      0.8090352180980925,
+      0.4521192710471067
+     ]
+    }
+   },
+   "111_001": {
+    "start": [
+     1,
+     1,
+     1
+    ],
+    "target": [
+     0,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     -1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 57.63245013400001,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear",
+      "Solve_Succeeded",
+      2.3668963233802742e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       1,
+       0
+      ],
+      "linear+polish",
+      "Solve_Succeeded; verified",
+      2.3696594464439613e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.0414053114592434e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       -1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.1250330384248173e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.807901561790004e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       -1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.7293001253193552e-08
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0006290701736748616,
+     "window_cart": 0.00019441277214160557,
+     "t_diverge": 0.986,
+     "final_angle": 8.583212501670305,
+     "use": [
+      0.3511834863912498,
+      0.8116989536524875,
+      0.6117195195441879
+     ]
+    }
+   },
+   "111_010": {
+    "start": [
+     1,
+     1,
+     1
+    ],
+    "target": [
+     0,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 52.49192623900001,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.104576113381995e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.204461235777444e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.125626163973493e-08
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.186767744660756e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.387037373845601e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.184623021899256e-08
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00046846965954215744,
+     "window_cart": 0.0001209028514317968,
+     "t_diverge": 0.8270000000000001,
+     "final_angle": 16.62187370225405,
+     "use": [
+      0.29104971149617487,
+      0.8127437721374785,
+      0.3773006910356537
+     ]
+    }
+   },
+   "111_011": {
+    "start": [
+     1,
+     1,
+     1
+    ],
+    "target": [
+     0,
+     1,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     1,
+     0,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 36.98302595000007,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      7.487828135310792e-10
+     ],
+     [
+      2.0,
+      [
+       1,
+       0,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.780818914554061e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      1.1765803442642664e-08
+     ],
+     [
+      2.5,
+      [
+       1,
+       0,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.1331239502254675e-08
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.00047907024197257897,
+     "window_cart": 0.00014219319027045617,
+     "t_diverge": 1.035,
+     "final_angle": 4.169405382990171,
+     "use": [
+      0.3107841003182741,
+      0.8093781451567441,
+      0.38844719218856666
+     ]
+    }
+   },
+   "111_100": {
+    "start": [
+     1,
+     1,
+     1
+    ],
+    "target": [
+     1,
+     0,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     -1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 54.24702891800007,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      2.393363551789207e-08
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.3915763147641655e-08
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      6.1499179082602495e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       -1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.745273703335215e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      6.763257842656856e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       -1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      3.287220717851369e-09
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0006828748422143746,
+     "window_cart": 0.0001816390210053415,
+     "t_diverge": 0.56,
+     "final_angle": 35.45359123592408,
+     "use": [
+      0.8022803256759568,
+      0.7418584118185642,
+      0.5488973965114751
+     ]
+    }
+   },
+   "111_101": {
+    "start": [
+     1,
+     1,
+     1
+    ],
+    "target": [
+     1,
+     0,
+     1
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     1,
+     0
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 32.64040968500001,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      4.338640557932649e-11
+     ],
+     [
+      2.0,
+      [
+       0,
+       1,
+       0
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      2.3453627928660126e-11
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      2.6555202481404194e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       1,
+       0
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      6.152245379809074e-12
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0004773850107630071,
+     "window_cart": 0.0001202511415670576,
+     "t_diverge": 0.616,
+     "final_angle": 16.828394305027206,
+     "use": [
+      0.6357710423002931,
+      0.5580744336110148,
+      0.40579455605236464
+     ]
+    }
+   },
+   "111_110": {
+    "start": [
+     1,
+     1,
+     1
+    ],
+    "target": [
+     1,
+     1,
+     0
+    ],
+    "status": "planned",
+    "net": [
+     0,
+     0,
+     1
+    ],
+    "T": 2.5,
+    "T_fastest": 2.0,
+    "need": {},
+    "blocking": null,
+    "seed": "slower:lower_n",
+    "seconds": 33.561338141999954,
+    "message": "",
+    "attempts": [
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n",
+      "Solve_Succeeded",
+      9.038008674799869e-09
+     ],
+     [
+      2.0,
+      [
+       0,
+       0,
+       1
+      ],
+      "lower_n+polish",
+      "Solve_Succeeded; verified",
+      6.663103624404698e-09
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n",
+      "Solve_Succeeded",
+      2.3499335810583943e-10
+     ],
+     [
+      2.5,
+      [
+       0,
+       0,
+       1
+      ],
+      "slower:lower_n+polish",
+      "Solve_Succeeded; verified",
+      1.1454179271730425e-10
+     ]
+    ],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0006947608933929317,
+     "window_cart": 0.00019063807396074717,
+     "t_diverge": 0.589,
+     "final_angle": 46.10644057208981,
+     "use": [
+      0.6645394957649611,
+      0.5766217265561283,
+      0.3946269482614673
+     ]
+    }
+   },
+   "111_111": {
+    "start": [
+     1,
+     1,
+     1
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ],
+    "status": "hold",
+    "net": [
+     0,
+     0,
+     0
+    ],
+    "T": 1.0,
+    "T_fastest": 1.0,
+    "need": {},
+    "blocking": null,
+    "seed": null,
+    "seconds": 1.7303941609999356,
+    "message": "",
+    "attempts": [],
+    "verdict": {
+     "ok": true,
+     "window_angle": 0.0,
+     "window_cart": 0.0,
+     "t_diverge": null,
+     "final_angle": 0.0,
+     "use": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ }
+]

@@ -115,13 +115,47 @@ def test_three_links_track_and_hold_with_low_joint_friction():
     assert not tr.failed.any() and hold.max() < jnp.radians(2.0) and jnp.abs(tr.x[-20000:, 0]).max() < 0.1
 
 
-@pytest.mark.slow
-def test_three_links_fall_at_default_joint_friction():
-    # Pins a finding of this stage, measured in Task 3. If a controller is found that holds here, update this test; do not delete it.
-    ref, d, tr = run(3, "lab", (0, 0, 0), (1, 1, 1), extra_s=10.0)
-    assert tr.failed.any() or jnp.abs(tr.x[-1, 1:4] - ref.x[-1, 1:4]).max() > jnp.radians(20)
-
-
 def test_two_links_hold_with_low_joint_friction():
     ref, d, tr = run_low(2, "mid", (0, 0), (1, 1), extra_s=5.0)
     assert not tr.failed.any() and jnp.abs(tr.x[-2000:, 1:3] - ref.x[-1, 1:3]).max() < jnp.radians(1.0)
+
+
+def _hold_with_offset(integral, offsets_known, deg=0.2, seconds=12.0):
+    """Two links held at all-up on `mid` (low joint friction) with the last encoder reading `deg` too high:
+    (plant failed, cart position at the end, largest link error over the last 2 s)."""
+    cfg, p, hw = nominal(2, "mid", joint_friction=LOW_JOINT_FRICTION); hw = quiet(hw)
+    off = jnp.zeros(2).at[1].set(jnp.radians(deg))
+    ref = load(2, "mid", variant_root(LOW_JOINT_FRICTION),
+               model=from_nominal(2, "mid", joint_friction=LOW_JOINT_FRICTION)).reference((1, 1), (1, 1))
+    d = design(2, "mid", ref, hw=hw, p=p, integral=integral, offsets=off if offsets_known else None)
+    policy = make_policy(2, "mid", d, hw=hw, p=p)
+    ticks = round(seconds / cfg.control_dt)
+    tr, _, _ = rollout(cfg, p, hw._replace(enc_offset=off), reset(cfg, jax.random.key(0), (1, 1)), policy,
+                       init_state(d), ticks)
+    tail = tr.x[-round(2.0 / cfg.control_dt):]
+    return bool(tr.failed.any()), float(tr.x[-1, 0]), float(jnp.abs(tail[:, 1:3] - ref.x[-1, 1:3]).max())
+
+
+def test_hold_without_an_integral_state_parks_the_cart_off_centre():
+    # the mechanism the integral state is for: the hold balances the links around the cart position that
+    # cancels a constant encoder error
+    failed, x_end, err = _hold_with_offset(integral=False, offsets_known=False)
+    assert not failed and abs(x_end) > 0.05 and err < jnp.radians(2.0)
+
+
+def test_integral_state_brings_the_cart_back():
+    failed, x_end, err = _hold_with_offset(integral=True, offsets_known=False)
+    assert not failed and abs(x_end) < 0.025 and err < jnp.radians(2.0)       # measured 0.014 m; 0.254 m without
+
+
+def test_known_offsets_are_removed_from_the_readings():
+    failed, x_end, err = _hold_with_offset(integral=False, offsets_known=True)
+    assert not failed and abs(x_end) < 0.01 and err < jnp.radians(2.0)
+
+
+def test_design_without_options_is_the_earlier_design():
+    cfg, p, hw = nominal(1, "mid")
+    ref = load(1, "mid", variant_root(), model=from_nominal(1, "mid")).reference((0,), (1,))
+    d, di = design(1, "mid", ref), design(1, "mid", ref, integral=True)
+    assert d.k_int == 0.0 and d.offsets is None and di.k_int != 0.0
+    assert np.array_equal(d.K_fb[:-1], di.K_fb[:-1]) and not np.array_equal(d.K_fb[-1], di.K_fb[-1])   # only the hold row

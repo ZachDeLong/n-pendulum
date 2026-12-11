@@ -7,6 +7,13 @@ corrects its estimate with each encoder reading, predicts it across the command 
 queued commands, and sends u_ff - K_fb (z_pred - z_ref) at the tick when the command will act.
 It uses only the readings, its own past commands, the reference and the grade's nominal
 parameters.
+
+Two options serve a rig that has been calibrated (`scripts/score_calibrated.py`); both are off by
+default, and with them off the policy is the one every earlier result was measured with.  `integral`
+gives the hold one more state, the time integral of the cart's position error, so that a constant
+error (an encoder offset, a model error) no longer parks the cart away from where the reference ends.
+`offsets` are the joint encoders' offsets as the calibration read them at rest; the policy removes
+them from every reading.
 """
 
 from typing import NamedTuple
@@ -16,7 +23,8 @@ import jax.numpy as jnp
 import numpy as np
 from jax import Array
 
-from npend.control.lqg import cost, kalman_along, lqr_along, noise, steady, steady_filter_cov
+from npend.control.lqg import (INT_FORCE_CAP, cost, hold_integral, kalman_along, lqr_along, noise, steady,
+                               steady_filter_cov)
 from npend.control.model import delay_ticks, linearize_tick, measure_matrix, tick
 from npend.params import PHYS_DT, nominal
 from npend.planner.library import Reference
@@ -29,16 +37,21 @@ class Design(NamedTuple):         # tables for one reference followed by a hold;
     L: Array                      # (K+1, 2n+3, n+1)
     n_ticks: int                  # K
     delay: int                    # command delay in ticks
+    k_int: float = 0.0            # gain on the integral of the cart's position error in the hold; 0: no integral state
+    offsets: tuple | None = None  # (n,) joint encoder offsets removed from the readings, rad; None: none known
 
 
 class TrackState(NamedTuple):
     z: Array                      # (2n+3,) estimate of the state at the start of the coming tick, before its reading
     queue: Array                  # (max(delay, 1),) commands issued and not yet acting, oldest first
+    xi: Array = 0.0               # () integral of the cart's position error since the hold began, m s
 
 
-def design(n: int, grade: str, ref: Reference, hw=None, p=None) -> Design:
+def design(n: int, grade: str, ref: Reference, hw=None, p=None, integral: bool = False, offsets=None) -> Design:
     """Tables for tracking `ref` and then holding its target, on the grade's nominal parameters
-    (`hw` and `p`, when given, replace the nominal hardware and physical parameters)."""
+    (`hw` and `p`, when given, replace the nominal hardware and physical parameters).  `integral`:
+    the hold gain is designed with the integral of the cart's position error as one more state.
+    `offsets`: the (n,) joint encoder offsets the policy removes from its readings."""
     # nominal(n, grade) is called for cfg and the defaults only; it validates the default-friction
     # parameters, not a `p` or `hw` passed in (those are the caller's to validate).
     cfg, p_nom, hw_nom = nominal(n, grade)
@@ -69,19 +82,25 @@ def design(n: int, grade: str, ref: Reference, hw=None, p=None) -> Design:
     K_T, L_T, P_T = steady(A_T, B_T, C, Q, R, W, V)
 
     down = np.cos(z_ref[K, 1:n + 1]) < 0.0                                      # links that hang at the target
-    K_hold = steady(A_T, B_T, C, cost(n, f_max, hold=True, down=down)[0], R, W, V)[0]     # the hold has its own scales
+    Q_hold = cost(n, f_max, hold=True, down=down)[0]                            # the hold has its own scales
+    if integral:
+        K_hold, k_int = hold_integral(A_T, B_T, Q_hold, R, float(cfg.control_dt))
+    else:
+        K_hold, k_int = steady(A_T, B_T, C, Q_hold, R, W, V)[0], 0.0
 
     K_fb = np.concatenate([lqr_along(As, Bs, Q, R, P_T), K_hold[None]])
     L = kalman_along(As, C, W, V, steady_filter_cov(np.asarray(A_0), C, W, V))
     L[K] = L_T
 
     return Design(z_ref=jnp.asarray(z_ref), u_ff=jnp.asarray(u_ff), K_fb=jnp.asarray(K_fb),
-                  L=jnp.asarray(L), n_ticks=K, delay=delay_ticks(cfg, hw))
+                  L=jnp.asarray(L), n_ticks=K, delay=delay_ticks(cfg, hw), k_int=k_int,
+                  offsets=None if offsets is None else tuple(float(v) for v in np.asarray(offsets)))
 
 
 def init_state(d: Design) -> TrackState:
     """Estimate at the reference start, no commands in flight."""
-    return TrackState(z=d.z_ref[0], queue=jnp.zeros(max(d.delay, 1), dtype=jnp.float64))
+    return TrackState(z=d.z_ref[0], queue=jnp.zeros(max(d.delay, 1), dtype=jnp.float64),
+                      xi=jnp.zeros((), dtype=jnp.float64))
 
 
 def make_policy(n: int, grade: str, d: Design, hw=None, p=None):
@@ -97,6 +116,10 @@ def make_policy(n: int, grade: str, d: Design, hw=None, p=None):
                          f"{delay_ticks(cfg, hw)} ticks")
     C = measure_matrix(n)
     K, m = d.n_ticks, d.delay
+    k_int, dt = float(d.k_int), float(cfg.control_dt)
+    y_off = jnp.zeros(n + 1) if d.offsets is None else jnp.concatenate([jnp.zeros(1), jnp.asarray(d.offsets)])
+    xi_max = INT_FORCE_CAP * hw.f_max / abs(k_int) if k_int else 0.0
+    x_end = d.z_ref[K, 0]
 
     def step(z, u):
         return tick(cfg, p, hw, z, u)
@@ -104,7 +127,11 @@ def make_policy(n: int, grade: str, d: Design, hw=None, p=None):
     def policy(ps: TrackState, y, t):
         i = jnp.minimum(t, K)
         j = jnp.minimum(t + m, K)
+        y = y - y_off                                          # the offsets seen at rest, removed
         z = ps.z + d.L[i] @ (y - C @ ps.z)                    # correct with this tick's reading
+        xi = ps.xi
+        if k_int:                                              # in the hold, integrate the cart's position error
+            xi = jnp.clip(xi + jnp.where(t >= K, dt * (y[0] - x_end), 0.0), -xi_max, xi_max)
 
         z_next = None                                          # the estimate one tick on
         zp = z                                                 # predicted state when cmd acts
@@ -113,13 +140,16 @@ def make_policy(n: int, grade: str, d: Design, hw=None, p=None):
             if k == 0:
                 z_next = zp
 
-        cmd = jnp.clip(d.u_ff[j] - d.K_fb[j] @ (zp - d.z_ref[j]), -hw.f_max, hw.f_max)
+        cmd = d.u_ff[j] - d.K_fb[j] @ (zp - d.z_ref[j])
+        if k_int:
+            cmd = cmd - k_int * xi
+        cmd = jnp.clip(cmd, -hw.f_max, hw.f_max)
 
         if m > 0:
             queue = jnp.concatenate([ps.queue[1:], cmd[None]])
         else:
             z_next = step(z, cmd)
             queue = cmd[None]
-        return TrackState(z=z_next, queue=queue), cmd
+        return TrackState(z=z_next, queue=queue, xi=xi), cmd
 
     return policy

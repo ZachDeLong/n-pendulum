@@ -1,8 +1,8 @@
 """Render one full-realism tracker trial to MP4.
 
-    python scripts/demo_tracker.py --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]
-    python scripts/demo_tracker.py --n 3 --grade lab --start 010 --target 101 --library-root data/references_jf0.02_trackable
-    python scripts/demo_tracker.py --n 3 --grade lab --route 101 000 111 --tracker adaptive         --library-root data/references_jf0.02_selected_adaptive
+    python scripts/demo_tracker.py --joint-friction 0.02 --n 3 --grade lab --start 000 --target 111 [--seed 0] [--out out/tracker]
+    python scripts/demo_tracker.py --joint-friction 0.02 --n 3 --grade lab --start 010 --target 101 --library-root data/references_jf0.02_trackable
+    python scripts/demo_tracker.py --joint-friction 0.02 --n 3 --grade lab --route 101 000 111 --tracker adaptive         --library-root data/references_jf0.02_selected_adaptive
 
 Runs the trial `run_trials(..., trials=1, seed=seed, realism="full")` would run (the same
 parameter draw and plant key), stores its trajectory, prints whether it succeeded, the cart's
@@ -12,7 +12,7 @@ ghost.  The stored rollout equals run_trials' reduced one up to rounding, and ro
 differences can grow in a hunting hold (to 2 mm of cart position by the end of one checked
 one-link trial), so its figures can differ slightly from run_trials'.  The file is named like
 n3_lab_000_111_seed0.mp4 (with _jf<value>, e.g. n3_lab_000_111_jf1_seed0.mp4, when
---joint-friction is not the default LOW_JOINT_FRICTION, then _tip<value> when --last-tip-mass is
+--joint-friction is not LOW_JOINT_FRICTION, then _tip<value> when --last-tip-mass is
 not 0: design B gives n3_lab_000_111_jf0.3_tip0.3_seed0.mp4), then, with --library-root, an
 underscore and the library directory's name (..._references_jf0.02_trackable_seed0.mp4).  The
 reference comes from the variant with a planned library, the same tip mass and the nearest joint
@@ -61,8 +61,8 @@ def main():
     ap.add_argument("--tracker", default="classical", choices=TRACKERS)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="out/tracker")
-    ap.add_argument("--joint-friction", type=float, default=LOW_JOINT_FRICTION,
-                    help=f"joint Coulomb friction as a multiple of the default (default {LOW_JOINT_FRICTION})")
+    ap.add_argument("--joint-friction", type=float, required=True,
+                    help="joint Coulomb friction as a multiple of MU_JOINT (1e-3 N m); required, there is no default rig: 0.02 is the low-friction variant, 1 the starting value at which two and three links fail")
     ap.add_argument("--last-tip-mass", type=float, default=0.0,
                     help="point mass at the far end of the last link, kg (default 0)")
     ap.add_argument("--library-root", default=None,

@@ -42,6 +42,17 @@ SETTLE_S = 2.0              # s after the reference ends before the hold window 
 HOLD_S = 10.0               # s, the hold window
 BAND = math.radians(5)      # rad, largest link-angle error in the hold window of a success
 TRIALS = 1000
+# The cart part of the rule (ruling of 2026-12-10 in docs/reports/rulings.md: a transition must end with the cart at
+# rest near the centre).  The spec gives no figures; these are Claude's: within 0.10 m of where the reference ends and
+# slower than 0.10 m/s at the end of the trial.  `success` stays the links-only rule so earlier results stay
+# comparable; `cart_ok` (and "success_cart" in the calibrated scoring's records) adds this.
+CART_END_M = 0.10
+CART_END_SPEED = 0.10
+
+
+def cart_ok(end_cart, end_cart_speed, target_cart=0.0):
+    """Whether the cart ends at rest near where the reference ends: within CART_END_M and CART_END_SPEED."""
+    return (np.abs(np.asarray(end_cart) - target_cart) <= CART_END_M) & (np.abs(np.asarray(end_cart_speed)) <= CART_END_SPEED)
 
 TRACKERS = ("classical", "adaptive", "known")
 EFFECTS = ("pushes", "spread", "friction", "offsets", "jitter")
@@ -68,14 +79,14 @@ class TrialStats(NamedTuple):     # one entry per trial
 
 
 def _conditions(n: int, grade: str, joint_friction: float = 1.0, realism: str = "full",
-                last_tip_mass: float = 0.0):
+                last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0):
     """(cfg, p, hw) of a realism level: the variant's nominal parameters; for "nominal" without
     pushes or timing jitter; for "ideal" also without delay, motor lag (1e-6 s) or quantization;
     for "nominal+pushes" and "nominal+jitter" the "nominal" ones with the grade's own pushes or
     jitter back.  Encoder offsets stay zero (only `sample` draws them, see `trial_params`)."""
     if realism not in REALISM:
         raise ValueError(f"unknown realism {realism!r}; expected one of {REALISM}")
-    cfg, p, hw = nominal(n, grade, joint_friction=joint_friction, last_tip_mass=last_tip_mass)
+    cfg, p, hw = nominal(n, grade, joint_friction=joint_friction, last_tip_mass=last_tip_mass, link_mass=link_mass, cart_mass=cart_mass)
     if realism != "full":
         quiet = hw._replace(push_rate=jnp.zeros((), jnp.float64), jitter_steps=jnp.zeros((), jnp.int32))
         keep = {"nominal+pushes": ("push_rate", "push_scale"), "nominal+jitter": ("jitter_steps",)}.get(realism, ())
@@ -145,12 +156,12 @@ def _tables(d) -> tuple:
 
 @functools.cache
 def _batched(n: int, grade: str, joint_friction: float, last_tip_mass: float, realism: str, K: int,
-             tracker: str = "classical"):
+             tracker: str = "classical", link_mass: float = 1.0, cart_mass: float = 1.0):
     """Jitted fn(tables, target, keys, s0) -> (failed, hold_err, last_out, track_use, fail_tick,
     hold_cart, end_cart, end_cart_speed, final plant state), one entry per trial; `tables` are the arrays of the
     tracker's design (`_tables`).  One per (n, grade, joint_friction, last_tip_mass, realism, K,
     tracker)."""
-    cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass)
+    cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass, link_mass, cart_mass)
     dt = cfg.control_dt
     S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
     delay, frac = delay_ticks(cfg, hw), uncertainty(grade)
@@ -196,17 +207,17 @@ def _batched(n: int, grade: str, joint_friction: float, last_tip_mass: float, re
 
 def trial_setup(n: int, grade: str, start, target, joint_friction: float = 1.0, realism: str = "full",
                 ref_joint_friction: float | None = None, last_tip_mass: float = 0.0,
-                library_root: str | None = None, tracker: str = "classical"):
+                library_root: str | None = None, tracker: str = "classical", link_mass: float = 1.0, cart_mass: float = 1.0):
     """(cfg, p, hw, ref, d) shared by every trial of `run_trials`: the realism level's nominal
     conditions (`_conditions`) of the variant (`joint_friction`, `last_tip_mass`), the reference
     start -> target from the library of the variant with the same tip mass and joint friction
     `ref_joint_friction` (default: `joint_friction`) and the design of `tracker` for it.  The library is read
     from `library_root` when given (it must have been saved for that variant's model, as
     `scripts/plan_trackable.py` saves its libraries), else from the variant's `variant_root`."""
-    cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass)
+    cfg, p, hw = _conditions(n, grade, joint_friction, realism, last_tip_mass, link_mass, cart_mass)
     ref_jf = joint_friction if ref_joint_friction is None else ref_joint_friction
-    model = from_nominal(n, grade, joint_friction=ref_jf, last_tip_mass=last_tip_mass)
-    root = variant_root(ref_jf, last_tip_mass) if library_root is None else library_root
+    model = from_nominal(n, grade, joint_friction=ref_jf, last_tip_mass=last_tip_mass, link_mass=link_mass, cart_mass=cart_mass)
+    root = variant_root(ref_jf, last_tip_mass, link_mass, cart_mass) if library_root is None else library_root
     ref = load(n, grade, root, model=model).reference(tuple(start), tuple(target))
     if not math.isclose(ref.control_dt, cfg.control_dt):
         raise ValueError(f"reference control_dt {ref.control_dt} != plant control_dt {cfg.control_dt}")
@@ -227,7 +238,7 @@ def nearest_planned(joint_friction: float, last_tip_mass: float = 0.0) -> float:
 def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: int = 0,
                joint_friction: float = 1.0, realism: str = "full", d_edit=None,
                ref_joint_friction: float | None = None, last_tip_mass: float = 0.0,
-               library_root: str | None = None, tracker: str = "classical") -> TrialStats:
+               library_root: str | None = None, tracker: str = "classical", link_mass: float = 1.0, cart_mass: float = 1.0) -> TrialStats:
     """`trials` randomized runs of the variant's reference start -> target, each tracked and then
     held for SETTLE_S + HOLD_S.  Trial i uses key i of `split(key(seed), trials)` for its
     parameters (`trial_params`) and its plant.  The design is built on the realism level's nominal
@@ -237,8 +248,9 @@ def run_trials(n: int, grade: str, start, target, trials: int = TRIALS, seed: in
     directory than the variant's default (see `trial_setup`); `tracker` is one of TRACKERS."""
     start, target = tuple(start), tuple(target)
     cfg, p, hw, ref, d = trial_setup(n, grade, start, target, joint_friction, realism, ref_joint_friction,
-                                     last_tip_mass, library_root, tracker)
-    return _run(n, grade, cfg, ref, d, trials, seed, joint_friction, realism, d_edit, last_tip_mass, tracker)
+                                     last_tip_mass, library_root, tracker, link_mass, cart_mass)
+    return _run(n, grade, cfg, ref, d, trials, seed, joint_friction, realism, d_edit, last_tip_mass, tracker,
+                link_mass=link_mass, cart_mass=cart_mass)
 
 
 def run_reference_trials(n: int, grade: str, ref: Reference, trials: int = TRIALS, seed: int = 0,
@@ -270,7 +282,8 @@ def run_reference_trials_from(n: int, grade: str, ref: Reference, keys, s0, join
 
 
 def _run(n: int, grade: str, cfg, ref: Reference, d, trials: int, seed: int, joint_friction: float,
-         realism: str, d_edit, last_tip_mass: float, tracker: str = "classical", start=None):
+         realism: str, d_edit, last_tip_mass: float, tracker: str = "classical", start=None,
+         link_mass: float = 1.0, cart_mass: float = 1.0):
     """The trials of `run_trials` for the reference `ref` and its design `d`.  With `start` = (keys, s0)
     the trials use those keys and plant states in place of `seed`'s and rest, and the result is
     (TrialStats, final plant states)."""
@@ -282,7 +295,8 @@ def _run(n: int, grade: str, cfg, ref: Reference, d, trials: int, seed: int, joi
 
     if isinstance(d, AdaptiveDesign) != (tracker != "classical"):
         raise ValueError(f"the design is not one of the {tracker!r} tracker")
-    fn, tail, dt = _batched(n, grade, float(joint_friction), float(last_tip_mass), realism, K, tracker)
+    fn, tail, dt = _batched(n, grade, float(joint_friction), float(last_tip_mass), realism, K, tracker,
+                            float(link_mass), float(cart_mass))
     if start is None:
         keys = jax.random.split(jax.random.key(seed), trials)
         s0 = jax.vmap(lambda k: reset(cfg, k, tuple(ref.start)))(keys)

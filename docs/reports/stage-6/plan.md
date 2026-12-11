@@ -1,0 +1,251 @@
+# Stage 6: sensitivity sweeps
+
+Written 2026-12-10 after Zach's rulings of that date (`../rulings.md`), before any run of it. Predictions are written here before their runs, as in `../method-search/probes.md`; results go under them when the runs finish, and the tables are written by `scripts/stage6.py report` into `results.md`.
+
+## The question
+
+Starting from a rig on which identify-then-plan works, change one thing about the hardware at a time and find where three-link success collapses. The controller is rebuilt at each value: each rig is identified, its motion planned again and its tracker designed, which takes seconds.
+
+## The base point
+
+| | |
+|---|---|
+| Rig | `params.BASE_RIG`: links of 0.8, 0.75 and 0.2 kg, joint Coulomb friction 2e-4 N m, joint viscous friction 1e-3 N m s, on a 5 kg cart (rulings 1 and 7; until the evening of 2026-12-10 the base had the grade's own 1 kg cart, and runs 1 to 6 below were made on it) |
+| Grade | `mid` with the cart at five times its own: 5 kg, cart friction 5 N s/m and 2.5 N, 30 m/s² (202.5 N with these links), 16 bit encoders, 1 kHz, 2 ms delay, parts within 5% |
+| Method | 2 s calibration from hanging at rest, constants fitted, the library motion planned again for the fit, classical tracker designed for the fit |
+| Hold | with the integral of the cart's position error as a state, and the encoder offsets read at rest removed (ruling 3) |
+| Trials | `full` realism, from rest, 60 rigs on seed 21 (no earlier decision used this seed) |
+| Rules | recorded for every trial: links within 5 degrees for 10 s without a track end (`success`, the rule of every earlier figure), and the same with the cart within 0.10 m of the centre and under 0.10 m/s at the end (`success_cart`) |
+
+What differs from the rig of probes 4 to 21: the links are ten times heavier and the joint friction ten times larger, which by itself changes nothing (the equations scale), but the cart and its friction are not ten times larger, so the links now weigh 1.75 kg on a 1 kg cart instead of 0.175 kg. That is a new rig and its libraries were planned for it (`data/references_jf0.2_lm10`, all 56 three-link transitions planned on `mid` at 2.5 s each).
+
+## How a point is scored
+
+Eight transitions, 60 rigs each: 000 to 111, 101 to 111, 111 to 000, 010 to 101, 110 to 001, 100 to 010, 011 to 100, and 000 to 011. The first seven are pooled and reported with a 95% interval. 000 to 011 is reported on its own, because holding 011 on `mid` is the known weak case (probes 9 to 12) and would set every pooled figure.
+
+Per-transition pass counts are not used to locate a collapse: at 60 trials a transition whose true rate is 93% passes 57 of 60 four times in ten. A point "passes" when the pooled rate's interval lies above 95%, "fails" when it lies below, and is otherwise reported as its interval.
+
+A first pass along an axis uses four of the eight (000 to 111, 101 to 111, 111 to 000, 000 to 011) to find where the rate changes; the eight are run at the base and at the last value that passes. All 56 are run only at the base and at the last passing value of each axis, and only once the axis is settled.
+
+One reference column, at the base only: the same trials with the nominal plan and the nominal tracker, to show what identification buys.
+
+## Axes
+
+| Axis | Values | Needs | State |
+|---|---|---|---|
+| Friction dead zone: joint friction against link weight | joint friction 5e-4, 1e-3, 2e-3 and 5e-3 N m on the base links (dead zone of the last link 0.15, 0.29, 0.58 and 1.5 degrees; base 0.06) | a planned library at each value (about 20 minutes each for `mid`) | 5e-4 and 1e-3 run (run 6): the bar is lost between 2e-4 and 5e-4 |
+| The cart's weight against the links' | carts of 1, 2, 5 and 10 kg under the base links | a planned library at each value | run (run 1c): holding 011 needs about 5 kg |
+| Push size | 0.025, 0.10, 0.20 of the reference load (base 0.05) | nothing | planned below |
+| Parameter spread | 10% and 20% (base 5%) | nothing | planned below |
+| Encoder offset | up to 0.2 and 0.5 degrees (base 0.05) | nothing | planned below |
+| Encoder resolution | 14, 12, 10 bit (base 16) | nothing | not yet written |
+| Command delay, motor lag | 4, 6, 8 ms; 5, 10 ms | nothing | not yet written |
+| Encoder error that varies with angle, and noise | 0.05 to 0.8 degrees | a change to the simulator's encoder model | not yet built |
+| Control rate | 500 Hz, 250 Hz | a library at each rate | not yet written |
+| Force limit, top speed, track length | | a library at each value | not yet written |
+| Link length scale | down to 0.5 | a library at each value | not yet written |
+| Actuator error the model does not have (force scale, lag and delay unknown to the controller) | | plant-side changes; a scratch check exists (review of 2026-12-10) | not yet built |
+| Calibration length and amplitude | | nothing; probes 14 and 20 started it on the light rig | not yet written |
+
+Also owed before the report, from the review: one and two links through identify-then-plan on every grade, three links on `hobby` beyond the swing-up, the base on `lab`, chains of 20 on the base rig, and the unbroken sequence (probe 21) on the base rig.
+
+## Run 1: the base point
+
+(Runs 1 to 6 were made while the base had the grade's own 1 kg cart. Their records are now the points `cart1` and `cart1_plain_hold`, and to repeat them the commands below take `--rig cart1`. The base on the 5 kg cart is run 7.)
+
+`./dev python scripts/stage6.py run --point base`
+
+**Prediction** (written before the run). The seven pooled transitions: 408 or more of 420 under the links-only rule (97%). 000 to 011: 48 to 58 of 60. With the cart judged, the pooled rate is at least 90%: the integral hold kept the cart within 8 cm in four trials on the light rig, but a push in the last second of a trial can leave the cart moving faster than 0.10 m/s, so some loss is expected. The nominal plan passes (57 of 60) on at most three of the eight transitions.
+
+Why it could be wrong: nothing has been run on this rig. Its links outweigh its cart, which the light rig's never did, and the integral hold has not been scored under pushes.
+
+**What each outcome means.** If the pooled rate is 97% or more: the heavier rig on a realistic cart behaves as the light one did, ruling 1's rig stands as the base, and the sweeps start from it. If it is clearly lower (interval below 95%): the cause is read from the records first (falls during the motion, the band, or the calibration leaving the track), and the same eight are run with `--rig light` on the same seed to tell the rig from the seed and from the new hold, before any sweep.
+
+**Result (2026-12-10).** The seven pooled transitions: 420 of 420 under the links-only rule, so that part of the prediction held. 000 to 011: 19 of 60, far under the predicted 48 to 58, and the prediction is counted as wrong. With the cart judged the pooled rate is 403 of 420 (96.0%, interval 93.6 to 97.5), inside the prediction. The nominal plan passes on one of the eight (111 to 000, 60 of 60; the others 2 to 53 of 60), as predicted.
+
+| | 000 to 111 | 101 to 111 | 111 to 000 | 010 to 101 | 110 to 001 | 100 to 010 | 011 to 100 | 000 to 011 |
+|---|---|---|---|---|---|---|---|---|
+| Identified and replanned, links-only rule | 60 | 60 | 60 | 60 | 60 | 60 | 60 | 19 |
+| The same, cart judged | 52 | 52 | 60 | 60 | 59 | 60 | 60 | 18 |
+| Nominal plan and tracker, same trials | 3 | 3 | 60 | 20 | 33 | 53 | 31 | 2 |
+
+What the records show:
+
+- **The heavier rig on the `mid` cart does the seven as the light one did**, with no failure in 420 trials. Its fits are as good as the light rig's (median error of the link masses 0.3 to 0.5%, lengths of links 1 and 2 0.1%, cart mass 0.3%).
+- **The cart now stays at the centre.** Over the 439 successful trials its largest excursion in the hold window is 14 cm and it ends a median of 0.5 cm from the centre, against 10 to 50 cm of wander with the old hold on the light rig. All 17 pooled trials that fail the cart rule fail its speed figure only: the cart is within 5 cm and moving at 0.10 to 0.19 m/s at the last tick, 16 of them at all-up. The speed at one instant is a poor measure of "at rest"; the figure (Claude's) should become an average over the last second or be dropped. Zach's call.
+- **000 to 011 fails in the hold, by the cart leaving the track.** All 40 plant failures reach a track end with the links far from the target; one trial fails the band. On the light rig the same transition failed by the band, not by falling (probes 9 to 12). The fits of the failed and the successful rigs do not differ.
+
+By the rule written before the run, the cause comes before any sweep. Run 1b and run 2 are that.
+
+## Run 1b: the light rig on the same seed, with the same hold
+
+`./dev python scripts/stage6.py run --point light --rig light`
+
+The light rig (links of 20 to 80 g, joints of 2e-5 N m, the `mid` cart) is, exactly, the base rig's links on a cart ten times heavier with ten times the force and ten times the cart friction: the equations scale. So this run is the base point with a 10 kg cart in place of the 1 kg one, on the same 60 rigs' draws, and it tells the cart from the seed and from the new hold.
+
+Written after run 1 and before this run, with one exception: 000 to 011 was started first, as the fallback run 1 names, and stood at 15 of 16 when this was written.
+
+**Prediction.** The seven pooled: 408 or more of 420. 000 to 011: 50 or more of 60. Cart judged: 90% or more of the pooled trials. If so, the 1 kg cart under 1.75 kg of links is what breaks the hold at 011, and the base rig's cart is a decision to put to Zach before the sweeps go on: a cart that outweighs its links, or the hold at 011 reported as a limit of a light cart.
+
+Changed before it ran (2026-12-10): only 000 to 011 is scored on the light rig tonight (`--point light --rig light --transitions 000_011`). The other seven pass on both rigs' earlier seeds and would say little, and the processor time goes to run 1c instead. The prediction for the seven is withdrawn, not tested.
+
+**Result (2026-12-10). The cart is the cause.** On the light rig, which is the base links on a 10 kg cart, 000 to 011 scores 58 of 60 on the same draws (57 with the cart judged; one fall, one band failure), against 19 of 60 on the 1 kg cart. The prediction (50 or more) held. Neither the seed nor the new hold explains the base rig's failure (run 2 below has the old hold at 17 of 60).
+
+## Run 1c: the links' weight against the cart's
+
+Written before it ran, with the light rig's 000 to 011 at 44 of 46.
+
+If the 1 kg cart is the cause, the size of the effect is the next thing to know. No new rig parameter is needed: with the joint friction kept in proportion to the link weight, links of k times the starting weight on the `mid` cart are, exactly, the base links on a cart of 10/k kg (with the force and the cart's friction in the same proportion). So:
+
+| Point | Links (multiple of the starting ones), joint friction | The same as the base links on a cart of | Links' weight over cart's |
+|---|---|---|---|
+| base | 10, 2e-4 N m | 1 kg | 1.75 |
+| `lm_5` | 5, 1e-4 N m | 2 kg | 0.875 |
+| `lm_2` | 2, 4e-5 N m | 5 kg | 0.35 |
+| light | 1, 2e-5 N m | 10 kg | 0.175 |
+
+`./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.1 --link-mass 5`, then `./dev python scripts/stage6.py run --point lm_5 --joint-friction 0.1 --link-mass 5 --transitions 000_011 000_111`; the same with 0.04 and 2.
+
+**Prediction.** 000 to 011: 30 to 50 of 60 at `lm_5` and 50 or more at `lm_2`. 000 to 111: 58 or more at both. I have no mechanism to offer: a hold-only check with the nominal design (not the identified one) showed no effect of the cart's weight on the hold at 011, which this run may contradict.
+
+**What it means.** The lightest cart, against the links, on which 011 holds is a figure for the builder, and the base rig's cart is then Zach's to rule on.
+
+**Result (2026-12-10). The hold at 011 needs a cart that outweighs the links.** Same 60 draws at every point, new hold.
+
+| The base links on a cart of | Links' weight over cart's | 000 to 011, of 60 (cart judged) | 000 to 111, of 60 (cart judged) |
+|---|---|---|---|
+| 1 kg (base) | 1.75 | 19 (18) | 60 (52) |
+| 2 kg (`lm_5`) | 0.875 | 50 (49) | 59 (49) |
+| 5 kg (`lm_2`) | 0.35 | 58 (57) | 60 (47) |
+| 10 kg (light) | 0.175 | 58 (57) | not run |
+
+The prediction held: 50 at `lm_5` (30 to 50 predicted) and 58 at `lm_2` (50 or more), the swing-up at 59 and 60. At 2 kg nine of the ten failures are still the cart leaving the track in the hold; at 5 kg one trial fails the band and one was not replanned inside the solver's time limit, on a loaded machine.
+
+What it means:
+
+- **The base rig of ruling 1 has too light a cart for its links.** The other seven transitions do not care (420 of 420 on the 1 kg cart), so this is about holding 011, the configuration with the bottom link hanging. From about 5 kg, three times the links' weight, the result is the light rig's. Why is not established: the hold-only check with the nominal design showed no effect of the cart's weight.
+- **It is Zach's to rule on.** A 5 kg cart under 1.75 kg of links at 30 m/s² needs 200 N, against 82 N on the 1 kg cart. The alternatives are lighter links at the same dead zone (the `lm_2` point is also, exactly, links of 0.16, 0.15 and 0.04 kg on joints of 4e-5 N m on the 1 kg cart), or the 1 kg cart with 011 reported as its limit. Until he rules, the sweeps below run on the seven transitions that do not depend on it.
+- The cart rule fails 8 to 13 of 60 swing-ups at every cart weight, all on the speed figure at the last tick, as in run 1.
+
+## Run 2: the hold of probes 4 to 21 on the base rig
+
+`./dev python scripts/stage6.py run --point base_plain_hold --plain-hold --transitions 000_111 111_000 000_011`
+
+The same rigs and fits with no integral state and the offsets not removed, on three transitions.
+
+**Prediction.** Links-only rule: within two points of run 1 on each transition. Cart judged: under half of the trials pass, against 90% or more in run 1. If the links-only rate is clearly higher here than in run 1, the integral state costs link accuracy and its weight (`lqg.Q_CART_INT`, a first value) is the thing to look at.
+
+**Result (2026-12-10).** Same rigs and fits, three transitions.
+
+| | 000 to 111 | 111 to 000 | 000 to 011 |
+|---|---|---|---|
+| Links-only rule, old hold / new hold | 60 / 60 | 60 / 60 | 17 / 19 |
+| Cart judged, old hold / new hold | 21 / 52 | 60 / 60 | 7 / 18 |
+| Cart at the end, median and largest, cm (successful trials), old hold | 13.5, 35 | 1.1, 3.6 | 13.8, 36 |
+| The same, new hold | 0.9, 4.5 | 0.1, 0.5 | 1.0, 4.3 |
+| Largest link error in the hold, median, degrees, old / new | 2.4 / 2.5 | 0.3 / 0.3 | 3.4 / 3.2 |
+
+The links-only prediction held (no difference). The cart prediction held where the links are up: at all-up 21 of 60 pass the cart rule with the old hold and 52 with the new one. With the links down the cart rests at the centre under either hold. So the integral state and the measured offsets put the cart at the centre and cost nothing in link accuracy on these three, and they neither cause nor cure the failure at 011.
+
+## Run 3: push size
+
+`./dev python scripts/stage6.py run --point push_0.10 --set push_scale=0.10 --transitions 000_111 101_111 111_000 000_011`, and the same at 0.20 and 0.025.
+
+**Prediction.** At 0.10 the three pooled transitions fall to between 85% and 97% and 000 to 011 falls below 40 of 60. At 0.20 the pooled rate is under 70%. At 0.025 everything is at or above the base and 000 to 011 reaches 57 of 60. So the result depends on an invented number, and the report has to plot it.
+
+**Result at 0.10 (2026-12-10; three transitions, 000 to 011 left out because it fails at the base on this cart).** 000 to 111: 36 of 60. 101 to 111: 34. 111 to 000: 60. Pooled 130 of 180 (72%), under the predicted 85 to 97%: counted as wrong. Pushes twice the base size take the two transitions that end at all-up from 60 of 60 to under 60%, and 49 of the 50 failures are the links outside the band in the hold with the plant alive. The swing-down does not notice. So the base point's 420 of 420 sits close to an edge in an invented number, as the review suspected, and the report has to plot this axis. 0.025, 0.075 and 0.20 are not run yet. One seed.
+
+## Run 4: encoder offset
+
+`... --point offset_0.2 --set enc_offset_deg=0.2`, and 0.5.
+
+**Prediction.** With the offsets read at rest and removed, both values score within two points of the base under both rules. This is the simulator's most generous case: the links hang exactly plumb before the calibration, so the reading at rest is the offset to within one count. On a rig the reading is only as good as the friction dead zone at rest (0.06 degrees for the last link here). That limit is the dead-zone axis, not this one.
+
+**Result at 0.2 degrees (2026-12-10; three transitions, 60 rigs each).** Prediction held. 000 to 111: 60 of 60 (52 with the cart judged); 101 to 111: 60 of 60 (52); 111 to 000: 59 of 60 (59). Pooled 179 of 180 (99.4%, 96.9 to 99.9) against the base's 180 of 180 on the same three, and 163 against 164 with the cart judged. The one failure is a rig that was not replanned inside the time limit, not a hold failure. The largest cart excursion in the hold is 7 cm and the median cart position at the end 0.4 cm. The 16 cart-rule failures are the same last-tick speed figure as on the base. 0.5 degrees is not run yet.
+
+## Run 5: parameter spread
+
+`... --point spread_0.10 --set spread=0.10`, and 0.20.
+
+**Prediction.** 10%: within two points of the base. 20%: pooled 90% or more. The method's claim is that this axis is nearly flat, because the plan is made for the fit and not for the drawing. If 20% collapses, the first things to read are the fits' errors and how many calibrations leave the track: the calibration's cart loop is tuned on the nominal mass.
+
+## Run 6: the friction dead zone
+
+`./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.5 --link-mass 10`, then `./dev python scripts/stage6.py run --point jf_0.5 --joint-friction 0.5 --transitions 000_111 101_111 111_000 000_011`; the same at 1, 2 and 5.
+
+**Prediction.** 5e-4 N m (dead zone 0.15 degrees): pooled 85 to 97%. 1e-3 N m (0.29 degrees): 50 to 90%. 2e-3 and 5e-3: under 50%, with 5e-3 near zero. I am least sure of this one. The only evidence is the uncalibrated tracker on a library planned for another friction (0.455 and 0.135 on the swing-up at the values that correspond to 5e-4 and 1e-3 here), and part of that fall was the plan not matching; against that, the tracker's gains still ignore Coulomb friction.
+
+**What it means.** The last value that passes is the joint friction a three-link rig with these links has to reach, in N m, to be compared with bearing and slip-ring figures. If 1e-3 N m passes, a slip ring is still out (0.02 to 0.05 N m) but sealed bearings are in.
+
+**Result at 1e-3 N m (2026-12-10; run before 5e-4, on three transitions: 000 to 111, 101 to 111, 111 to 000).** 14, 20 and 60 of 60. The two motions that end at all-up collapse and the swing-down does not notice. The prediction for this value was 50 to 90% over the transitions scored; the two all-up ones give 34 of 120 (28%), so it is counted as wrong, on the low side. The failures are in the hold, not the motion: 63 of the 86 are the links outside the 5 degree band with the plant alive (median hold error 5.4 and 6.2 degrees), and 23 swing-ups end at a track end. The dead zone of the last link is 0.29 degrees at this friction, so the hold error is some twenty times the dead zone: the hold hunts, as it did on the light links at the corresponding friction. So on these links the limit lies between 2e-4 and 1e-3 N m; 5e-4 is queued. A sealed bearing pair is not yet in. The hold's gains still ignore Coulomb friction, and a hold that does not is the untried thing that could move this limit.
+
+**Result at 5e-4 N m (2026-12-10, the same three transitions).** 52, 52 and 60 of 60: 164 of 180 (91%), inside the predicted 85 to 97%. The two that end at all-up are at 87% each, under the 95% bar; 15 of their 16 failures are the band, with the plant alive, and the median hold error is 3.6 degrees against 2.5 at the base. With the cart judged they fall to 31 and 27 of 60, again on the speed figure: the hold hunts harder.
+
+| Joint friction on the base links | Dead zone of the last link | 000 to 111 | 101 to 111 | 111 to 000 |
+|---|---|---|---|---|
+| 2e-4 N m (base) | 0.06 degrees | 60 | 60 | 60 |
+| 5e-4 N m | 0.15 | 52 | 52 | 60 |
+| 1e-3 N m | 0.29 | 14 | 20 | 60 |
+
+So with this hold the 95% bar is lost somewhere between 2e-4 and 5e-4 N m per joint on links of 0.2 to 0.8 kg, and holding the links up is what fails, not moving them. 2e-4 N m is about what two instrument bearings give with little margin. 2e-3 and 5e-3 were not run: 1e-3 already fails. Values between 2e-4 and 5e-4, and a hold whose design accounts for Coulomb friction, are the next things on this axis. One seed, three transitions, `mid` only.
+
+## Run 7: the base on the 5 kg cart (ruling 7)
+
+Zach chose the 5 kg cart on 2026-12-10. `cart_mass` is now a rig parameter (cart mass and cart friction as a multiple of the grade's; the force limit follows the total mass). The points made on the 1 kg cart keep their records; `base` and `base_plain_hold` are renamed `cart1` and `cart1_plain_hold`, and the results table names each point's cart.
+
+`./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.2 --link-mass 10 --cart-mass 5`, then `./dev python scripts/stage6.py run --point base`.
+
+**Prediction (written before the run).** This rig is the `lm_2` point of run 1c at five times the scale (links, cart, both frictions and the force limit all five times larger), and nothing in the realism model has a scale of its own in force, so the trials should repeat `lm_2` up to what the planner does differently on a second solve. 000 to 111: 58 or more of 60. 000 to 011: 55 or more. The seven pooled: 410 or more of 420, interval above 95%. Cart judged: lower than on the 1 kg cart, 75 to 90% of the pooled trials, because `lm_2` lost 13 of 60 swing-ups to the last-tick speed figure against 8 on the 1 kg cart. If 000 to 011 comes in under 50 the scaling argument is wrong somewhere and that is read first.
+
+**What this does to runs 3, 4 and 6.** They were made on the 1 kg cart. The friction dead zone and the push size both act in the hold, where the cart matters, so both are run again from the new base before anything is concluded from them. The offset result (flat) is expected to carry over and is rerun last.
+
+**Result (2026-12-10). Prediction held, except that the cart rule did better than predicted.**
+
+| transition | identified, links only | cart judged | nominal plan, same trials |
+|---|---|---|---|
+| 000 to 111 | 60 of 60 | 45 | 26 |
+| 101 to 111 | 60 | 49 | 3 |
+| 111 to 000 | 60 | 60 | 54 |
+| 010 to 101 | 60 | 59 | 26 |
+| 110 to 001 | 60 | 60 | 10 |
+| 100 to 010 | 59 | 59 | 53 |
+| 011 to 100 | 60 | 60 | 49 |
+| 000 to 011 | 59 | 58 | 4 |
+
+Seven pooled: 419 of 420 (99.8%, 98.7 to 100.0). With the cart judged: 392 of 420 (93.3%, 90.5 to 95.3), above the predicted 75 to 90%, so that part is counted as wrong on the pessimistic side. 000 to 011: 59 of 60, against 19 on the 1 kg cart. No trial lost the plant: the two links-only failures are one rig not replanned inside the time limit and one hold outside the band. All 28 cart-only failures are the speed figure at the last tick, 26 of them at all-up; the median cart position at the end is 1.0 cm and the largest excursion in any hold 12 cm. The scaling argument holds: the `lm_2` point gave 60 (47) and 58 (57) on the two transitions it ran, this gives 60 (45) and 59 (58).
+
+So on the base rig of rulings 1 and 7 the method passes all eight scored transitions on one seed of 60 rigs, 011 included. The cart-judged figure is set by one number of Claude's (0.10 m/s at the last tick), which is still Zach's to rule on.
+
+## Run 8: push size on the 5 kg cart
+
+`./dev python scripts/stage6.py run --point push_0.10_cm5 --set push_scale=0.10 --transitions 000_111 101_111 111_000 000_011`
+
+**Prediction (written as the run started, before any trial of it was read).** On the 1 kg cart pushes of twice the base size dropped the two transitions that end at all-up to 36 and 34 of 60, all in the hold with the plant alive. A heavier cart with more force gives the hold more to work with but the pushes act on the links, which are the same, so a partial recovery: the three pooled between 75% and 92%, 111 to 000 at 59 or 60, and 000 to 011 under 45 of 60. If the pooled three are back above 95% the 1 kg result was about the cart and not the pushes.
+
+**Result (2026-12-10). No recovery: counted as wrong.** 000 to 111: 32 of 60 (25 with the cart judged). 101 to 111: 31 (26). 111 to 000: 60 (60). 000 to 011: 18 (17). The three pooled: 123 of 180 (68.3%, 61.2 to 74.7), under the predicted 75 to 92% and no better than the 130 of 180 on the 1 kg cart. Of 99 failures, 97 are the links outside the band in a hold with the plant alive and two lose the plant. So the push limit is not the cart's: a cart five times heavier with two and a half times the force holds no better against pushes of twice the base size. What fails is how far a push moves the links before the hold answers, against a 5 degree band. Holds with a link up lose about half their trials; the hold at all-down loses none. The base's 419 of 420 therefore stands on the base push size, which is an invented figure, and the report has to give the curve. Next on this axis: 0.075 and 0.025 on 000 to 111 and 000 to 011, to see whether the fall between 0.05 and 0.10 is a slope or a step.
+
+## Run 9: the friction dead zone on the 5 kg cart
+
+`./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.5 --link-mass 10 --cart-mass 5`, then `./dev python scripts/stage6.py run --point jf_0.5_cm5 --joint-friction 0.5 --transitions 000_111 101_111 111_000 000_011`.
+
+**Prediction (written before the library is planned).** The dead zone is friction against link weight and the cart does not enter it, so 5e-4 N m should cost about what it cost on the 1 kg cart (52, 52 and 60 of 60): 000 to 111 and 101 to 111 between 46 and 57, 111 to 000 at 59 or 60, 000 to 011 under 50, failures in the band and not the plant. If the two all-up transitions are back at 58 or more, the 1 kg failures were the cart's and the friction limit moves up.
+
+**Result at 5e-4 N m (2026-12-10). Prediction held.** 000 to 111: 51 of 60 (26 with the cart judged). 101 to 111: 50 (28). 111 to 000: 60 (60). 000 to 011: 38 (38). The three pooled: 161 of 180 (89.4%, 84.1 to 93.1), against 164 on the 1 kg cart. All 41 links-only failures are the band with the plant alive. So the friction limit is the links' and not the cart's: at two and a half times the base friction the bar is lost on either cart, and holding 011 goes first. The cart-judged figures fall much further (63%) because the cart creeps in the dead zone and is still moving at the last tick. Still to do on this axis: a value between 2e-4 and 5e-4 N m (3e-4), to place the edge.
+
+## Run 10: the values in between (Zach, 2026-12-10: "go")
+
+`./dev python scripts/stage6.py run --point push_0.075 --set push_scale=0.075 --transitions 000_111 000_011`
+
+`./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.3 --link-mass 10 --cart-mass 5`, then `./dev python scripts/stage6.py run --point jf_0.3 --joint-friction 0.3 --transitions 000_111 101_111 111_000 000_011`
+
+**Prediction, pushes at 0.075 (one and a half times the base).** A slope and not a step: band failures in a hold grow with how often a push is large enough, so the half-way value lands between the ends. 000 to 111 between 44 and 56 of 60 (base 60, twice the base 32); 000 to 011 between 30 and 50 (base 59, twice the base 18). If the swing-up is still 58 or more the edge is sharp and sits above 0.075.
+
+**Prediction, joint friction at 3e-4 N m (one and a half times the base).** Mostly intact: 000 to 111 and 101 to 111 at 56 or more of 60 each, 111 to 000 at 60, the three pooled 172 or more of 180, and 000 to 011 between 48 and 58. The cart-judged figures fall more than the links-only ones, as they did at 5e-4. If the two all-up transitions are already at 52 or below, the base rig sits right on the friction edge.
+
+## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
+
+Not run in the cloud: it needs hours of GPU training.
+
+Fit one `mid` rig of the base set from its 2 s calibration. Train TQC (`scripts/train_tqc.py`) on the fitted model with no parameter spread, on 000 to 111, as a correction to the replanned reference and, separately, from scratch. Score each on that one rig (200 trials of pushes and jitter) and on the 59 other rigs' true parameters.
+
+**Prediction.** On its own rig the trained controller reaches 95% within 12 plant hours, as TQC did on `lab` with nominal parts. On the other rigs it scores under 50%. If so, the recipe that works on hardware (Koo et al., 2026) works here too, and the README's "30 hours got nothing" describes training against unknown parts, not learning as such. `train_tqc.py` takes the grade's nominal parameters today; it needs a way to be given a fitted rig before this can run.
