@@ -12,7 +12,7 @@ out/plan_runs, so an interrupted run continues where it stopped.  With --joint-f
 1, both directories carry the variant's suffix (data/references_jf0.02, out/plan_runs_jf0.02); with
 --last-tip-mass (kg at the far end of the last link) other than 0, a "_tip" part follows
 (data/references_jf0.3_tip0.3), and with --link-mass (the weight of every link as a multiple of the
-default) other than 1, a "_lm" part (data/references_jf0.2_lm10, the base rig of stage 6).
+default) other than 1, a "_lm" part, and with --cart-mass other than 1 a "_cm" part (data/references_jf0.2_lm10_cm5, the base rig of stage 6).
 --joint-friction is required: there is no default rig.
 --redo deletes the run files of the chosen groups (with --only, of those transitions) first.
 """
