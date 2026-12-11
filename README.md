@@ -39,10 +39,10 @@ That rig is a best case. No listed bearing gives 2e-5 N m for a whole joint, and
 
 Results so far (one seed, 60 rigs per transition):
 
-- **The base rig passes all eight scored transitions**: 419 of 420 trials on the seven pooled ones (99.8%) and 59 of 60 on 000 to 011, the hold that is marginal on the first rig. With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule 392 of 420 pass (93.3%); every one of those failures is the cart still moving slightly faster than 0.10 m/s at the last tick, a figure that is not settled yet, and the cart ends a centimetre from the centre.
+- **The base rig passes all eight scored transitions**: 419 of 420 trials on the seven pooled ones (99.8%) and 59 of 60 on 000 to 011, the hold that is marginal on the first rig. With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule (cart within 0.10 m of the centre and averaging under 0.10 m/s over the last second) 413 of 420 pass (98.3%).
 - **The cart has to outweigh the links about three times.** On a 1 kg cart the same rig holds 011 in 19 of 60 trials, on 2 kg in 50, on 5 kg in 59.
-- **The result is sensitive to how hard the rig is pushed.** The simulator's random pushes are an invented figure. At twice the base size the swing-up falls to 32 of 60 and 000 to 011 to 18, on the 5 kg cart as on the 1 kg one, always by the links leaving the 5 degree band during the hold.
-- **Joint friction has a limit between 2e-4 and 5e-4 N m for these links.** At 5e-4 N m the swing-up scores 51 of 60 and 000 to 011 scores 38, on either cart.
+- **The result is sensitive to how hard the rig is pushed.** The simulator's random pushes are an invented figure. The swing-up scores 60, 53 and 32 of 60 at the base size, one and a half times and twice it; 000 to 011 scores 59, 36 and 18. The failures are the links leaving the 5 degree band during the hold, and a heavier cart does not help.
+- **Joint friction has a limit between 3e-4 and 5e-4 N m for these links.** At 3e-4 N m the three pooled transitions still score 180 of 180 and 000 to 011 scores 55; at 5e-4 N m the swing-up scores 51 and 000 to 011 scores 38.
 - A fixed encoder offset of 0.2 degrees changes nothing once the calibration reads it at rest (measured on the 1 kg cart).
 
 The plan, each prediction as written before its run, and every result are in [docs/reports/stage-6/plan.md](docs/reports/stage-6/plan.md). The table of all points is [docs/reports/stage-6/results.md](docs/reports/stage-6/results.md).

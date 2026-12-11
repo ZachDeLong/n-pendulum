@@ -43,15 +43,19 @@ HOLD_S = 10.0               # s, the hold window
 BAND = math.radians(5)      # rad, largest link-angle error in the hold window of a success
 TRIALS = 1000
 # The cart part of the rule (ruling of 2026-12-10 in docs/reports/rulings.md: a transition must end with the cart at
-# rest near the centre).  The spec gives no figures; these are Claude's: within 0.10 m of where the reference ends and
-# slower than 0.10 m/s at the end of the trial.  `success` stays the links-only rule so earlier results stay
+# rest near the centre).  The spec gives no figures.  Zach's ruling 8 (2026-12-10): within 0.10 m of where the
+# reference ends at the end of the trial, and a mean speed (mean of |v|) under 0.10 m/s over its last CART_REST_S
+# seconds.  The first form judged the speed at the last tick alone, which failed carts sitting a centimetre from
+# the centre; records without "rest_s" in their "cart_rule" were judged that way.  `success` stays the links-only rule so earlier results stay
 # comparable; `cart_ok` (and "success_cart" in the calibrated scoring's records) adds this.
 CART_END_M = 0.10
 CART_END_SPEED = 0.10
+CART_REST_S = 1.0
 
 
 def cart_ok(end_cart, end_cart_speed, target_cart=0.0):
-    """Whether the cart ends at rest near where the reference ends: within CART_END_M and CART_END_SPEED."""
+    """Whether the cart ends at rest near where the reference ends: within CART_END_M, and `end_cart_speed`
+    (the mean of |v| over the last CART_REST_S seconds) within CART_END_SPEED."""
     return (np.abs(np.asarray(end_cart) - target_cart) <= CART_END_M) & (np.abs(np.asarray(end_cart_speed)) <= CART_END_SPEED)
 
 TRACKERS = ("classical", "adaptive", "known")

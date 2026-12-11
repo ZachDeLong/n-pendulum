@@ -104,6 +104,8 @@ def report(args):
             what.append(f"joint friction {any_rec['joint_friction']:g}, link weight {any_rec.get('link_mass', 1.0):g}")
         if any_rec.get("cart_mass", 1.0) != 5.0:
             what.append(f"cart {any_rec.get('cart_mass', 1.0):g} times the grade's")
+        if "rest_s" not in any_rec.get("cart_rule", {}):
+            what.append("cart speed judged at the last tick")
         if not any_rec.get("integral", False):
             what.append("plain hold")
         row = [os.path.basename(folder), ", ".join(what) or "none"]
