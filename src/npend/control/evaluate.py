@@ -42,7 +42,7 @@ SETTLE_S = 2.0              # s after the reference ends before the hold window 
 HOLD_S = 10.0               # s, the hold window
 BAND = math.radians(5)      # rad, largest link-angle error in the hold window of a success
 TRIALS = 1000
-# The cart part of the rule (ruling of 2026-12-10 in docs/reports/rulings.md: a transition must end with the cart at
+# The cart part of the rule (decision of 2026-12-10: a transition must end with the cart at
 # rest near the centre).  The spec gives no figures.  Zach's ruling 8 (2026-12-10): within 0.10 m of where the
 # reference ends at the end of the trial, and a mean speed (mean of |v|) under 0.10 m/s over its last CART_REST_S
 # seconds.  The first form judged the speed at the last tick alone, which failed carts sitting a centimetre from

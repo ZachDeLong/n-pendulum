@@ -1,6 +1,6 @@
 # Measurements that used to be tests
 
-Moved out of the test suite on 2026-12-10 (ruling of that date in `rulings.md`). Each was a measured rate or a measured failure asserted as a test, so the suite failed if the controller got better. They are figures of the uncalibrated tracker on the starting rig (links of 20 to 80 g), which is no longer the result. Nothing here was re-measured when it was moved; the figures are the ones the tests carried.
+Moved out of the test suite on 2026-12-10. Each was a measured rate or a measured failure asserted as a test, so the suite failed if the controller got better. They are figures of the uncalibrated tracker on the starting rig (links of 20 to 80 g), which is no longer the result. Nothing here was re-measured when it was moved; the figures are the ones the tests carried.
 
 All use the committed controller constants of the time and the rule "every link within 5 degrees for 10 s, cart not judged".
 

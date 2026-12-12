@@ -1,7 +1,7 @@
 # Neural controller for an n-link cart-pendulum: simulation design
 
 Date: 2026-12-04
-Status: never formally approved. Amended 2026-12-10 by Zach's rulings after the independent review (`docs/reports/rulings.md`); the amendments are marked where they apply.
+Status: never formally approved. Amended 2026-12-10 by Zach's decisions after an independent review; the amendments are marked where they apply.
 
 Items marked **(call)** were decided by Claude, not by Zach. Everything else Zach said or approved.
 
