@@ -724,7 +724,7 @@ Written 2026-12-12, before its runs, while probe 22's last levels (`backlash`, `
 - Drive stiffness: `belt` with the resonance at 50, 80, 120 and 200 Hz (points `belt_50` and so on), transitions 000 to 111, 101 to 111 and 000 to 011. `belt_80` is also `backlash` without the play.
 - Actuator: `parity` plus one part of the actuator group at its typical size, transitions 101 to 111 and 000 to 011: the force-constant error alone (`act_gain`, 5%), the ripple alone (`act_ripple`, 3%), the cogging force alone (`act_cogging`, 0.5% of the force limit, about 1 N), and the deadband with the 12 bit command (`act_deadband`, 0.5%).
 
-On those 30 rigs `parity` scored 30, 29 and 28 on the three transitions (read from its records).
+On those 30 rigs `parity` scored 30, 29 and 29 on the three transitions (read from its records; the first commit of this probe said 28 for the last, a slip).
 
 **Predictions.**
 
