@@ -358,6 +358,35 @@ Against the predictions:
 
 For a builder this reads: a cart heavy against its links (5 kg under 1.75 kg here) held 011 with every motor and bearing tried; a light cart is only safe with a lot of cart friction, and a bigger motor does not replace either.
 
+## Run 14: all 56 transitions on the base rig (Zach, 2026-12-11)
+
+`./dev python scripts/stage6.py run --point base --transitions <all 56>`: the eight already scored are kept, the other 48 are added to the same point (seed 21, the same 60 rigs and fits). The planner's stored motions as they are: no selection by trials, no routes.
+
+**Prediction (written before the 48 are run).** On the first rig, `mid`, 2 s calibration, 55 and 52 of 56 passed on two seeds and every failure ended at 011. Here the cart is heavier against the links and 000 to 011 already scores 59, so:
+
+- The 49 transitions that do not end at 011: at least 47 pass (57 of 60 or more), pooled 99% or more of 2,940 trials. One or two may fail on a single bad stored motion, as 001 to 011 did on the first rig; such a failure shows as falls during the motion, not in the hold.
+- The seven that end at 011: five or more pass, pooled 92% or more of 420, every failure a hold outside the band.
+- So 52 or more of 56 pass. Cart judged: 96% or more of the 49's trials.
+- If fewer than 50 pass, the eight chosen transitions were not representative and every sweep so far understates the rig's weak cases.
+
+**Result (2026-12-12; seed 21, 60 rigs; the whole table is in `results.md` under "Every transition scored on the base point").**
+
+| | predicted | scored |
+|---|---|---|
+| the 49 not ending at 011: passing | 47 or more | 49 |
+| the 49: pooled, links-only rule | 99% or more | 2,937 of 2,940, 99.9% (99.7 to 100.0) |
+| the 49: pooled, cart judged | 96% or more | 2,914 of 2,940, 99.1% (98.0 to 99.6) |
+| the seven ending at 011: passing | five or more | 6 |
+| the seven: pooled | 92% or more | 385 of 420, 91.7% (88.2 to 94.2) |
+| all 56: passing | 52 or more | 55 |
+
+- Right on every count but one, and that one by a single trial (385 against 386 of 420). The eight transitions of the sweeps were representative: the 48 added ones score 2,844 of 2,880, and 2,813 of 2,820 without 001 to 011.
+- The one transition that does not pass is 001 to 011, at 31 of 60. It is the transition that failed on the first rig too (42 of 60 on `mid`, 39 on `lab`, probes.md), on another library, so it is the planner's stored motion for this pair on a three-link rig and not the grade or the cart. The prediction named it as the likely one but put it among the 49, and said failures at 011 would be holds outside the band. That part is wrong for this transition: 28 of its 29 failures are the cart reaching the end of the track during the motion on a replan that passed its own check, and one is a hold outside the band. The trials that succeed use a quarter of the track (median 0.24, largest 0.41), so the motion does not fail by running short of track; it diverges on about half the rigs.
+- The other six into 011 score 59, 58, 59, 59, 60, 59, each loss a hold just outside the 5 degree band (5.2 to 5.6 degrees), on two rigs (0 and 48). With 001 to 011 set aside the six pool to 354 of 360, 98.3%.
+- Of the three losses among the 49, one is a fall (010 to 001) and two are replans that did not pass their check (100 to 010, 110 to 010), counted as failures.
+- The cart rule fails trials only at all-up: the same three rigs (11, 14, 57) on six of the seven transitions into 111, and five rigs on 110 to 111, all within 0.10 m of the centre but with the cart's mean speed over the last second just over the 0.10 m/s figure (0.10 to 0.15), as in run 11. Every other target is 100% under the cart rule wherever the links pass.
+- Not done here: a fix for 001 to 011. The candidates are the ones probes.md names (the motion selected by trials, or the route through 000: 001 to 000 scores 60 and 000 to 011 scores 59 here, so the route would be expected to pass at about 59).
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
