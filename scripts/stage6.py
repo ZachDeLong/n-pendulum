@@ -83,7 +83,7 @@ def run(args):
     for tid in args.transitions:
         start, target = tid.split("_")
         out = os.path.join(folder, tid + ".jsonl")
-        cmd = [sys.executable, os.path.join(os.path.dirname(__file__), "score_calibrated.py"), "--n", "3",
+        cmd = [sys.executable, os.path.join(os.path.dirname(__file__), "score_calibrated.py"), "--n", str(args.n),
                "--grade", args.grade, "--joint-friction", f"{rig['joint_friction']:g}", "--link-mass", f"{rig['link_mass']:g}",
                "--cart-mass", f"{rig['cart_mass']:g}", "--start", start, "--target", target, "--trials", str(args.rigs), "--seed", str(args.seed),
                "--identify", f"{args.identify:g}", "--workers", str(args.workers), "--out", out]
@@ -257,6 +257,7 @@ def main():
     r.add_argument("--point", required=True, help="name of the point: its folder under out/stage6")
     r.add_argument("--set", nargs="+", default=[], metavar="NAME=VALUE", help="as scripts/score_calibrated.py --set")
     r.add_argument("--rig", default="base", choices=sorted(RIGS_OF))
+    r.add_argument("--n", type=int, default=3, choices=[1, 2, 3], help="links (give --transitions for 1 and 2)")
     r.add_argument("--grade", default=GRADE, choices=["lab", "mid", "hobby"])
     r.add_argument("--seed", type=int, default=SEED)
     r.add_argument("--rigs", type=int, default=RIGS)

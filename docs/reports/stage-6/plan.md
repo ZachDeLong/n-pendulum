@@ -407,6 +407,30 @@ For a builder this reads: a cart heavy against its links (5 kg under 1.75 kg her
 - Failures along all three axes are holds outside the band or falls in a hold with a link up, not carts at the track end and not calibrations that leave the track.
 - If 10 bits or 8 ms still pass everything, the method's margin on sensing and timing is wider than the `hobby` grade's figures and those are not what stops `hobby`.
 
+## Run 17: one and two links on the base rig
+
+Libraries for one and two links on the base rig exist on `mid` and are planned first on `lab` and `hobby` (`plan_all.py --n 1 2 --grades lab hobby --joint-friction 0.2 --link-mass 10 --cart-mass 5`; the cart is five times each grade's own: 10 kg on `lab`, 2.5 kg on `hobby`). Then `stage6.py run --n 1 --transitions 0_1 1_0` and `--n 2` with all twelve, on each grade (points `links1_mid`, `links2_mid`, and the same with `lab` and `hobby`), seed 21, 60 rigs, 2 s calibration.
+
+**Prediction (written before the libraries or the runs).** `mid` and `lab`: all 14 transitions pass on each, pooled 99% or more, and the cart rule fails under 3% of the trials the links pass. `hobby` (12 bit encoders, 500 Hz, 4 ms delay, parts within 10%): both one-link transitions pass; of the twelve two-link ones eight or more pass, and the ones that do not end with the upper link up over a hanging lower one (01), the two-link form of 011. If `hobby` passes all 14, three links on `hobby` is worth a library; if one link fails there, the calibration or the hold does not survive the grade at all.
+
+## Run 18: the base rig on `lab`
+
+`plan_all.py --n 3 --grades lab --joint-friction 0.2 --link-mass 10 --cart-mass 5`, then `stage6.py run --point lab --grade lab` on the eight transitions. The rig is `BASE_RIG` as the code defines it on a grade: the base links and joint friction on a cart five times the grade's own, so 10 kg here with `lab`'s 50 m/s² (587.5 N), 20 bit encoders, 2 kHz, 0.5 ms delay, parts within 2%.
+
+**Prediction (written before the library).** All eight pass, 000 to 011 at 58 or more; pooled over the seven 99.5% or more; the cart rule passes 98% or more, because the tighter parts leave the hold at all-up quieter than on `mid`.
+
+## Run 19: chains of 20 transitions on the base rig
+
+`score_calibrated_chains.py --n 3 --grade mid --joint-friction 0.2 --link-mass 10 --cart-mass 5 --integral --use-offsets --trials 60 --seed 21 --identify 2 --fits-from out/stage6/base/000_111.jsonl --length 20 --via 001_011=000 --out out/stage6_chains/base.jsonl`: each of the 60 rigs does a random walk of 20 transitions from all-down, each starting from the plant state the last one ended in, 001 to 011 through 000. The script gains the base rig's options for this (`--link-mass`, `--cart-mass`, `--integral`, `--use-offsets`).
+
+**Prediction (written before the run).** From rest the transitions pool to 99.4% with the route (run 14 and 15), which alone would let 89% of chains finish. A chained start is not from rest: the cart is up to a few centimetres off the centre and, after all-up, moving at about 0.05 m/s. So: 45 to 55 of 60 rigs finish all 20; per step 98.5% or more of about 1,150 steps; half or more of the failed steps end at 011 or start from 111. Under 40 rigs finishing would mean the end state of a hold is a worse start than rest by more than the single-transition figures show.
+
+## Run 20: all 56 transitions on a second seed
+
+`stage6.py run --point base_seed22 --seed 22 --transitions <all 56>`: the eight already scored there are kept. Other rigs, other pushes, the same libraries.
+
+**Prediction (written before the 48 are run).** On seed 22 the eight scored 418 of 420 and 54 for 000 to 011, so 011 is weaker on these rigs than on seed 21's. The 49 not ending at 011: 48 or more pass, pooled 99.5% or more. Into 011: 001 to 011 fails again by the cart reaching the track end (under 45 of 60); of the other six, three to five pass, each loss a hold just outside the band, pooled 90 to 95%. So 51 to 54 of 56 pass directly. With both seeds pooled, every transition but those into 011 has an interval above 95% for the 49 as a group.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
