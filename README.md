@@ -2,7 +2,7 @@
 
 A simulation study of one question: can a controller move a pendulum of one to three links on a cart between any two of its equilibria (each link up or down), using only the cart's motion, on hardware you could actually build? And what hardware does that take?
 
-Everything here is simulation. Nothing has been built or measured on hardware. Last updated 2026-12-10.
+Everything here is simulation. Nothing has been built or measured on hardware. Last updated 2026-12-12.
 
 ## The short version
 
@@ -39,7 +39,7 @@ That rig is a best case. No listed bearing gives 2e-5 N m for a whole joint, and
 
 Results so far (60 rigs per transition; one seed unless said):
 
-- **The base rig passes all eight scored transitions on two seeds**: 837 of 840 trials on the seven pooled ones (99.6%), and 113 of 120 on 000 to 011, the hold that is marginal on the first rig too (59 and 54 of 60). With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule (cart within 0.10 m of the centre and averaging under 0.10 m/s over the last second) 826 of 840 pass.
+- **The base rig passes seven of the eight scored transitions on two seeds, and 000 to 011 falls just short.** The seven pooled score 837 of 840 trials (99.6%, interval 99.0 to 99.9). 000 to 011, the hold that is marginal on the first rig too, scores 113 of 120 (59 and 54 of 60): 94.2%, interval 88.4 to 97.2, under the 95% bar. With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule (cart within 0.10 m of the centre and averaging under 0.10 m/s over the last second) 826 of 840 of the seven pass.
 - **It does not care how far the parts are from the drawing.** With parts up to 20% off, four times the grade's figure, three transitions score 179 of 180. A fixed encoder offset of 0.5 degrees changes nothing once the calibration reads it at rest.
 - **The cart has to outweigh the links about three times.** On a 1 kg cart the same rig holds 011 in 19 of 60 trials, on 2 kg in 50, on 5 kg in 59.
 - **It is sensitive to how hard the rig is pushed.** The simulator's random pushes are an invented figure. The swing-up scores 60, 60, 53 and 32 of 60 at half the base size, the base, one and a half times and twice it; 000 to 011 scores 60, 59, 36 and 18. The failures are the links leaving the 5 degree band during the hold, and a heavier cart does not help.
@@ -52,7 +52,7 @@ The plan, each prediction as written before its run, and every result are in [do
 - A trial succeeds when the links end within 5 degrees of the target and stay there for 10 s without the cart reaching a track end. Stage 6 also records a stricter rule, with the cart at rest near the centre at the end. Figures from before stage 6 use the first rule only.
 - The simulated rigs have exactly the form the fitting assumes. There is no stiction, link flex, belt stretch or backlash, and encoder error that varies with angle is not modelled.
 - The 2 second calibration throws the links right around. On the first rig a real machine would then wait about two minutes for them to settle before it could move; scored trials start from rest.
-- Most results rest on 60 rigs per transition and one or two seeds.
+- Most results rest on 60 rigs per transition and one or two seeds. The transitions of a seed are scored on the same 60 rigs, so pooled figures are not independent trials: their 95% intervals treat each rig as a cluster (Wilson at the trials divided by the design effect; `scripts/stage6.py`). With as few failures as the base has, the design effect cannot be estimated well, and the rig counts are the honest sample size: 120 rigs, not 840 trials.
 - Another group has run a learned controller on a real triple pendulum (Koo et al., Electronics, 2026) by measuring the machine first and training on the measured model. That recipe has not been tried here; it is written up as a probe.
 
 ## Setup
