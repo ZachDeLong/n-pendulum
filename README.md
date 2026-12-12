@@ -1,8 +1,14 @@
 # n-pendulum
 
-A simulation study of one question: can a controller move a pendulum of one to three links on a cart between any two of its equilibria (each link up or down), using only the cart's motion, on hardware you could actually build? And what hardware does that take?
+A simulation study of one question: can a controller move a pendulum of one to three links on a cart between any two of its equilibria (each link up or down), using only the cart's motion, on hardware you could actually build? And what does that hardware need to be?
 
-Everything here is simulation. Nothing has been built or measured on hardware. Last updated 2026-12-12.
+Everything here is simulation. Nothing has been built or measured on hardware yet; building a rig is the next step. Last updated 2026-12-12.
+
+## What this is, and what it is not
+
+This is not a new control algorithm. Every piece is a standard technique: trajectories are planned by direct collocation (CasADi and IPOPT), followed by a time-varying LQR controller with a Kalman filter (LQG), and the rig's physical constants are found by fitting the simulator to a short recorded run (grey-box system identification). A real triple pendulum on a cart has already been swung between its equilibria by others (Koo et al., Electronics, 2026).
+
+What the project adds is the test bench and the evidence: a simulator with the faults real hardware has (friction, force limits, motor lag, delay, quantized encoders, pushes, parts that differ from the drawing), every one of the 56 three-link transitions planned and scored on thousands of simulated rigs, and sweeps that find where the method stops working. Each experiment's prediction was written and committed before it ran, and the wrong ones are kept.
 
 ## The short version
 
@@ -15,6 +21,8 @@ The method that works here is **identify, then plan**:
 3. Each motion is planned again for the fitted rig, and a classical tracker follows it.
 
 There is no training. Reinforcement learning (PPO, TQC) was tried as the alternative and matched it on nothing: TQC needs 6 to 12 simulated hours to learn one swing-up on the best hardware grade and learns nothing in 30 hours on the middle grade.
+
+The main open question is whether this survives a plant the fit cannot describe exactly. In the simulations so far, the rig being identified has the same equations the fit assumes; see [the limits](#read-the-numbers-with-their-limits) and [open work](#open-work).
 
 ## Where it stands
 
@@ -57,14 +65,14 @@ The plan, each prediction as written before its run, and every result are in [do
 
 ## Setup
 
-The project runs inside WSL2 Ubuntu with uv and Python 3.13. Install uv inside WSL, not on Windows. `./dev <args>` means:
+Linux, or WSL2 on Windows, with [uv](https://docs.astral.sh/uv/) and Python 3.13. The `dev` script in the repository root runs `uv run <args>` with the project's environment kept at `~/.venvs/n-pendulum`; the first run creates it.
 
-    wsl -d Ubuntu -e bash -lc "cd /mnt/c/Users/zachd/n-pendulum && bash dev <args>"
-
-`dev` runs `uv run <args>` in the project environment, which lives at `~/.venvs/n-pendulum` inside WSL. The first `./dev pytest -q` creates it.
-
-    ./dev pytest -q              # tests
+    git clone https://github.com/ZachDeLong/n-pendulum
+    cd n-pendulum
+    ./dev pytest -q              # fast tests
     ./dev pytest -q -m slow      # the slow ones
+
+The dependencies ask for JAX with CUDA. Without an NVIDIA GPU JAX falls back to the CPU, which is enough for the tests, planning and scoring; only the reinforcement learning baselines need the GPU. On Windows, run the commands inside WSL, for example `wsl -d Ubuntu -e bash -lc "cd ~/n-pendulum && ./dev pytest -q"`.
 
 ## Running things
 
@@ -97,6 +105,20 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 | `docs/reference/` | Detail that used to be in this file: [planner](docs/reference/planner.md), [tracker](docs/reference/tracker.md), [learned baselines](docs/reference/learned.md), [simulator checks, limits and conventions](docs/reference/simulator.md), and the [long-form status of 2026-12-10](docs/reference/status-2026-12-10.md) |
 | `docs/superpowers/` | The original design spec and the stage 1 to 3 build plans, kept as history |
 
+## Open work
+
+- **An independent validation plant.** A second simulator (MuJoCo) with effects the fit cannot represent: stiction, belt stretch, backlash, link flex, actuator and encoder faults. It tests whether identify-then-plan holds up when the rig is not the model. In progress.
+- **All 56 three-link transitions on the stage 6 base rig.** Eight are scored so far. In progress.
+- **A learned controller trained on the identified model**, the recipe Koo et al. used on hardware. Written up as a probe, not yet run (it needs a GPU and hours of training).
+- **A physical rig**, to check the simulator and the method against real hardware.
+- **Four links.** The hold fails with the last link up for the fourth link tried so far (probe 5).
+
 ## How work is done here
 
 Each experiment gets a prediction and a drop criterion written and committed before it runs, then its result, right or wrong. Owner decisions go in `docs/reports/rulings.md` with the cost of being wrong. Measured figures are not pinned in tests; they are recorded in `docs/reports/recorded-measurements.md`.
+
+The project is Zach DeLong's. Much of the code and the reports were written with Claude Code (Anthropic's AI coding assistant), working from Zach's decisions; the documents mark which calls were Claude's and which were Zach's.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
