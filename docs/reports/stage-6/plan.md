@@ -38,8 +38,8 @@ One reference column, at the base only: the same trials with the nominal plan an
 | Push size | 0.025, 0.10, 0.20 of the reference load (base 0.05) | nothing | planned below |
 | Parameter spread | 10% and 20% (base 5%) | nothing | planned below |
 | Encoder offset | up to 0.2 and 0.5 degrees (base 0.05) | nothing | planned below |
-| Encoder resolution | 14, 12, 10 bit (base 16) | nothing | not yet written |
-| Command delay, motor lag | 4, 6, 8 ms; 5, 10 ms | nothing | not yet written |
+| Encoder resolution | 15, 14, 12 bit (base 16) | nothing | run (run 16): the bar is lost between 15 and 14 bits |
+| Command delay, motor lag | 6, 8, 15 ms; 10, 30 ms (base 2 ms and 2 ms) | nothing | run (run 16): into all-up nothing is lost up to 15 ms and 30 ms; the hold at 011 wears down |
 | Encoder error that varies with angle, and noise | 0.05 to 0.8 degrees | a change to the simulator's encoder model | not yet built |
 | Control rate | 500 Hz, 250 Hz | a library at each rate | not yet written |
 | Force limit, top speed, track length | | a library at each value | not yet written |
@@ -394,6 +394,82 @@ For a builder this reads: a cart heavy against its links (5 kg under 1.75 kg her
 **Prediction (written before the run).** Its two legs score 60 (001 to 000) and 59 (000 to 011) on their own in run 14, and the hold at 011 after 000 to 011 loses rig 0 to the band. So the route scores 57 or more of 60, with at most one or two holds just outside the band and no cart at the track end; the cart rule fails no trial the links pass. With it, all 56 are reachable at 95% on the base rig, 55 directly and one as a route, as on `lab` in probes.md. Under 57 would mean the joined motion is harder to replan than its legs.
 
 **Result (2026-12-12).** 59 of 60 under both rules, as predicted. The one loss is rig 48, a hold at 011 of 5.2 degrees against the 5 degree band; no cart reaches the track end (largest track use 0.58) and every replan passes its check. The direct motion scored 31 on the same rigs, so on the base rig all 56 transitions are reachable at 95%: 55 directly and 001 to 011 through 000. The seven ways into 011 then pool to 413 of 420 (98.3%), every loss a hold just outside the band on rig 0 or rig 48. Why the planner's direct motion for this pair diverges on about half the rigs is not looked into.
+
+## Run 16: encoder resolution, command delay and motor lag
+
+`./dev python scripts/stage6.py run --point NAME --set k=v --transitions 000_111 101_111 111_000 000_011` for `enc_bits` 14, 12 and 10 (points `bits_14`, `bits_12`, `bits_10`), `delay_s` 0.004, 0.006 and 0.008 (`delay_4ms`, `delay_6ms`, `delay_8ms`) and `motor_lag_s` 0.005 and 0.010 (`lag_5ms`, `lag_10ms`). Seed 21, the same 60 rigs. The base has 16 bits, 2 ms and 2 ms. The controller is designed for the changed figure (it knows its delay, its lag and its resolution); the calibration run is made with it too, so the fit sees it.
+
+**Prediction (written before any of these runs).** Counts are for 000 to 111, 101 to 111, 111 to 000 and 000 to 011; the base scores 60, 60, 60 and 59.
+
+- Encoders. 14 bits: no change (57 or more on all four). 12 bits (0.09 degrees a count, the `hobby` figure): the first three still 57 or more, 000 to 011 under 57, because the fit and the hold at 011 are the parts with the least margin. 10 bits (0.35 degrees a count): the bar is lost on the two transitions into all-up (under 57), the swing-down still passes.
+- Delay. 4 ms: no change. 6 ms: the first three 57 or more, 000 to 011 loses a few (50 to 58). 8 ms: the bar is lost on at least one of the two into all-up.
+- Motor lag. 5 ms: no change. 10 ms: the first three 57 or more, 000 to 011 under 57.
+- Failures along all three axes are holds outside the band or falls in a hold with a link up, not carts at the track end and not calibrations that leave the track.
+- If 10 bits or 8 ms still pass everything, the method's margin on sensing and timing is wider than the `hobby` grade's figures and those are not what stops `hobby`.
+
+## Run 16b: delay and motor lag past the planned values, encoders at 13 bits
+
+Written while run 16 was still running, with its counts so far in view: 6 ms and 8 ms of delay and 10 ms of motor lag had lost nothing on the first three transitions, and 12 bit encoders had lost the bar. So the planned values do not bracket the delay or the lag, and the encoder axis is bracketed between 12 and 16 bits. Points `delay_16ms` (`delay_s=0.016`), `lag_30ms` (`motor_lag_s=0.030`) and `bits_13`, on the same four transitions. `bits_10`, `delay_4ms` and `lag_5ms` of run 16 are not run: each lies on the far side of a value that already settles it.
+
+**Prediction (written before these three runs).** 16 ms of delay: the swing-down still 57 or more, both transitions into all-up under 57, 000 to 011 under 50. 30 ms of lag: the same pattern. 13 bits: between the two neighbours, the first three 57 or more except 101 to 111, which is under 57. If 16 ms or 30 ms still pass the first three, a controller that is told its delay and lag is not limited by them at any figure a real drive has.
+
+**Change before `bits_13` was run (2026-12-12).** With 14 bits scored on the swing-up (60 of 60) and part of 101 to 111 (25 of 32), 14 bits already loses 101 to 111, so 13 bits lies between two values that fail and is not run. The point that brackets the edge is `bits_15` (`enc_bits=15`), on the same four transitions, in its place.
+
+**Prediction for 15 bits (written before its run).** The swing-up and the swing-down 57 or more; 101 to 111 between the base's 60 and 14 bits' count, and under 57; 000 to 011 under 57. If 15 bits passes all four, the edge is between 14 and 15 bits and the base's 16 has one bit of margin; if it fails as predicted, the base rig's encoders are the tightest figure of the grade.
+
+**16 ms cannot be run (2026-12-12).** The simulator refused `delay_s=0.016` before any trial: its delay line holds 63 physics steps and 16 ms with the jitter step needs 65. No trial was scored at `delay_16ms`. The largest whole number of control ticks that fits is 15 ms, so the point is `delay_15ms` (`delay_s=0.015`), under the prediction written above for 16 ms, unchanged.
+
+**Result of runs 16 and 16b (2026-12-12; seed 21, the same 60 rigs; counts of 60 for 000 to 111, 101 to 111, 111 to 000, 000 to 011; in brackets the trials the links pass and the cart rule fails).**
+
+| point | 000 to 111 | 101 to 111 | 111 to 000 | 000 to 011 | what the failures are |
+|---|---|---|---|---|---|
+| base: 16 bits, 2 ms, 2 ms | 60 (3) | 60 (3) | 60 | 59 | one hold outside the band |
+| 15 bits | 60 (3) | 59 (2) | 60 | 56 | cart at the track end (4), band (1) |
+| 14 bits | 60 (2) | 48 (1) | 60 | 45 (1) | cart at the track end (26), band (1) |
+| 12 bits | 58 (16) | 19 (9) | 54 | 13 (2) | cart at the track end (93), band (2), one replan refused |
+| delay 6 ms | 60 (3) | 60 (4) | 60 | 58 | band (2) |
+| delay 8 ms | 60 (5) | 60 (5) | 60 | 56 | band (3), cart at the track end (1) |
+| delay 15 ms | 60 (5) | 60 (5) | 60 | 53 | band (7) |
+| lag 10 ms | 60 (5) | 60 (6) | 60 | 58 | band (2) |
+| lag 30 ms | 60 (8) | 60 (11) | 60 | 49 | band (11) |
+
+Against the predictions:
+
+- **Encoders: wrong, on the optimistic side, and wrong about the kind of failure.** 14 bits was predicted to change nothing and loses the bar on 101 to 111 (48) and on 000 to 011 (45). 12 bits was predicted to keep the first three and keeps only the swing-up (58), with 101 to 111 at 19 and the swing-down at 54. 15 bits was predicted to fail 101 to 111 and passes it at 59; its 000 to 011 is 56, under 57 as predicted, by one trial. The failures were predicted to be holds outside the band; 123 of 128 are the cart reaching the end of the track. So the edge is between 15 and 14 bits, the base's 16 bit encoders have about one bit to spare, and encoder resolution is the tightest hardware figure found on this rig. A coarser encoder also makes the cart at all-up restless: 16 and 9 trials fail the cart rule alone at 12 bits against 3 at the base.
+- **Delay: wrong, on the pessimistic side, twice.** 6 ms was as predicted. 8 ms was predicted to lose a transition into all-up and loses nothing there; neither does 15 ms, the longest delay the simulator can hold. What wears down is the hold at 011: 58, 56 and 53, every loss but one a hold outside the band.
+- **Motor lag: wrong, on the pessimistic side.** 10 ms keeps all four (011 predicted under 57, scored 58). 30 ms was predicted to lose both transitions into all-up and keeps them at 60; 000 to 011 falls to 49 (predicted under 50), all holds outside the band. The cart rule fails more trials at all-up as the lag grows (3, then 5 and 6, then 8 and 11).
+- **What follows.** A controller that is told its delay and its motor lag is not limited by either at any value a real drive has: fifteen times the base's delay and fifteen times its lag cost nothing on the swing-up. The same controller is limited by what it reads. The `hobby` grade's 12 bit encoders alone would stop three links on this rig; its 4 ms delay and 5 ms lag would not.
+- **Not established.** Why a coarser encoder sends the cart to the track end. The calibration fit, the replanned motion and the tracker's velocity estimate all read the same quantized angles, and these runs do not separate them: every failed trial but one had a replan that passed its own check. The run to separate them gives the tracker the true angles and the fit the quantized ones, and the reverse.
+
+| axis | holds at | gives at | what fails |
+|---|---|---|---|
+| encoder resolution | 15 bits (179 of 180; 011: 56) | 14 bits (168 of 180; 011: 45) | cart to the track end |
+| command delay, known to the controller | 15 ms (180 of 180; 011: 53) | not reached | only holds at 011 |
+| motor lag, known to the controller | 30 ms (180 of 180; 011: 49) | not reached | only holds at 011 |
+
+## Run 17: one and two links on the base rig
+
+Libraries for one and two links on the base rig exist on `mid` and are planned first on `lab` and `hobby` (`plan_all.py --n 1 2 --grades lab hobby --joint-friction 0.2 --link-mass 10 --cart-mass 5`; the cart is five times each grade's own: 10 kg on `lab`, 2.5 kg on `hobby`). Then `stage6.py run --n 1 --transitions 0_1 1_0` and `--n 2` with all twelve, on each grade (points `links1_mid`, `links2_mid`, and the same with `lab` and `hobby`), seed 21, 60 rigs, 2 s calibration.
+
+**Prediction (written before the libraries or the runs).** `mid` and `lab`: all 14 transitions pass on each, pooled 99% or more, and the cart rule fails under 3% of the trials the links pass. `hobby` (12 bit encoders, 500 Hz, 4 ms delay, parts within 10%): both one-link transitions pass; of the twelve two-link ones eight or more pass, and the ones that do not end with the upper link up over a hanging lower one (01), the two-link form of 011. If `hobby` passes all 14, three links on `hobby` is worth a library; if one link fails there, the calibration or the hold does not survive the grade at all.
+
+## Run 18: the base rig on `lab`
+
+`plan_all.py --n 3 --grades lab --joint-friction 0.2 --link-mass 10 --cart-mass 5`, then `stage6.py run --point lab --grade lab` on the eight transitions. The rig is `BASE_RIG` as the code defines it on a grade: the base links and joint friction on a cart five times the grade's own, so 10 kg here with `lab`'s 50 m/s² (587.5 N), 20 bit encoders, 2 kHz, 0.5 ms delay, parts within 2%.
+
+**Prediction (written before the library).** All eight pass, 000 to 011 at 58 or more; pooled over the seven 99.5% or more; the cart rule passes 98% or more, because the tighter parts leave the hold at all-up quieter than on `mid`.
+
+## Run 19: chains of 20 transitions on the base rig
+
+`score_calibrated_chains.py --n 3 --grade mid --joint-friction 0.2 --link-mass 10 --cart-mass 5 --integral --use-offsets --trials 60 --seed 21 --identify 2 --fits-from out/stage6/base/000_111.jsonl --length 20 --via 001_011=000 --out out/stage6_chains/base.jsonl`: each of the 60 rigs does a random walk of 20 transitions from all-down, each starting from the plant state the last one ended in, 001 to 011 through 000. The script gains the base rig's options for this (`--link-mass`, `--cart-mass`, `--integral`, `--use-offsets`).
+
+**Prediction (written before the run).** From rest the transitions pool to 99.4% with the route (run 14 and 15), which alone would let 89% of chains finish. A chained start is not from rest: the cart is up to a few centimetres off the centre and, after all-up, moving at about 0.05 m/s. So: 45 to 55 of 60 rigs finish all 20; per step 98.5% or more of about 1,150 steps; half or more of the failed steps end at 011 or start from 111. Under 40 rigs finishing would mean the end state of a hold is a worse start than rest by more than the single-transition figures show.
+
+## Run 20: all 56 transitions on a second seed
+
+`stage6.py run --point base_seed22 --seed 22 --transitions <all 56>`: the eight already scored there are kept. Other rigs, other pushes, the same libraries.
+
+**Prediction (written before the 48 are run).** On seed 22 the eight scored 418 of 420 and 54 for 000 to 011, so 011 is weaker on these rigs than on seed 21's. The 49 not ending at 011: 48 or more pass, pooled 99.5% or more. Into 011: 001 to 011 fails again by the cart reaching the track end (under 45 of 60); of the other six, three to five pass, each loss a hold just outside the band, pooled 90 to 95%. So 51 to 54 of 56 pass directly. With both seeds pooled, every transition but those into 011 has an interval above 95% for the 49 as a group.
 
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 

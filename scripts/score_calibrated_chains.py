@@ -70,11 +70,12 @@ def _task(job):
 
     _, spec, rigs = job
     n, grade, jf, tip = spec["n"], spec["grade"], spec["joint_friction"], spec["last_tip_mass"]
+    lm, cm = spec.get("link_mass", 1.0), spec.get("cart_mass", 1.0)
     t0 = time.perf_counter()
     try:
-        cfg, p, hw = _conditions(n, grade, jf, "full", tip)
-        model = from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip)
-        lib = load(n, grade, variant_root(jf, tip), model=model)
+        cfg, p, hw = _conditions(n, grade, jf, "full", tip, lm, cm)
+        model = from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip, link_mass=lm, cart_mass=cm)
+        lib = load(n, grade, variant_root(jf, tip, lm, cm), model=model)
         dt = cfg.control_dt
         S, H = round(SETTLE_S / dt), round(HOLD_S / dt)
         keys = jax.random.split(jax.random.key(spec["seed"]), spec["trials"])
@@ -82,6 +83,7 @@ def _task(job):
         for i in rigs:
             p_i, hw_i = trial_params("full", keys[i], p, hw, uncertainty(grade))
             p_d = ident.with_multipliers(p, jnp.asarray(spec["fits"][str(i)]))
+            offsets = spec["offsets"].get(str(i)) if spec.get("use_offsets") else None
             configs = walk(spec["seed"], i, n, spec["length"])
             s = reset(cfg, keys[i], configs[0])
             for step, (a, b) in enumerate(zip(configs, configs[1:])):
@@ -96,7 +98,7 @@ def _task(job):
                 target = jnp.asarray(ref.x[-1, 1:n + 1], jnp.float64)
                 turns = 2 * jnp.pi * jnp.round((s.x[1:n + 1] - jnp.asarray(ref.x[0, 1:n + 1])) / (2 * jnp.pi))
                 s = s._replace(x=s.x.at[1:n + 1].add(-turns))
-                d = design(n, grade, ref, hw=hw, p=p_d)
+                d = design(n, grade, ref, hw=hw, p=p_d, integral=spec.get("integral", False), offsets=offsets)
                 policy = make_policy(n, grade, d, hw=hw, p=p_d)
 
                 def reduce(acc, t, st, ps, cmd):
@@ -125,6 +127,10 @@ def main():
     ap.add_argument("--joint-friction", type=float, required=True,
                     help="joint Coulomb friction as a multiple of MU_JOINT (1e-3 N m); required, there is no default rig: 0.02 is the low-friction variant, 1 the starting value at which two and three links fail")
     ap.add_argument("--last-tip-mass", type=float, default=0.0)
+    ap.add_argument("--link-mass", type=float, default=1.0, help="link weight as a multiple of the starting links")
+    ap.add_argument("--cart-mass", type=float, default=1.0, help="cart as a multiple of the grade's")
+    ap.add_argument("--integral", action="store_true", help="hold with the integral of the cart's position error")
+    ap.add_argument("--use-offsets", action="store_true", help="remove the encoder offsets the calibration read at rest")
     ap.add_argument("--trials", type=int, required=True, help="the trial count of the --identify run (it fixes the rigs)")
     ap.add_argument("--first", type=int, default=None, help="use only the first N rigs")
     ap.add_argument("--seed", type=int, required=True)
@@ -144,14 +150,23 @@ def main():
     settings = dict(n=args.n, grade=args.grade, joint_friction=args.joint_friction, last_tip_mass=args.last_tip_mass,
                     trials=args.trials, seed=args.seed, identify=args.identify, length=args.length, via=via,
                     realism="full", controller=controller_settings("classical"))
-    fits = {}
+    for key, value, default in (("link_mass", args.link_mass, 1.0), ("cart_mass", args.cart_mass, 1.0),
+                                ("integral", args.integral, False), ("use_offsets", args.use_offsets, False)):
+        if value != default:                          # lines of runs on the grade's own rig do not carry these
+            settings[key] = value
+    fits, offsets = {}, {}
     with open(args.fits_from, encoding="utf-8") as fh:
         for rec in map(json.loads, filter(str.strip, fh)):
             if any(rec.get(k) != settings[k] for k in ("n", "grade", "joint_friction", "last_tip_mass", "trials", "seed",
-                                                         "identify")):
+                                                         "identify")) or any(
+                    rec.get(k, 1.0) != settings.get(k, 1.0) for k in ("link_mass", "cart_mass")):
                 ap.error(f"{args.fits_from} is from a run on another rig set (grade, seed, trials or calibration)")
             if "theta" in rec:
                 fits[str(rec["trial"])] = rec["theta"]
+                if "offsets" in rec:
+                    offsets[str(rec["trial"])] = rec["offsets"]
+    if args.use_offsets and set(fits) - set(offsets):
+        ap.error(f"--use-offsets: {args.fits_from} has fits without encoder offsets")
     count = args.trials if args.first is None else min(args.first, args.trials)
     lines = []
     if os.path.exists(args.out):
@@ -172,7 +187,7 @@ def main():
     missing = [i for i in range(count) if str(i) not in fits]
     print(f"n={args.n} {args.grade} jf {args.joint_friction:g}: {count} rigs, {len(done)} in {args.out}, {len(todo)} to "
           f"run, {len(missing)} without a fit, chains of {args.length}, seed {args.seed}, via {via or 'nothing'}", flush=True)
-    spec = dict(settings, line=settings, fits=fits)
+    spec = dict(settings, line=settings, fits=fits, offsets=offsets)
     workers = min(args.workers, max(len(todo), 1))
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     t0 = time.perf_counter()
