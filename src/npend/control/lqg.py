@@ -41,7 +41,7 @@ HOLD_DOWN_RATE = 1.0   # the same on their rate scale.  1.0 leaves the hold gain
 # probe's knob (probe 12 in docs/reports/method-search/probes.md) and are recorded in a run's settings.
 Q_CART_INT = 0.2        # m s: error scale of the time integral of the cart's position in the hold (`hold_integral`)
 INT_FORCE_CAP = 0.3     # share of f_max the integral term may ask for; the integral stops growing there
-# Why the hold can carry an integral state (ruling of 2026-12-10 in docs/reports/rulings.md): without one the hold
+# Why the hold can carry an integral state (decision of 2026-12-10): without one the hold
 # balances the links around whatever cart position cancels a constant error.  A fixed encoder offset of 0.1 degrees
 # on the last joint of three then moves the cart 0.5 to 0.6 m and 0.2 degrees takes it off the track (review of
 # 2026-12-10).  Published controllers for these rigs carry the state.  Q_CART_INT is a first value, not tuned.
