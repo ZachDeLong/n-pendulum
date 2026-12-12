@@ -256,6 +256,46 @@ The cart rule now takes the mean speed over the last second in place of the spee
 
 Under the same rule: pushes at 0.075 give 53 (45) on the swing-up and 36 (36) on 000 to 011; friction at 3e-4 N m gives 60 (49), 60 (46), 60 (60) and 55 (55).
 
+## Run 12: the remaining axes from the 5 kg base (Zach, 2026-12-10: "let's go on to stage 6")
+
+All on the base rig of ruling 7 under the cart rule of ruling 8. None needs a new library. In this order:
+
+    ./dev python scripts/stage6.py run --point spread_0.10 --set spread=0.10 --transitions 000_111 101_111 111_000 000_011
+    ./dev python scripts/stage6.py run --point spread_0.20 --set spread=0.20 --transitions 000_111 101_111 111_000 000_011
+    ./dev python scripts/stage6.py run --point offset_0.5 --set enc_offset_deg=0.5 --transitions 000_111 101_111 111_000 000_011
+    ./dev python scripts/stage6.py run --point base_seed22 --seed 22
+    ./dev python scripts/stage6.py run --point push_0.025 --set push_scale=0.025 --transitions 000_111 000_011
+
+The base on the same four transitions, seed 21: 60, 60, 60 and 59 of 60 (57, 57, 60 and 59 with the cart judged).
+
+**Predictions (written before any of these runs).**
+
+- *Spread.* The predictions of run 5 stand: at 10% the three pooled are within two points of the base (176 or more of 180) and 000 to 011 is 55 or more; at 20% the three pooled are 162 or more of 180. At 20% the likeliest failure is not the plan but the calibration: its cart loop is tuned on nominal masses, so some calibrations may leave the track, and the fit starts further from the rig.
+- *Offset at 0.5 degrees.* The prediction of run 4 stands: within two points of the base under both rules, because the offsets are read at rest to one count. If it fails it fails in the calibration's fit, which sees offset readings before they are removed.
+- *A second seed* (22, 60 new rigs; no earlier decision used it). The seven pooled: 410 or more of 420 with the interval above 95%. 000 to 011: 54 or more. Cart judged: 400 or more of 420. On the first rig a second seed cost 011 several trials and nothing else, so the same is expected here.
+- *Pushes at half the base size.* Nothing to lose on the swing-up (60); 000 to 011 at 59 or 60. This only shows whether the base's single 011 failure is a push.
+
+**Result, spread (2026-12-11). Prediction held: the axis is nearly flat.** At 10%: 60, 60, 60 of 60 and 56 on 000 to 011 (pooled 180 of 180). At 20%: 60, 59, 60 and 53 (pooled 179 of 180, 96.9 to 99.9). No calibration left the track at either value. Parts four times further from the drawing than the grade's 5% cost the three pooled transitions one trial; holding 011 gives a little, 59 then 56 then 53. The cart-judged figures are in `results.md`.
+
+**Result, encoder offset at 0.5 degrees (2026-12-11). Prediction held: flat.** 60, 60, 60 of 60 and 58 on 000 to 011, against the base's 60, 60, 60 and 59. A fixed offset ten times the default costs nothing once the calibration reads it with the links hanging at rest. This says nothing about error that varies with angle, which the simulator does not model.
+
+**Result, second seed (2026-12-11; seed 22, 60 new rigs). Prediction held.** The seven pooled: 418 of 420 (99.5%, 98.3 to 99.9), with 101 to 111 at 58 of 60 and the other six at 60. Cart judged: 413 of 420 (98.3%), the same count as on seed 21. 000 to 011: 54 of 60, at the bottom of the predicted range (six holds outside the band). Two trials lost the plant. Over both seeds the seven pooled transitions score 837 of 840 (99.6%) and 000 to 011 scores 113 of 120 (94.2%): on this rig, as on the first one, holding 011 is the one case that sits at the bar and not above it.
+
+**Result, pushes at half the base size (2026-12-11). Prediction held.** 000 to 111: 60 of 60. 000 to 011: 60 of 60. All 120 also pass the cart rule, so at half-size pushes even the cart's last-second speed at all-up is under the figure. The push axis on this rig, swing-up then 000 to 011: 60 and 60 at 0.025, 60 and 59 at 0.05 (the base), 53 and 36 at 0.075, 32 and 18 at 0.10.
+
+**Where stage 6 stands after run 12.** From the base rig of rulings 1 and 7, one seed of 60 rigs per point unless said:
+
+| axis | holds at | gives at | what fails |
+|---|---|---|---|
+| parts off the drawing | 20% (179 of 180; 011: 53) | not reached | nothing but a few holds at 011 |
+| fixed encoder offset | 0.5 degrees (180 of 180; 011: 58) | not reached | nothing |
+| joint friction | 3e-4 N m (180 of 180; 011: 55) | 5e-4 N m (161 of 180; 011: 38) | links outside the band in the hold |
+| push size | 0.05, the base (180 of 180; 011: 59) | 0.075 (swing-up 53; 011: 36) | links outside the band in the hold |
+| cart against links | 5 kg under 1.75 kg (011: 59) | 2 kg (011: 50), 1 kg (011: 19) | cart to the track end holding 011 |
+| a second seed | 418 of 420; 011: 54 | | |
+
+Not run: encoder resolution, delay, motor lag, push rate, the `lab` grade, one and two links, chains, all 56 transitions, and the learned-controller probe that waits for the GPU.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
