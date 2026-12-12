@@ -668,3 +668,162 @@ What it shows:
 **What it means, by the rule written before the run:** the holds fail, so the next probe is one change to the hand-over, written before it is run. The records point at the hold, not at the motions. Candidates, none tried: switch the hold on at a smaller swing (longer wait), a hold with a softer cart gain for the catch, or a controller that takes energy out of large swings so that the wait shrinks as well. One seed, three motions, `mid` only.
 
 **Probe 19 was stopped on 2026-12-10 at a transition boundary so the session could be handed over; it resumes by rerunning `out/run_id56_lab_2s_1000.sh`.** At that point 46 of 56 transitions were complete at 250 trials: 45 at 0.95 or above, 33 at 250 of 250, 000->011 at 240, 001->011 at 155 (fails directly, as predicted), and 11,219 of 11,250 direct trials (99.7%) not counting 001->011. Not a result yet.
+
+## Probe 22: the same method on a plant it was not fitted to
+
+Written 2026-12-12, before the run.
+
+**The doubt.** An outside review of 2026-12-12 put it as "the simulator is grading its own homework", and the README already lists it as a limit: every rig scored so far has exactly the form the fit assumes. The calibration record is produced by `npend.dynamics`, and the fit, the planner and the tracker all use `npend.dynamics`. A real rig has friction that sticks, a belt that stretches, play in the drive, links that bend, a motor whose force is not what was asked for, and encoders whose error depends on the angle. None of these has a term in the fitted model. So: does identify-then-plan still carry the base rig when the plant has them?
+
+**What was built** (`src/npend/validation/`, `scripts/score_validation.py`, `tests/test_validation_plant.py`). A second plant on MuJoCo 4.1 that shares no dynamics code with the rest: MuJoCo's rigid-body motion in joint-relative coordinates with its own RK4, and the drive (delay, jitter, lag, speed-dependent force limit), the encoders and the pushes written again in NumPy. The controller's side is unchanged and sees encoder readings only: the calibration's cart loop, `identify`, `replan`, and the tracker with the integral hold and the offsets read at rest. The effects it can add:
+
+| Group | What it is | Typical | Severe |
+|---|---|---|---|
+| stiction | joint and cart dry friction as a constraint that really sticks, larger at rest than moving (Stribeck, dying away over 0.05 rad/s and 0.01 m/s) | 1.5 times the Coulomb figure at rest | 2.5 times |
+| belt | the motor is a second mass (30% of the cart's), joined to the cart by a spring and damper (damping ratio 0.05); force acts on the motor and the cart's encoder is on the motor shaft | 35 Hz resonance | 15 Hz |
+| backlash | play in that coupling (on an 80 Hz coupling when there is no belt figure) | 0.1 mm | 0.5 mm |
+| flex | each link is two rigid halves on a stiff hinge at its middle (damping ratio 0.02); the encoder sees the inner half, the trial is judged on the line from joint to far end | 60 Hz | 25 Hz |
+| actuator | force constant off by a fixed factor per rig; force ripple with position (32 mm period); cogging force with no command; command quantized; small commands give nothing | 5%, 3%, 0.5% of the force limit, 12 bit, 0.5% | 15%, 8%, 1.5%, 10 bit, 1.5% |
+| encoder | each joint encoder's error varies once and twice per turn, random phase per joint (on top of the fixed offset and the 16 bit steps) | 0.10 and 0.05 degrees | 0.30 and 0.15 degrees |
+
+Every figure in the table is mine (Claude's), chosen as what a belt-driven rig of this size with ordinary parts might show; none is measured, and the split of a group into "typical" and "severe" is a judgement. The plant keeps the base rig's own limits as they are (delay, lag, 16 bit, pushes at 0.05, parts within 5%, joint friction drawn between half and twice 2e-4 N m).
+
+**Checked before this was written** (no effect level was scored). With no effects and no friction the MuJoCo plant and `npend.dynamics` agree to 1e-7 rad over one second of a forced swing of all three links, and to five decimals over two seconds of chaotic tumbling; so the equations of motion this project derived by hand are confirmed by a second engine. With friction they agree to 2e-4 (this plant holds the tanh friction term over a physics step). One rig was run through the whole script on the level with no effects, one transition (000 to 111, a success, hold error 3.7 degrees) to see that the script works. In open loop, at the typical sizes, the belt changes the links' motion by about 0.003 rad over a second, flex by 0.00006, all together by 0.04.
+
+**Setup.** The stage 6 base point: three links on `mid`, `params.BASE_RIG`, the 60 rigs of seed 21 (the same parameter draws), 2 s calibration, the four first-pass transitions (000 to 111, 101 to 111, 111 to 000, and 000 to 011 on its own). Pushes and jitter come from this plant's own random numbers, so trials are not the stage 6 trials rig for rig. Levels: `parity` (no effects), each group alone at its typical size, `all` (every group at typical), `severe` (every group at severe), and `all_nominal` (the `all` plant with no calibration: library motion, tracker for the drawing). `./dev python scripts/score_validation.py run --level NAME`, records in `out/validation/NAME/`.
+
+On the same rigs the repository's own plant scored 60, 60, 60 and 59 of 60 (stage 6, run 9).
+
+**Predictions.** "Pooled" is the three transitions that do not end at 011, of 180.
+
+| Level | Pooled | 000 to 011 | Why |
+|---|---|---|---|
+| parity | 177 or more | 54 to 60 | the same physics on another engine; only the push draws differ |
+| stiction | 171 or more | 50 to 59 | at rest the joints see 3e-4 N m, and stage 6 passed 3e-4 as plain Coulomb friction (180 and 55) |
+| belt | 162 or more, best guess 174 | 45 to 58 | the one I am least sure of: a 35 Hz resonance with little damping sits not far above where the feedback is still strong; I expect ringing, not collapse |
+| backlash | 174 or more | within 4 of parity | 0.1 mm of cart is 0.02 degrees of link |
+| flex | 174 or more | within 4 of parity | the links' own bending is tiny beside the 5 degree band |
+| actuator | 171 or more | 50 to 59 | a wrong force constant is the same as every mass being off by that factor, which the fit can absorb; the ripple is smaller than the pushes |
+| encoder | 165 or more | 40 to 56 | the offsets are read with the links hanging, and the once-per-turn error is different with a link up (up to 0.2 degrees on the first joint at 111, on the second at 011); the integral hold has to absorb it, and near its cap it may not |
+| all | 150 to 175, best guess 165 | 35 to 52 | the belt and the encoder error together; I do not expect the 95% bar to be shown |
+| severe | under 90 | under 20 | a 15 Hz belt alone should defeat the tracker |
+| all_nominal | under 120 | under 30 | as on the repository's plant, the plan for the drawing does not carry a drawn rig |
+
+I also expect the fit's leftover mismatch to rise on `belt`, `encoder` and `all` (median above 0.05 against about 0.02 on `parity`), and failures on `encoder` and `all` to be mostly the cart (track end, or the cart rule) and not the links' band.
+
+**What each outcome means.** `parity` under 174 or with 011 under 50: the two plants disagree and nothing else here can be read until that is found. `all` at 171 or more pooled: the method does not depend on the plant having the fitted form, at these sizes, and the next step is the same on all eight transitions and a second seed. `all` between 150 and 170: it survives with a visible cost, and the single-group levels say which effect to deal with first (a notch for the belt, an offset reading with links up, friction with a breakaway term in the fit). `all` under 150 while every single group passes: the effects compound and need to be studied in pairs. Any single group under 162: that effect at that size breaks the method as built, and what the controller would need is the next probe. `severe` is there to show where it breaks; if it passes, the sizes were too timid. Whatever comes out, this is still simulation with invented sizes: it can show that the method does not need its own model to be exact, and it cannot show that a built rig will work. One seed, four transitions, 60 rigs.
+
+**Result (2026-12-12). The method does not survive the typical plant, and one effect does nearly all of it: the belt. Five of ten predictions held; the central one was wrong.** Successes of 60 (`severe`: of 20), the same rigs in every row; in brackets the prediction.
+
+| Level | 000 to 111 | 101 to 111 | 111 to 000 | Pooled of 180 | 000 to 011 | Prediction |
+|---|---|---|---|---|---|---|
+| parity | 60 | 59 | 60 | 179 (177 or more) | 57 (54 to 60) | held |
+| flex | 60 | 59 | 60 | 179 (174 or more) | 56 (within 4 of parity) | held |
+| stiction | 58 | 59 | 60 | 177 (171 or more) | 53 (50 to 59) | held |
+| actuator | 60 | 48 | 60 | 168 (171 or more) | 41 (50 to 59) | wrong |
+| backlash | 60 | 45 | 60 | 165 (174 or more) | 26 (within 4 of parity) | wrong |
+| encoder | 59 | 44 | 60 | 163 (165 or more) | 37 (40 to 56) | wrong, narrowly |
+| belt | 0 | 0 | 36 | 36 (162 or more) | 12 (45 to 58) | wrong |
+| all | 0 | 0 | 43 | 43 (150 to 175) | 9 (35 to 52) | wrong |
+| all_nominal | 0 | 0 | 24 | 24 (under 120) | 1 (under 30) | held |
+| severe, 20 rigs | 0 | 0 | 0 | 0 of 60 (under 90 of 180) | 0 of 20 (under 20 of 60) | held |
+
+`severe` was cut to the first 20 rigs once `all` had failed (it could no longer say anything new), and the single levels were run before it; nothing else departs from the setup. The full table with the cart judged is `docs/reports/validation/results.md`. Of the two side predictions, the leftover mismatch of the fit did rise on `belt` (0.61) and `all` (1.6) against 0.012 on `parity`, but on `encoder` it is 0.045, just under the 0.05 I named, and it rose on `backlash` (0.59) and `actuator` (0.38), which I did not predict; the failures on `encoder` and `all` are the cart reaching a track end (34 of 40 and 186 of 188), as predicted.
+
+What it shows:
+
+- **The two plants agree.** `parity` scores 179 and 57 where the repository's own plant scored 180 and 59 on the same rigs, with other push draws. Together with the open-loop check, the results of stages 1 to 6 are not an artefact of the simulator's own integration or of the hand-derived equations.
+- **The belt breaks the method as built.** With a 35 Hz drive resonance and the cart's position read at the motor, no rig completes a motion that ends with links up, and 24 of 60 fail even the swing-down, part-way through the motion while the links are still high. The fits are not what fails: masses are within 2% and lengths as on `parity`. The cart leaves the track within 0.0 to 0.7 s of the motion's end on the swing-up, which is where the feedback gains are highest. My reading, not yet tested: the feedback loop drives the resonance. The prediction's "ringing, not collapse" was wrong.
+- **Stiction and link flex cost nothing visible at these sizes.** 177 and 179 pooled. The two things the README names first as missing are not the ones that hurt.
+- **Three effects I expected to be harmless or mild each cost 12 to 16 of 60 on 101 to 111 and 16 to 31 on 000 to 011**, while leaving the swing-up and the swing-down whole: encoder error that varies with angle, the actuator group, and backlash on its 80 Hz coupling. Nearly all of these failures (106 of 120) are the cart running off the track around the end of the motion, from 0.6 s before it to 1.2 s after; the rest are links outside the band. 000 to 011 was already the marginal hold; 101 to 111 was not known to be fragile (60 of 60 in stage 6).
+- **Calibration still helps on the bad plant**, 43 against 24 pooled, but it is no longer the difference between failing and passing.
+- **`all` is about what `belt` is.** The other effects add little once the belt is there.
+
+**What it means, by the rule written before the run:** `belt` is under 162, so that effect at that size breaks the method as built, and what the controller needs is the next probe; `encoder` (163), `backlash` (165) and `actuator` (168) are above the line but below the 95% bar, and all three lose it on the same two transitions. The claim the project can make changes: identify-then-plan as built passes on rigs whose drive is rigid, and the outside review's main criticism was right in substance. What is not shown: that the sizes are right (they are mine), or that a real belt at 35 Hz behaves like a spring between two masses. Probe 23 asks how stiff the drive must be and which actuator error matters. One seed, four transitions, 60 rigs.
+
+## Probe 23: how stiff the drive has to be, and which actuator error does the damage
+
+Written 2026-12-12, before its runs, while probe 22's last levels (`backlash`, `flex`, `severe`) were still running. What was known when this was written: probe 22's `parity`, `all`, `all_nominal`, `belt`, `encoder`, `stiction` and `actuator` in full, and the first 20 rigs of `backlash` (swing-up 20 of 20, 101 to 111 13, 000 to 011 9). Probe 22's own result is written under it once those levels finish.
+
+**The doubt.** Probe 22 found two things its predictions missed. A 35 Hz belt alone takes the swing-up from 60 of 60 to 0 of 60, the cart leaving the track within a few tenths of a second of the motion's end, with fits whose mass errors are about 1%. And the `actuator` group costs 12 of 60 on 101 to 111 and 16 on 000 to 011 without touching the swing-up, and the failures do not follow the force-constant error. Two questions follow, and neither can be read from probe 22: how stiff must the drive be before the controller as built works, and which of the actuator's five errors is the one that matters. A third comes with them: `backlash` puts its 0.1 mm of play on an 80 Hz coupling with the motor as a second mass, so its losses may be the coupling's and not the play's.
+
+**Setup.** As probe 22, the first 30 rigs of the 60, with `--set` changing one figure of a level:
+
+- Drive stiffness: `belt` with the resonance at 50, 80, 120 and 200 Hz (points `belt_50` and so on), transitions 000 to 111, 101 to 111 and 000 to 011. `belt_80` is also `backlash` without the play.
+- Actuator: `parity` plus one part of the actuator group at its typical size, transitions 101 to 111 and 000 to 011: the force-constant error alone (`act_gain`, 5%), the ripple alone (`act_ripple`, 3%), the cogging force alone (`act_cogging`, 0.5% of the force limit, about 1 N), and the deadband with the 12 bit command (`act_deadband`, 0.5%).
+
+On those 30 rigs `parity` scored 30, 29 and 29 on the three transitions (read from its records; the first commit of this probe said 28 for the last, a slip).
+
+**Predictions.**
+
+| Point | 000 to 111 | 101 to 111 | 000 to 011 |
+|---|---|---|---|
+| belt_50 | under 10 | under 10 | under 10 |
+| belt_80 | 28 or more | 16 to 24 | 10 to 18 |
+| belt_120 | 28 or more | 22 to 28 | 18 to 26 |
+| belt_200 | 29 or more | 27 or more | 25 or more |
+| act_gain | | 27 or more | 25 or more |
+| act_ripple | | 23 to 29 | 20 to 27 |
+| act_cogging | | 24 or fewer | 22 or fewer |
+| act_deadband | | 27 or more | 25 or more |
+
+Reasoning. The belt failures come as the motion hands over to the hold with links up, where the feedback is strongest, and the fits are good; so I read them as the loop driving the resonance, and expect a threshold in frequency: the swing-up back by 80 Hz (the first `backlash` rigs say so), the two fragile transitions only by 200 Hz. `belt_80` should score what `backlash` scores, which would clear the play itself. Of the actuator's parts I suspect the cogging force: a force of about 1 N that changes sign every 16 mm of travel, beside 2.5 N of cart friction, acts on the cart exactly while the hold is making small corrections, and it also spoils the fit (the leftover mismatch on `actuator` is 0.1 to 0.9 against 0.012 on `parity`). The force-constant error should be harmless because the fit can absorb it, and the deadband of 1 N is below the cart's friction. I am not confident in the split between ripple and cogging.
+
+**What each outcome means.** A clear threshold in the belt rows gives the first hardware requirement that comes from the validation plant: the drive's resonance has to be above it for this controller, or the controller needs the resonance in its model (the fit could carry a motor mass and a belt stiffness) or a filter at it. If even 200 Hz does not restore the fragile transitions, the second mass itself, and not its frequency, is what hurts, and the motor's share of the mass is the next thing to vary. If `belt_80` scores well above `backlash`, the play matters after all. In the actuator rows, the part that loses the most is the one to put into the fitted model or to specify the motor by; if no single part loses more than 3 of 30, they act together and the group has to be studied in pairs. 30 rigs per point, one seed: a difference of 3 or 4 between two rows is not a finding.
+
+**Result (2026-12-12). The drive has to resonate above about 100 Hz for the controller as built; of the actuator's errors, cogging and ripple share the loss and neither is the one.** Successes of 30, the same 30 rigs in every row; `parity` scores 30, 29 and 29 on them and probe 22's full levels are given for the same 30.
+
+| Point | 000 to 111 | 101 to 111 | 000 to 011 | Prediction |
+|---|---|---|---|---|
+| belt at 35 Hz (probe 22) | 0 | 0 | 6 | |
+| belt_50 | 0 | 0 | 18 | under 10 each: held on two, wrong on 000 to 011 |
+| belt_80 | 27 | 15 | 20 | 28 or more, 16 to 24, 10 to 18: each missed by 1 or 2 |
+| belt_120 | 29 | 29 | 29 | swing-up held; the other two predicted lower (22 to 28, 18 to 26) |
+| belt_200 | 29 | 29 | 28 | held |
+| backlash, on its 80 Hz coupling (probe 22) | 30 | 22 | 15 | |
+| actuator, all five parts (probe 22) | 30 | 22 | 18 | |
+| act_gain | | 29 | 29 | held |
+| act_deadband | | 29 | 29 | held |
+| act_ripple | | 28 | 24 | held |
+| act_cogging | | 27 | 25 | wrong (24 or fewer, 22 or fewer) |
+
+What it shows:
+
+- **There is a threshold, between 80 and 120 Hz.** At 120 and 200 Hz the plant with a second mass on a spring scores what the rigid plant scores, and the fit's leftover mismatch is back to 0.012 to 0.015. At 80 Hz the swing-up mostly works and the two fragile transitions lose a third to a half; at 50 Hz and below no motion ending at 111 succeeds. The fragile transitions come back sooner than I predicted (by 120 Hz, not 200).
+- **The second mass alone does no harm**, since a stiff belt restores everything with the same 30% of the cart's mass on the motor side.
+- **How the 50 Hz failures look is different from 35 Hz.** At 50 Hz every swing-up ends with the cart on the track and the links outside the band (30 of 30), an oscillation in the hold that does not run away; at 35 Hz the cart leaves the track. And 000 to 011 does better at 50 Hz (18) than at 35 (6) or than the swing-up at 80 would suggest. I have no explanation for the second.
+- **The play itself is not shown to matter.** `belt_80` (27, 15, 20) and `backlash` (30, 22, 15) differ by 3, 7 and 5 in both directions; by the rule written before the run that is not a finding. The losses on `backlash` are the 80 Hz coupling's.
+- **The force-constant error and the deadband are harmless**, as predicted: the fit absorbs a 5% force error into the masses. Cogging loses 2 and 4, ripple 1 and 5, and together with the other parts the group loses 7 and 11: they add up, and my guess that cogging was the one was wrong. Both also raise the fit's leftover mismatch (0.15 and 0.11 against 0.012).
+- **Everything that hurts also spoils the fit, and everything harmless leaves it alone.** Leftover mismatch 0.01 for the levels that pass (stiction, flex, force constant, deadband, belt at 120 Hz and above), 0.05 to 0.6 for those that lose trials. That does not say which way the cause runs: a plant the model cannot follow gives both a poor fit and a tracker whose predictions are off.
+
+**What it means, by the rule written before the run:** there is a clear threshold, so the validation plant gives its first hardware requirement: with this controller the drive's first resonance has to be above roughly 100 Hz (between 80 and 120; not located more finely), or the controller has to know about the resonance. For scale, and as my estimate only: a 5 kg cart with 1.75 kg of links on a belt needs a stiffness of a few hundred kN/m to put that resonance at 100 Hz, which is a short, wide, well-tensioned belt or a screw or linear motor, not a long thin one. In the actuator group no single part loses more than 5 of 30; ripple and cogging are both position-dependent forces the model lacks, and they are the two to specify a motor by. Open: whether the belt failures come from the feedback loop driving the resonance or from the tracker's model being wrong about the plant (probe 24). 30 rigs per point, one seed.
+
+## Probe 24: is it the fit or the loop?
+
+Written 2026-12-12, before the run.
+
+**The doubt.** Probes 22 and 23 leave two readings of every loss on the validation plant. One: the effect corrupts the calibration record, the fitted constants are a little wrong, and the plan and tracker built on them fail. The other: the constants are fine and the plant simply does not behave as any set of rigid-body constants says, so the tracker's predictions are off and its feedback drives what it does not model. They call for different work (a sturdier fit, or a controller that knows about the effect), and probe 23's last observation cannot tell them apart.
+
+**Setup.** `scripts/score_validation.py run --oracle`: no calibration; the planner and the tracker are given each rig's true masses, lengths, centres of mass, inertias and friction figures and its true fixed encoder offsets. Not something a rig can do. Three points on the first 30 rigs: `belt` at 35 Hz (000 to 111 and 101 to 111), `belt` at 80 Hz (the same two), and `encoder` (101 to 111 and 000 to 011). With the fit, those scored 0 and 0; 27 and 15; 19 and 19.
+
+**Prediction.** The true constants change little: belt at 35 Hz 3 or fewer on both; belt at 80 Hz 24 to 30 and 10 to 20; encoder 14 to 24 on both. The reasoning: the fitted masses and lengths were already within 1 to 4%, and what the tracker lacks is the belt and the angle-dependent error themselves, which no rigid-body constant contains.
+
+**What each outcome means.** If the oracle scores within 5 of the fit: the loss is the plant's form, and the next step is in the controller (the resonance in the model or a filter at it; the encoder error mapped during calibration). If the oracle scores 25 or more where the fit lost: the fit is the weak step and a calibration that is harder to corrupt is the next thing to try. In between: both. 30 rigs, one seed.
+
+**Result (2026-12-12). Both, and the split is clean; the prediction was wrong on three of six cells.** Successes of 30, the same rigs.
+
+| Point | Transition | With the fit | True constants given | Prediction |
+|---|---|---|---|---|
+| belt at 35 Hz | 000 to 111 | 0 | 0 | held (3 or fewer) |
+| belt at 35 Hz | 101 to 111 | 0 | 0 | held |
+| belt at 80 Hz | 000 to 111 | 27 | 29 | held (24 to 30) |
+| belt at 80 Hz | 101 to 111 | 15 | 29 | wrong (10 to 20) |
+| encoder | 101 to 111 | 19 | 29 | wrong (14 to 24) |
+| encoder | 000 to 011 | 19 | 18 | held |
+
+- **At 35 Hz the loss is the plant's form.** Perfect knowledge of every rigid-body constant changes nothing: 0 of 60. The controller has to know about the resonance, or the drive has to be stiffer.
+- **At 80 Hz the loss is the fit.** With the true constants the same plant scores 58 of 60, as the rigid plant does. So the controller itself tolerates an 80 Hz drive, and what fails there is the 2 s calibration: the belt's motion in the record pulls the fitted constants off (masses and lengths by 3% against 1 to 2% on the rigid plant, the joints' friction figures by a factor of about two; leftover mismatch 0.35), and 101 to 111 does not forgive that.
+- **The encoder error splits by transition.** On 101 to 111 it is the fit (29 with the true constants against 19): the angle-dependent error corrupts the calibration record, in which the joints turn through large angles. On 000 to 011 it is the plant's form (18 against 19): the offsets are read with the links hanging, the second joint is folded at 011, and its reading is wrong there by up to 0.2 degrees whatever constants the tracker has.
+- **101 to 111 is the transition that is sensitive to the fit.** It scored 60 of 60 in stage 6 on fits from clean records and loses a third to a half as soon as the record is slightly corrupted, by any of belt, ripple, cogging or encoder error. That was not known.
+
+**What it means, by the rule written before the run:** in between, so both. Three separate pieces of work follow, none started: a calibration whose fit is harder to corrupt (a longer or slower run, a fit that leaves out the band where the drive resonates, friction figures held nearer their priors), which by this result would move the drive requirement from about 100 Hz down towards 50 to 80 Hz and recover 101 to 111 under encoder error; the belt in the model or a filter at its resonance, for drives below that; and reading the encoder offsets with links up as well as hanging, for holds at folded configurations. The true-constants runs are not something a rig can do. 30 rigs per point, one seed.
