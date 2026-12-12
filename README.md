@@ -2,7 +2,7 @@
 
 A simulation study of one question: can a controller move a pendulum of one to three links on a cart between any two of its equilibria (each link up or down), using only the cart's motion, on hardware you could actually build? And what hardware does that take?
 
-Everything here is simulation. Nothing has been built or measured on hardware. Last updated 2026-12-10.
+Everything here is simulation. Nothing has been built or measured on hardware. Last updated 2026-12-12.
 
 ## The short version
 
@@ -50,10 +50,23 @@ The plan, each prediction as written before its run, and every result are in [do
 ## Read the numbers with their limits
 
 - A trial succeeds when the links end within 5 degrees of the target and stay there for 10 s without the cart reaching a track end. Stage 6 also records a stricter rule, with the cart at rest near the centre at the end. Figures from before stage 6 use the first rule only.
-- The simulated rigs have exactly the form the fitting assumes. There is no stiction, link flex, belt stretch or backlash, and encoder error that varies with angle is not modelled.
+- The simulated rigs in every figure above have exactly the form the fitting assumes. On a second, independent simulator with effects the fit has no terms for, the method as built does not hold up: see the next section.
 - The 2 second calibration throws the links right around. On the first rig a real machine would then wait about two minutes for them to settle before it could move; scored trials start from rest.
 - Most results rest on 60 rigs per transition and one or two seeds.
 - Another group has run a learned controller on a real triple pendulum (Koo et al., Electronics, 2026) by measuring the machine first and training on the measured model. That recipe has not been tried here; it is written up as a probe.
+
+## The validation plant: what happens when the rig is not the model
+
+An outside review (2026-12-12) pointed out that the fit, the planner, the tracker and the plant they were scored on all share one set of equations. `src/npend/validation/` is a second plant on MuJoCo that shares no dynamics code with them. The controller is unchanged and sees encoder readings only. Probes 22 to 24 in [docs/reports/method-search/probes.md](docs/reports/method-search/probes.md) have the predictions and results; the table is [docs/reports/validation/results.md](docs/reports/validation/results.md).
+
+- **With no extra effects the two simulators agree.** Open-loop motion matches to 1e-7 rad, and the base rig scores 179 of 180 on three transitions and 57 of 60 on 000 to 011 (180 and 59 on the repository's own plant).
+- **With six kinds of unmodelled effect at sizes guessed for an ordinary belt-driven rig, it scores 43 of 180 and 9 of 60.** No swing-up succeeds.
+- **Belt stretch is the cause.** A drive that resonates at 35 Hz, with the cart's position read at the motor, gives 36 of 180 by itself. At 80 Hz the swing-up mostly works and two other transitions lose a third to a half; at 120 Hz and above everything is back. So this controller needs a drive whose first resonance is above roughly 100 Hz, or it needs to know about the resonance.
+- **Stiction and link flex cost nothing visible** (177 and 179 of 180).
+- **Part of the loss is the calibration, not the controller.** Given each rig's true constants, the controller handles the 80 Hz drive (58 of 60) and still fails completely at 35 Hz. The 2 second fit is thrown off by effects it cannot represent, and 101 to 111 is the transition that does not forgive it.
+- **Encoder error that varies with angle, motor cogging and force ripple each cost trials** on 101 to 111 and 000 to 011 (163 to 168 of 180 pooled, 37 to 41 of 60 on 000 to 011) and leave the swing-up whole.
+
+Every effect size is an estimate, not a measurement, and this is still simulation: it shows that the method as built depends on a stiff drive, not what a built rig will do.
 
 ## Setup
 

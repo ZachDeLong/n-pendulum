@@ -19,6 +19,9 @@ Written by `scripts/score_validation.py report` from the trial records under `ou
 | belt_80 | 27 of 30 (25) | 15 of 30 (15) |  | 20 of 30 (10) | 42 of 60, 70.0% (57.5 to 80.1) |
 | encoder | 59 of 60 (58) | 44 of 60 (43) | 60 of 60 (60) | 37 of 60 (37) | 163 of 180, 90.6% (85.4 to 94.0) |
 | flex | 60 of 60 (57) | 59 of 60 (56) | 60 of 60 (60) | 56 of 60 (56) | 179 of 180, 99.4% (96.9 to 99.9) |
+| oracle_belt_35 | 0 of 30 (0) | 0 of 30 (0) |  |  | 0 of 60, 0.0% (-0.0 to 6.0) |
+| oracle_belt_80 | 29 of 30 (27) | 29 of 30 (28) |  |  | 58 of 60, 96.7% (88.6 to 99.1) |
+| oracle_encoder |  | 29 of 30 (28) |  | 18 of 30 (18) | 29 of 30, 96.7% (83.3 to 99.4) |
 | parity | 60 of 60 (57) | 59 of 60 (56) | 60 of 60 (60) | 57 of 60 (57) | 179 of 180, 99.4% (96.9 to 99.9) |
 | severe | 0 of 20 (0) | 0 of 20 (0) | 0 of 20 (0) | 0 of 20 (0) | 0 of 60, 0.0% (-0.0 to 6.0) |
 | stiction | 58 of 60 (53) | 59 of 60 (55) | 60 of 60 (60) | 53 of 60 (53) | 177 of 180, 98.3% (95.2 to 99.4) |
@@ -42,6 +45,9 @@ Written by `scripts/score_validation.py report` from the trial records under `ou
 | belt_80 | 90 | 0 | 0 | 24 | 4 | 12 | 2.40 | 5.8 | 0.382 |
 | encoder | 240 | 0 | 0 | 34 | 6 | 2 | 1.84 | 6.0 | 0.045 |
 | flex | 240 | 0 | 1 | 0 | 4 | 6 | 1.95 | 3.2 | 0.009 |
+| oracle_belt_35 | 60 | 0 | 0 | 60 | 0 | 0 |  |  |  |
+| oracle_belt_80 | 60 | 0 | 0 | 0 | 2 | 3 | 2.15 | 4.1 |  |
+| oracle_encoder | 60 | 0 | 1 | 9 | 3 | 1 | 2.80 | 16.7 |  |
 | parity | 240 | 0 | 0 | 0 | 4 | 6 | 2.05 | 3.1 | 0.012 |
 | severe | 80 | 0 | 3 | 77 | 0 | 0 |  |  | 12.980 |
 | stiction | 240 | 0 | 1 | 0 | 9 | 9 | 2.32 | 3.5 | 0.012 |

@@ -809,3 +809,21 @@ Written 2026-12-12, before the run.
 **Prediction.** The true constants change little: belt at 35 Hz 3 or fewer on both; belt at 80 Hz 24 to 30 and 10 to 20; encoder 14 to 24 on both. The reasoning: the fitted masses and lengths were already within 1 to 4%, and what the tracker lacks is the belt and the angle-dependent error themselves, which no rigid-body constant contains.
 
 **What each outcome means.** If the oracle scores within 5 of the fit: the loss is the plant's form, and the next step is in the controller (the resonance in the model or a filter at it; the encoder error mapped during calibration). If the oracle scores 25 or more where the fit lost: the fit is the weak step and a calibration that is harder to corrupt is the next thing to try. In between: both. 30 rigs, one seed.
+
+**Result (2026-12-12). Both, and the split is clean; the prediction was wrong on three of six cells.** Successes of 30, the same rigs.
+
+| Point | Transition | With the fit | True constants given | Prediction |
+|---|---|---|---|---|
+| belt at 35 Hz | 000 to 111 | 0 | 0 | held (3 or fewer) |
+| belt at 35 Hz | 101 to 111 | 0 | 0 | held |
+| belt at 80 Hz | 000 to 111 | 27 | 29 | held (24 to 30) |
+| belt at 80 Hz | 101 to 111 | 15 | 29 | wrong (10 to 20) |
+| encoder | 101 to 111 | 19 | 29 | wrong (14 to 24) |
+| encoder | 000 to 011 | 19 | 18 | held |
+
+- **At 35 Hz the loss is the plant's form.** Perfect knowledge of every rigid-body constant changes nothing: 0 of 60. The controller has to know about the resonance, or the drive has to be stiffer.
+- **At 80 Hz the loss is the fit.** With the true constants the same plant scores 58 of 60, as the rigid plant does. So the controller itself tolerates an 80 Hz drive, and what fails there is the 2 s calibration: the belt's motion in the record pulls the fitted constants off (mostly the friction figures; leftover mismatch 0.35), and 101 to 111 does not forgive that.
+- **The encoder error splits by transition.** On 101 to 111 it is the fit (29 with the true constants against 19): the angle-dependent error corrupts the calibration record, in which the joints turn through large angles. On 000 to 011 it is the plant's form (18 against 19): the offsets are read with the links hanging, the second joint is folded at 011, and its reading is wrong there by up to 0.2 degrees whatever constants the tracker has.
+- **101 to 111 is the transition that is sensitive to the fit.** It scored 60 of 60 in stage 6 on fits from clean records and loses a third to a half as soon as the record is slightly corrupted, by any of belt, ripple, cogging or encoder error. That was not known.
+
+**What it means, by the rule written before the run:** in between, so both. Three separate pieces of work follow, none started: a calibration whose fit is harder to corrupt (a longer or slower run, a fit that leaves out the band where the drive resonates, friction figures held nearer their priors), which by this result would move the drive requirement from about 100 Hz down towards 50 to 80 Hz and recover 101 to 111 under encoder error; the belt in the model or a filter at its resonance, for drives below that; and reading the encoder offsets with links up as well as hanging, for holds at folded configurations. The true-constants runs are not something a rig can do. 30 rigs per point, one seed.
