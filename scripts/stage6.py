@@ -167,6 +167,7 @@ def report(args):
              "not independent, and the trials are divided by the design effect (deff) of the rigs as clusters. "
              "The last column is the same with the cart judged.", ""]
     points = sorted(d for d in glob.glob(os.path.join(ROOT, "*")) if os.path.isdir(d))
+    points = [d for d in points if all(rs[0]["n"] == 3 for rs in _point(d).values() if rs)]   # three links only here
     tids = [t for t in TRANSITIONS]
     head = ["point", "set"] + [t.replace("_", " to ") for t in tids] + ["pooled", "pooled, cart judged"]
     lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]

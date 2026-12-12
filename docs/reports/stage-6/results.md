@@ -7,6 +7,9 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | base | none | 60 of 60 (57) | 60 of 60 (57) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 59 of 60 (59) | 60 of 60 (60) | 59 of 60 (59) | 419 of 420, 99.8% (98.7 to 100.0; deff 1.00) | 413 of 420, 98.3% (95.7 to 99.4) |
 | base_lasttick | cart speed judged at the last tick | 60 of 60 (45) | 60 of 60 (49) | 60 of 60 (60) | 60 of 60 (59) | 60 of 60 (60) | 59 of 60 (59) | 60 of 60 (60) | 59 of 60 (58) | 419 of 420, 99.8% (98.7 to 100.0; deff 1.00) | 392 of 420, 93.3% (90.0 to 95.6) |
 | base_seed22 | none | 60 of 60 (58) | 58 of 60 (55) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 54 of 60 (54) | 418 of 420, 99.5% (98.3 to 99.9; deff 1.00) | 413 of 420, 98.3% (96.0 to 99.3) |
+| bits_12 | enc_bits=12 | 58 of 60 (42) | 19 of 60 (10) | 54 of 60 (54) |  |  |  |  | 13 of 60 (11) | 131 of 180, 72.8% (65.9 to 78.8; deff 1.00) | 106 of 180, 58.9% (51.6 to 65.8) |
+| bits_14 | enc_bits=14 | 60 of 60 (58) | 48 of 60 (47) | 60 of 60 (60) |  |  |  |  | 45 of 60 (44) | 168 of 180, 93.3% (88.7 to 96.1; deff 1.00) | 165 of 180, 91.7% (86.3 to 95.0) |
+| bits_15 | enc_bits=15 | 60 of 60 (57) | 59 of 60 (57) | 60 of 60 (60) |  |  |  |  | 56 of 60 (56) | 179 of 180, 99.4% (96.9 to 99.9; deff 1.01) | 174 of 180, 96.7% (91.4 to 98.8) |
 | cart1 | cart 1 times the grade's, cart speed judged at the last tick | 60 of 60 (52) | 60 of 60 (52) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (59) | 60 of 60 (60) | 60 of 60 (60) | 19 of 60 (18) | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 403 of 420, 96.0% (92.8 to 97.8) |
 | cart1_f202 | f_max=202.5, cart 1 times the grade's | 60 of 60 (59) |  |  |  |  |  |  | 13 of 60 (13) | 60 of 60, 100.0% (94.0 to 100.0; deff 1.00) | 59 of 60, 98.3% (91.0 to 99.7) |
 | cart1_plain_hold | cart 1 times the grade's, cart speed judged at the last tick, plain hold | 60 of 60 (21) |  | 60 of 60 (60) |  |  |  |  | 17 of 60 (7) | 120 of 120, 100.0% (96.9 to 100.0; deff 1.00) | 81 of 120, 67.5% (58.7 to 75.2) |
@@ -14,10 +17,15 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | cm1_cd5_kept | cart 1 times the grade's, cart friction and force of one 5 times the grade's, unverified replans tracked | 60 of 60 (57) |  |  |  |  |  |  | 58 of 60 (58) | 60 of 60, 100.0% (94.0 to 100.0; deff 1.00) | 57 of 60, 95.0% (86.2 to 98.3) |
 | cm2_cd5 | cart 2 times the grade's, cart friction and force of one 5 times the grade's | 47 of 60 (46) |  |  |  |  |  |  | 30 of 60 (30) | 47 of 60, 78.3% (66.3 to 86.9; deff 1.02) | 46 of 60, 76.7% (64.5 to 85.6) |
 | cm5_cd1 | cart friction and force of one 1 times the grade's | 60 of 60 (56) |  |  |  |  |  |  | 56 of 60 (56) | 60 of 60, 100.0% (94.0 to 100.0; deff 1.00) | 56 of 60, 93.3% (84.0 to 97.4) |
+| delay_15ms | delay_s=0.015 | 60 of 60 (55) | 60 of 60 (55) | 60 of 60 (60) |  |  |  |  | 53 of 60 (53) | 180 of 180, 100.0% (97.9 to 100.0; deff 1.00) | 170 of 180, 94.4% (88.7 to 97.4) |
+| delay_6ms | delay_s=0.006 | 60 of 60 (57) | 60 of 60 (56) | 60 of 60 (60) |  |  |  |  | 58 of 60 (58) | 180 of 180, 100.0% (97.9 to 100.0; deff 1.00) | 173 of 180, 96.1% (90.2 to 98.5) |
+| delay_8ms | delay_s=0.008 | 60 of 60 (55) | 60 of 60 (55) | 60 of 60 (60) |  |  |  |  | 56 of 60 (56) | 180 of 180, 100.0% (97.9 to 100.0; deff 1.00) | 170 of 180, 94.4% (88.2 to 97.5) |
 | jf_0.3 | joint friction 0.3, link weight 10 | 60 of 60 (49) | 60 of 60 (46) | 60 of 60 (60) |  |  |  |  | 55 of 60 (55) | 180 of 180, 100.0% (97.9 to 100.0; deff 1.00) | 155 of 180, 86.1% (78.2 to 91.5) |
 | jf_0.5 | joint friction 0.5, link weight 10, cart 1 times the grade's, cart speed judged at the last tick | 52 of 60 (31) | 52 of 60 (27) | 60 of 60 (60) |  |  |  |  |  | 164 of 180, 91.1% (85.0 to 94.9; deff 1.38) | 118 of 180, 65.6% (58.2 to 72.3) |
 | jf_0.5_cm5 | joint friction 0.5, link weight 10, cart speed judged at the last tick | 51 of 60 (26) | 50 of 60 (28) | 60 of 60 (60) |  |  |  |  | 38 of 60 (38) | 161 of 180, 89.4% (83.0 to 93.6; deff 1.38) | 114 of 180, 63.3% (56.1 to 70.0) |
 | jf_1 | joint friction 1, link weight 10, cart 1 times the grade's, cart speed judged at the last tick | 14 of 60 (4) | 20 of 60 (10) | 60 of 60 (60) |  |  |  |  |  | 94 of 180, 52.2% (45.0 to 59.4; deff 1.00) | 74 of 180, 41.1% (34.2 to 48.4) |
+| lag_10ms | motor_lag_s=0.01 | 60 of 60 (55) | 60 of 60 (54) | 60 of 60 (60) |  |  |  |  | 58 of 60 (58) | 180 of 180, 100.0% (97.9 to 100.0; deff 1.00) | 169 of 180, 93.9% (87.2 to 97.2) |
+| lag_30ms | motor_lag_s=0.03 | 60 of 60 (52) | 60 of 60 (49) | 60 of 60 (60) |  |  |  |  | 49 of 60 (49) | 180 of 180, 100.0% (97.9 to 100.0; deff 1.00) | 161 of 180, 89.4% (82.7 to 93.8) |
 | light | joint friction 0.02, link weight 1, cart 1 times the grade's, cart speed judged at the last tick |  |  |  |  |  |  |  | 58 of 60 (57) |  |  |
 | lm_2 | joint friction 0.04, link weight 2, cart 1 times the grade's, cart speed judged at the last tick | 60 of 60 (47) |  |  |  |  |  |  | 58 of 60 (57) | 60 of 60, 100.0% (94.0 to 100.0; deff 1.00) | 47 of 60, 78.3% (66.3 to 86.9) |
 | lm_5 | joint friction 0.1, link weight 5, cart 1 times the grade's, cart speed judged at the last tick | 59 of 60 (49) |  |  |  |  |  |  | 50 of 60 (49) | 59 of 60, 98.3% (91.0 to 99.7; deff 1.02) | 49 of 60, 81.7% (70.0 to 89.5) |
@@ -45,6 +53,9 @@ The same columns over several points (for a second seed: other rigs), rigs as cl
 | base | 3360 | 0 | 2 | 29 | 7 | 23 | 0.7 | 21 |
 | base_lasttick | 480 | 0 | 1 | 0 | 1 | 28 | 1.0 | 12 |
 | base_seed22 | 480 | 0 | 0 | 2 | 6 | 5 | 1.1 | 12 |
+| bits_12 | 240 | 0 | 1 | 93 | 2 | 27 | 0.8 | 39 |
+| bits_14 | 240 | 0 | 0 | 26 | 1 | 4 | 0.8 | 32 |
+| bits_15 | 240 | 0 | 0 | 4 | 1 | 5 | 0.7 | 13 |
 | cart1 | 480 | 0 | 0 | 40 | 1 | 18 | 0.5 | 14 |
 | cart1_f202 | 120 | 0 | 0 | 45 | 2 | 1 | 0.8 | 8 |
 | cart1_plain_hold | 180 | 0 | 0 | 43 | 0 | 49 | 4.3 | 39 |
@@ -52,10 +63,15 @@ The same columns over several points (for a second seed: other rigs), rigs as cl
 | cm1_cd5_kept | 120 | 0 | 0 | 0 | 2 | 3 | 0.9 | 6 |
 | cm2_cd5 | 120 | 0 | 30 | 11 | 2 | 1 | 1.0 | 7 |
 | cm5_cd1 | 120 | 0 | 0 | 1 | 3 | 4 | 1.6 | 13 |
+| delay_15ms | 240 | 0 | 0 | 0 | 7 | 10 | 0.8 | 11 |
+| delay_6ms | 240 | 0 | 0 | 0 | 2 | 7 | 0.7 | 10 |
+| delay_8ms | 240 | 0 | 0 | 1 | 3 | 10 | 0.7 | 21 |
 | jf_0.3 | 240 | 0 | 1 | 0 | 4 | 25 | 0.8 | 11 |
 | jf_0.5 | 180 | 0 | 0 | 1 | 15 | 46 | 0.5 | 11 |
 | jf_0.5_cm5 | 240 | 0 | 0 | 0 | 41 | 47 | 0.8 | 15 |
 | jf_1 | 180 | 0 | 0 | 23 | 63 | 20 | 0.2 | 12 |
+| lag_10ms | 240 | 0 | 0 | 0 | 2 | 11 | 0.8 | 12 |
+| lag_30ms | 240 | 0 | 0 | 0 | 11 | 19 | 1.2 | 18 |
 | light | 60 | 0 | 0 | 1 | 1 | 1 | 1.5 | 10 |
 | lm_2 | 120 | 0 | 1 | 0 | 1 | 14 | 1.1 | 9 |
 | lm_5 | 120 | 0 | 0 | 10 | 1 | 11 | 1.0 | 9 |
