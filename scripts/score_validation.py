@@ -15,7 +15,7 @@ plant's own random numbers, so a trial is not the same run as the stage 6 trial 
 
 One JSON line per rig and transition is appended to out/validation/<level>/<start>_<target>.jsonl; what is
 already there is skipped, so an interrupted run is continued by the same command.  --rigs-first N runs only the
-first N rigs.  --set NAME=VALUE changes a field of the level's effects (with its own --point).  `report` writes one table of every level found.
+first N rigs.  --set NAME=VALUE changes a field of the level's effects (with its own --point).  --oracle skips the calibration and gives the planner and tracker the rig's true rigid-body constants.  `report` writes one table of every level found.
 """
 
 import os
@@ -78,7 +78,7 @@ def _task(job):
         keys = jax.random.split(jax.random.key(spec["seed"]), spec["rigs"])
         p_i, hw_i = trial_params("full", keys[i], p, hw, frac)
         line = dict(rig=i, level=spec["level"], effects=effects_dict(eff), seed=spec["seed"], rigs=spec["rigs"],
-                    identify=spec["identify"], nominal_plan=spec["nominal"], overrides=spec.get("overrides", {}))
+                    identify=spec["identify"], nominal_plan=spec["nominal"], oracle=bool(spec.get("oracle")), overrides=spec.get("overrides", {}))
 
         def plant(stream):
             return Plant(cfg, p, p_i, hw_i, eff, np.random.default_rng([spec["seed"], i, 0]),
@@ -87,6 +87,8 @@ def _task(job):
         records = []
         if spec["nominal"]:
             p_d, offsets, extra = p, None, {}
+        elif spec.get("oracle"):
+            p_d, offsets, extra = p_i, np.asarray(hw_i.enc_offset), {}
         else:
             rec = calibration_run(plant(0), cfg, p, hw_i, spec["identify"])
             if rec.failed:
@@ -151,7 +153,7 @@ def run(args):
     if overrides and not args.point:
         raise SystemExit("a run with --set needs its own --point")
     spec = dict(level=args.level, seed=args.seed, rigs=args.rigs, identify=args.identify, nominal=args.nominal,
-                overrides=overrides)
+                oracle=args.oracle, overrides=overrides)
     jobs = [(0, spec, j[2]) for j in jobs]
     print(f"{args.level}: {len(jobs)} rigs to run into {folder}", flush=True)
     t0 = time.perf_counter()
@@ -240,6 +242,9 @@ def main():
     r.add_argument("--identify", type=float, default=IDENTIFY, help="s of calibration run")
     r.add_argument("--nominal", action="store_true",
                    help="no calibration: the library's motion and the tracker for the drawing's constants")
+    r.add_argument("--oracle", action="store_true",
+                   help="no calibration: the planner and the tracker are given the rig's true rigid-body constants "
+                        "and fixed encoder offsets (not something a rig can do; give the run its own --point)")
     r.add_argument("--set", nargs="+", default=[], metavar="NAME=VALUE",
                    help="change fields of the level's Effects, e.g. belt_hz=70 (give the run its own --point)")
     r.add_argument("--workers", type=int, default=4)
