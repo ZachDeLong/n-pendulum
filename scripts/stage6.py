@@ -12,7 +12,7 @@ planned again for the fit, the classical tracker with the integral hold and the 
 `scripts/score_calibrated.py`, one after another, into out/stage6/<point>/<start>_<target>.jsonl; the
 rigs are identified once, in the first transition's run, and the others take their fits from it.
 Everything is appended and resumable: a rerun does only what is missing.  --grade, --seed, --rigs,
---transitions, --identify, --rig, --joint-friction, --link-mass, --cart-mass and --plain-hold change the base itself (give such a run
+--transitions, --identify, --rig, --joint-friction, --link-mass, --cart-mass, --cart-drive and --plain-hold change the base itself (give such a run
 its own --point name).
 
 `report` reads every point under out/stage6 and writes one table: per transition the successes under the
@@ -66,6 +66,8 @@ def run(args):
             cmd[cmd.index("--link-mass") + 1] = f"{args.link_mass:g}"
         if args.cart_mass is not None:
             cmd[cmd.index("--cart-mass") + 1] = f"{args.cart_mass:g}"
+        if args.cart_drive is not None:
+            cmd += ["--cart-drive", f"{args.cart_drive:g}"]
         if args.set:
             cmd += ["--set", *args.set]
         if first is not None:
@@ -104,6 +106,8 @@ def report(args):
             what.append(f"joint friction {any_rec['joint_friction']:g}, link weight {any_rec.get('link_mass', 1.0):g}")
         if any_rec.get("cart_mass", 1.0) != 5.0:
             what.append(f"cart {any_rec.get('cart_mass', 1.0):g} times the grade's")
+        if any_rec.get("cart_drive") is not None:
+            what.append(f"cart friction and force of one {any_rec['cart_drive']:g} times the grade's")
         if "rest_s" not in any_rec.get("cart_rule", {}):
             what.append("cart speed judged at the last tick")
         if not any_rec.get("integral", False):
@@ -169,6 +173,9 @@ def main():
     r.add_argument("--link-mass", type=float, default=None,
                    help="another link weight than the rig's (multiple of the starting links); its library must be planned")
     r.add_argument("--cart-mass", type=float, default=None, help="cart as a multiple of the grade's, in place of the rig's")
+    r.add_argument("--cart-drive", type=float, default=None,
+                   help="cart friction and force limit of a cart this multiple of the grade's, with the mass of --cart-mass "
+                        "(or the rig's): the cart's mass alone changes; its library must be planned with the same --cart-drive")
     r.add_argument("--workers", type=int, default=4)
     r.set_defaults(fn=run)
     t = sub.add_parser("report")

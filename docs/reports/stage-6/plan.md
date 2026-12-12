@@ -296,6 +296,30 @@ The base on the same four transitions, seed 21: 60, 60, 60 and 59 of 60 (57, 57,
 
 Not run: encoder resolution, delay, motor lag, push rate, the `lab` grade, one and two links, chains, all 56 transitions, and the learned-controller probe that waits for the GPU.
 
+## Run 13: the cart's mass on its own (outside review, 2026-12-12)
+
+An outside review of the repository pointed out that run 1c did not isolate the cart's mass. Its points are exact rescalings, so going from the 5 kg cart to the 1 kg one also took the cart's friction down five times and the force limit from 202.5 N to 82.5 N, and the pushes on the cart, which are a share of the force limit, with it. "The cart has to outweigh the links about three times" (README) is therefore a statement about the cart, its bearings and its motor together.
+
+`params.nominal` now takes `cart_drive`: the cart's friction and the force limit are taken at a cart `cart_drive` times the grade's, while `cart_mass` sets the mass. `cart_drive=5` with `cart_mass=1` is the base rig with a 1 kg cart under the same motor (202.5 N) and bearings (5 N s/m, 2.5 N); everything else, the pushes on the cart included, is unchanged. Points:
+
+| point | cart mass | cart friction and force limit of | force limit | peak acceleration of cart and links |
+|---|---|---|---|---|
+| `cm1_cd5` | 1 kg | the 5 kg cart | 202.5 N | 74 m/s² |
+| `cm2_cd5` | 2 kg | the 5 kg cart | 202.5 N | 54 m/s² |
+| `base` (run 11) | 5 kg | the 5 kg cart | 202.5 N | 30 m/s² |
+| `cm5_cd1` | 5 kg | the 1 kg cart | 82.5 N | 12 m/s² |
+
+The first two change the mass alone. The last is the opposite: the mass of the base with the friction and motor of run 1c's 1 kg cart, which tells whether the force limit alone breaks the hold. Each needs its own library; only the one- and two-link libraries (seeds for the planner) and 000 to 111 and 000 to 011 for three links are planned. Scored on those two transitions, seed 21, 60 rigs, as in run 1c.
+
+    ./dev python scripts/plan_all.py --n 1 2 --grades mid --joint-friction 0.2 --link-mass 10 --cart-mass 1 --cart-drive 5
+    ./dev python scripts/plan_all.py --n 3 --grades mid --joint-friction 0.2 --link-mass 10 --cart-mass 1 --cart-drive 5 --only 000_111 000_011
+    ./dev python scripts/stage6.py run --point cm1_cd5 --cart-mass 1 --cart-drive 5 --transitions 000_011 000_111
+    (the same with --cart-mass 2 --cart-drive 5, point cm2_cd5, and --cart-mass 5 --cart-drive 1, point cm5_cd1)
+
+**Prediction (written before any library is planned).** In the hold the controller's effective input is the cart's acceleration; the cart's mass enters only through how much of the force limit the links' reaction uses up, through the cart's friction against its weight, and through how well the fit gets it. With the motor held at 202.5 N a lighter cart has more acceleration to spare, not less. So I expect run 1c's effect to be the force limit and not the mass: at `cm1_cd5` 000 to 011 scores 52 or more of 60 and at `cm2_cd5` 55 or more, and the swing-up 57 or more at both. At `cm5_cd1` 000 to 011 scores 30 or fewer, with the cart reaching the track end in the hold as in run 1c, and the swing-up may not plan at all at 12 m/s².
+
+**What each outcome means.** If the prediction holds, the README's claim becomes one about the motor: the hold at 011 needs a force limit well above what the links' weight alone sets (about 200 N for these links, against 82.5 N), and the cart can be light. If `cm1_cd5` fails as `cart1` did (about 19 of 60), the mass ratio matters in itself, the README claim stands with the mechanism still unknown, and the fits of the cart's mass and friction are the first thing to read. Anything between means both, and the claim is reworded to name both.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.

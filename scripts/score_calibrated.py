@@ -32,7 +32,9 @@ library motion is planned again for the rig (with --replan or --identify) and th
 into one reference (`npend.planner.route.join`).
 
 --link-mass picks a rig with heavier links (`params.nominal`; with --joint-friction 0.2 --link-mass 10
-the base rig of stage 6).  --integral gives the hold the integral of the cart's position error as a state
+the base rig of stage 6).  --cart-drive keeps the cart's friction and force limit at those of a cart that many
+times the grade's while --cart-mass sets its mass, so the cart's mass changes alone (stage 6, run 13; such a
+run skips the comparison with the nominal design).  --integral gives the hold the integral of the cart's position error as a state
 (`npend.control.tracker.design`), and --use-offsets, with --identify, has the tracker remove the encoder
 offsets the calibration read at rest; both are off unless given, so earlier runs are reproduced by their
 own commands.  Every record carries the cart's peak excursion in the hold window (`hold_cart_m`), its
@@ -130,16 +132,16 @@ def _task(job):
     for name in ("HOLD_DOWN_ANGLE", "HOLD_DOWN_RATE"):               # a probe's knobs, set in every worker
         setattr(lqg, name, spec["controller"].get(name, 1.0))
     n, grade, jf, tip = spec["n"], spec["grade"], spec["joint_friction"], spec["last_tip_mass"]
-    lm, cm = spec["link_mass"], spec.get("cart_mass", 1.0)
+    lm, cm, cd = spec["link_mass"], spec.get("cart_mass", 1.0), spec.get("cart_drive")
     t0 = time.perf_counter()
     try:
-        cfg, p, hw = _conditions(n, grade, jf, "full", tip, lm, cm)
+        cfg, p, hw = _conditions(n, grade, jf, "full", tip, lm, cm, cd)
         hw, frac = apply_overrides(cfg, hw, grade, spec["overrides"])
         if spec["overrides"]:
             from npend import checks
             checks.validate(cfg, p, hw, frac)
-        root = variant_root(jf, tip, lm, cm) if spec["library_root"] is None else spec["library_root"]
-        model = from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip, link_mass=lm, cart_mass=cm)
+        root = variant_root(jf, tip, lm, cm, cd) if spec["library_root"] is None else spec["library_root"]
+        model = from_nominal(n, grade, joint_friction=jf, last_tip_mass=tip, link_mass=lm, cart_mass=cm, cart_drive=cd)
         lib = load(n, grade, root, model=model)
         chain = [tuple(c) for c in spec["route"]]
         ref0 = join([lib.reference(a, b) for a, b in zip(chain, chain[1:])])
@@ -229,6 +231,8 @@ def main():
     ap.add_argument("--last-tip-mass", type=float, default=0.0)
     ap.add_argument("--link-mass", type=float, default=1.0, help="weight of every link as a multiple of the default")
     ap.add_argument("--cart-mass", type=float, default=1.0, help="cart mass, and its friction, as a multiple of the grade's own")
+    ap.add_argument("--cart-drive", type=float, default=None,
+                    help="cart friction and force limit taken at a cart this multiple of the grade's, so --cart-mass changes the mass alone (default: --cart-mass)")
     ap.add_argument("--integral", action="store_true",
                     help="the hold carries the integral of the cart's position error as a state")
     ap.add_argument("--use-offsets", action="store_true",
@@ -281,6 +285,8 @@ def main():
     new = dict(link_mass=args.link_mass, integral=args.integral, use_offsets=args.use_offsets, overrides=overrides)
     if args.cart_mass != 1.0:                    # lines of runs on the grade's own cart do not carry it
         new["cart_mass"] = args.cart_mass
+    if args.cart_drive is not None and args.cart_drive != args.cart_mass:    # nor do lines whose cart friction and force follow its mass
+        new["cart_drive"] = args.cart_drive
     if new != dict(link_mass=1.0, integral=False, use_offsets=False, overrides={}):    # lines of earlier runs carry none of these
         settings.update(new, cart_rule=dict(end_m=CART_END_M, end_speed_mps=CART_END_SPEED, rest_s=CART_REST_S))
         if args.integral:
@@ -307,6 +313,7 @@ def main():
             for rec in map(json.loads, filter(str.strip, fh)):
                 same = all(rec.get(k) == settings[k] for k in ("n", "grade", "joint_friction", "last_tip_mass", "trials",
                                                                "seed", "identify")) and rec.get("link_mass", 1.0) == args.link_mass and rec.get("cart_mass", 1.0) == args.cart_mass \
+                    and rec.get("cart_drive") == new.get("cart_drive") \
                     and rec.get("overrides", {}) == overrides
                 if not same:
                     ap.error(f"{args.fits_from} is from a run on another rig set (rig, grade, seed, trials or calibration)")
@@ -336,7 +343,7 @@ def main():
             print(f"[{time.perf_counter() - t0:.0f} s] {len(done)} trials, {ok_n} succeeded", flush=True)
 
     rate = sum(r["success"] for r in done.values()) / max(len(done), 1)
-    if overrides:
+    if overrides or "cart_drive" in new:
         print(f"done, {time.perf_counter() - t0:.0f} s; {rate:.3f} of {len(done)} at {overrides} "
               "(no comparison with the nominal design at a sweep point)", flush=True)
         return

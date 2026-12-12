@@ -83,14 +83,16 @@ class TrialStats(NamedTuple):     # one entry per trial
 
 
 def _conditions(n: int, grade: str, joint_friction: float = 1.0, realism: str = "full",
-                last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0):
+                last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0,
+                cart_drive: float | None = None):
     """(cfg, p, hw) of a realism level: the variant's nominal parameters; for "nominal" without
     pushes or timing jitter; for "ideal" also without delay, motor lag (1e-6 s) or quantization;
     for "nominal+pushes" and "nominal+jitter" the "nominal" ones with the grade's own pushes or
     jitter back.  Encoder offsets stay zero (only `sample` draws them, see `trial_params`)."""
     if realism not in REALISM:
         raise ValueError(f"unknown realism {realism!r}; expected one of {REALISM}")
-    cfg, p, hw = nominal(n, grade, joint_friction=joint_friction, last_tip_mass=last_tip_mass, link_mass=link_mass, cart_mass=cart_mass)
+    cfg, p, hw = nominal(n, grade, joint_friction=joint_friction, last_tip_mass=last_tip_mass, link_mass=link_mass, cart_mass=cart_mass,
+                         cart_drive=cart_drive)
     if realism != "full":
         quiet = hw._replace(push_rate=jnp.zeros((), jnp.float64), jitter_steps=jnp.zeros((), jnp.int32))
         keep = {"nominal+pushes": ("push_rate", "push_scale"), "nominal+jitter": ("jitter_steps",)}.get(realism, ())
