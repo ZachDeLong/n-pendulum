@@ -296,6 +296,17 @@ The base on the same four transitions, seed 21: 60, 60, 60 and 59 of 60 (57, 57,
 
 Not run: encoder resolution, delay, motor lag, push rate, the `lab` grade, one and two links, chains, all 56 transitions, and the learned-controller probe that waits for the GPU.
 
+## Run 13: all 56 transitions on the base rig (Zach, 2026-12-11)
+
+`./dev python scripts/stage6.py run --point base --transitions <all 56>`: the eight already scored are kept, the other 48 are added to the same point (seed 21, the same 60 rigs and fits). The planner's stored motions as they are: no selection by trials, no routes.
+
+**Prediction (written before the 48 are run).** On the first rig, `mid`, 2 s calibration, 55 and 52 of 56 passed on two seeds and every failure ended at 011. Here the cart is heavier against the links and 000 to 011 already scores 59, so:
+
+- The 49 transitions that do not end at 011: at least 47 pass (57 of 60 or more), pooled 99% or more of 2,940 trials. One or two may fail on a single bad stored motion, as 001 to 011 did on the first rig; such a failure shows as falls during the motion, not in the hold.
+- The seven that end at 011: five or more pass, pooled 92% or more of 420, every failure a hold outside the band.
+- So 52 or more of 56 pass. Cart judged: 96% or more of the 49's trials.
+- If fewer than 50 pass, the eight chosen transitions were not representative and every sweep so far understates the rig's weak cases.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
