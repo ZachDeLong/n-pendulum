@@ -713,6 +713,34 @@ I also expect the fit's leftover mismatch to rise on `belt`, `encoder` and `all`
 
 **What each outcome means.** `parity` under 174 or with 011 under 50: the two plants disagree and nothing else here can be read until that is found. `all` at 171 or more pooled: the method does not depend on the plant having the fitted form, at these sizes, and the next step is the same on all eight transitions and a second seed. `all` between 150 and 170: it survives with a visible cost, and the single-group levels say which effect to deal with first (a notch for the belt, an offset reading with links up, friction with a breakaway term in the fit). `all` under 150 while every single group passes: the effects compound and need to be studied in pairs. Any single group under 162: that effect at that size breaks the method as built, and what the controller would need is the next probe. `severe` is there to show where it breaks; if it passes, the sizes were too timid. Whatever comes out, this is still simulation with invented sizes: it can show that the method does not need its own model to be exact, and it cannot show that a built rig will work. One seed, four transitions, 60 rigs.
 
+**Result (2026-12-12). The method does not survive the typical plant, and one effect does nearly all of it: the belt. Five of ten predictions held; the central one was wrong.** Successes of 60 (`severe`: of 20), the same rigs in every row; in brackets the prediction.
+
+| Level | 000 to 111 | 101 to 111 | 111 to 000 | Pooled of 180 | 000 to 011 | Prediction |
+|---|---|---|---|---|---|---|
+| parity | 60 | 59 | 60 | 179 (177 or more) | 57 (54 to 60) | held |
+| flex | 60 | 59 | 60 | 179 (174 or more) | 56 (within 4 of parity) | held |
+| stiction | 58 | 59 | 60 | 177 (171 or more) | 53 (50 to 59) | held |
+| actuator | 60 | 48 | 60 | 168 (171 or more) | 41 (50 to 59) | wrong |
+| backlash | 60 | 45 | 60 | 165 (174 or more) | 26 (within 4 of parity) | wrong |
+| encoder | 59 | 44 | 60 | 163 (165 or more) | 37 (40 to 56) | wrong, narrowly |
+| belt | 0 | 0 | 36 | 36 (162 or more) | 12 (45 to 58) | wrong |
+| all | 0 | 0 | 43 | 43 (150 to 175) | 9 (35 to 52) | wrong |
+| all_nominal | 0 | 0 | 24 | 24 (under 120) | 1 (under 30) | held |
+| severe, 20 rigs | 0 | 0 | 0 | 0 of 60 (under 90 of 180) | 0 of 20 (under 20 of 60) | held |
+
+`severe` was cut to the first 20 rigs once `all` had failed (it could no longer say anything new), and the single levels were run before it; nothing else departs from the setup. The full table with the cart judged is `docs/reports/validation/results.md`. Of the two side predictions, the leftover mismatch of the fit did rise on `belt` (0.61) and `all` (1.6) against 0.012 on `parity`, but on `encoder` it is 0.045, just under the 0.05 I named, and it rose on `backlash` (0.59) and `actuator` (0.38), which I did not predict; the failures on `encoder` and `all` are the cart reaching a track end (34 of 40 and 186 of 188), as predicted.
+
+What it shows:
+
+- **The two plants agree.** `parity` scores 179 and 57 where the repository's own plant scored 180 and 59 on the same rigs, with other push draws. Together with the open-loop check, the results of stages 1 to 6 are not an artefact of the simulator's own integration or of the hand-derived equations.
+- **The belt breaks the method as built.** With a 35 Hz drive resonance and the cart's position read at the motor, no rig completes a motion that ends with links up, and 24 of 60 fail even the swing-down, part-way through the motion while the links are still high. The fits are not what fails: masses are within 2% and lengths as on `parity`. The cart leaves the track within 0.0 to 0.7 s of the motion's end on the swing-up, which is where the feedback gains are highest. My reading, not yet tested: the feedback loop drives the resonance. The prediction's "ringing, not collapse" was wrong.
+- **Stiction and link flex cost nothing visible at these sizes.** 177 and 179 pooled. The two things the README names first as missing are not the ones that hurt.
+- **Three effects I expected to be harmless or mild each cost 12 to 16 of 60 on 101 to 111 and 16 to 31 on 000 to 011**, while leaving the swing-up and the swing-down whole: encoder error that varies with angle, the actuator group, and backlash on its 80 Hz coupling. Nearly all of these failures (86 of 100) are the cart running off the track around the end of the motion, from 0.6 s before it to 1.2 s after; the rest are links outside the band. 000 to 011 was already the marginal hold; 101 to 111 was not known to be fragile (60 of 60 in stage 6).
+- **Calibration still helps on the bad plant**, 43 against 24 pooled, but it is no longer the difference between failing and passing.
+- **`all` is about what `belt` is.** The other effects add little once the belt is there.
+
+**What it means, by the rule written before the run:** `belt` is under 162, so that effect at that size breaks the method as built, and what the controller needs is the next probe; `encoder` (163), `backlash` (165) and `actuator` (168) are above the line but below the 95% bar, and all three lose it on the same two transitions. The claim the project can make changes: identify-then-plan as built passes on rigs whose drive is rigid, and the outside review's main criticism was right in substance. What is not shown: that the sizes are right (they are mine), or that a real belt at 35 Hz behaves like a spring between two masses. Probe 23 asks how stiff the drive must be and which actuator error matters. One seed, four transitions, 60 rigs.
+
 ## Probe 23: how stiff the drive has to be, and which actuator error does the damage
 
 Written 2026-12-12, before its runs, while probe 22's last levels (`backlash`, `flex`, `severe`) were still running. What was known when this was written: probe 22's `parity`, `all`, `all_nominal`, `belt`, `encoder`, `stiction` and `actuator` in full, and the first 20 rigs of `backlash` (swing-up 20 of 20, 101 to 111 13, 000 to 011 9). Probe 22's own result is written under it once those levels finish.
