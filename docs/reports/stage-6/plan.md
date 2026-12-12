@@ -395,6 +395,18 @@ For a builder this reads: a cart heavy against its links (5 kg under 1.75 kg her
 
 **Result (2026-12-12).** 59 of 60 under both rules, as predicted. The one loss is rig 48, a hold at 011 of 5.2 degrees against the 5 degree band; no cart reaches the track end (largest track use 0.58) and every replan passes its check. The direct motion scored 31 on the same rigs, so on the base rig all 56 transitions are reachable at 95%: 55 directly and 001 to 011 through 000. The seven ways into 011 then pool to 413 of 420 (98.3%), every loss a hold just outside the band on rig 0 or rig 48. Why the planner's direct motion for this pair diverges on about half the rigs is not looked into.
 
+## Run 16: encoder resolution, command delay and motor lag (Zach, 2026-12-12: "keep going until stage 6 finishes")
+
+`./dev python scripts/stage6.py run --point NAME --set k=v --transitions 000_111 101_111 111_000 000_011` for `enc_bits` 14, 12 and 10 (points `bits_14`, `bits_12`, `bits_10`), `delay_s` 0.004, 0.006 and 0.008 (`delay_4ms`, `delay_6ms`, `delay_8ms`) and `motor_lag_s` 0.005 and 0.010 (`lag_5ms`, `lag_10ms`). Seed 21, the same 60 rigs. The base has 16 bits, 2 ms and 2 ms. The controller is designed for the changed figure (it knows its delay, its lag and its resolution); the calibration run is made with it too, so the fit sees it.
+
+**Prediction (written before any of these runs).** Counts are for 000 to 111, 101 to 111, 111 to 000 and 000 to 011; the base scores 60, 60, 60 and 59.
+
+- Encoders. 14 bits: no change (57 or more on all four). 12 bits (0.09 degrees a count, the `hobby` figure): the first three still 57 or more, 000 to 011 under 57, because the fit and the hold at 011 are the parts with the least margin. 10 bits (0.35 degrees a count): the bar is lost on the two transitions into all-up (under 57), the swing-down still passes.
+- Delay. 4 ms: no change. 6 ms: the first three 57 or more, 000 to 011 loses a few (50 to 58). 8 ms: the bar is lost on at least one of the two into all-up.
+- Motor lag. 5 ms: no change. 10 ms: the first three 57 or more, 000 to 011 under 57.
+- Failures along all three axes are holds outside the band or falls in a hold with a link up, not carts at the track end and not calibrations that leave the track.
+- If 10 bits or 8 ms still pass everything, the method's margin on sensing and timing is wider than the `hobby` grade's figures and those are not what stops `hobby`.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
