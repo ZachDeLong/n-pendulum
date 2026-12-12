@@ -291,7 +291,7 @@ The base on the same four transitions, seed 21: 60, 60, 60 and 59 of 60 (57, 57,
 | fixed encoder offset | 0.5 degrees (180 of 180; 011: 58) | not reached | nothing |
 | joint friction | 3e-4 N m (180 of 180; 011: 55) | 5e-4 N m (161 of 180; 011: 38) | links outside the band in the hold |
 | push size | 0.05, the base (180 of 180; 011: 59) | 0.075 (swing-up 53; 011: 36) | links outside the band in the hold |
-| cart against links | 5 kg under 1.75 kg (011: 59) | 2 kg (011: 50), 1 kg (011: 19) | cart to the track end holding 011 |
+| cart against links (runs 1c and 13) | 5 kg under 1.75 kg with either motor (82.5 or 202.5 N) and either bearing friction (011: 59, 56) | 1 kg with light bearings, either motor (011: 19, 13); 2 kg with heavy bearings (011: 30) | cart to the track end holding 011; on a light cart with heavy bearings, the replan check |
 | a second seed | 418 of 420; 011: 54 | | |
 
 Not run: encoder resolution, delay, motor lag, push rate, the `lab` grade, one and two links, chains, all 56 transitions, and the learned-controller probe that waits for the GPU.
@@ -329,6 +329,34 @@ Two diagnostic points follow from this, with predictions written before either r
 
 - *`cm1_cd5_kept`*: the same rigs with the refused motions tracked anyway (`--keep-unverified`, a diagnostic and not the method). A drift of a few mrad over a check window is well inside what the closed loop corrects, so 000 to 011 scores 52 or more and the swing-up 55 or more. If the refused motions fail when tracked, the check is right to refuse them and the light cart's problem is real, in the plan rather than the hold.
 - *`cart1_f202`*: run 1c's 1 kg cart with its own bearings (1 N s/m, 0.5 N) but the base's force limit of 202.5 N in the plant and the tracker; the motion is still planned for 82.5 N, which only leaves the tracker more room. If the force limit is what broke `cart1` (19 of 60), 000 to 011 comes back to 50 or more. One thing moves with it: the pushes on the cart are a share of the force limit, so they grow from 4 N to 10 N. If the hold fails here by the cart reaching the track end as in `cart1`, the force limit is not the cause, or the larger pushes cancel its gain, and that is said rather than resolved.
+
+**Results of the rest of run 13 (2026-12-12; seed 21, the same 60 rigs at every point).**
+
+| point | cart mass | cart friction (viscous, Coulomb) | force limit | 000 to 011, of 60 | 000 to 111, of 60 | what fails |
+|---|---|---|---|---|---|---|
+| `cart1` (run 1c) | 1 kg | 1 N s/m, 0.5 N | 82.5 N | 19 | 60 | 40 carts to the track end in the hold |
+| `cart1_f202` | 1 kg | 1 N s/m, 0.5 N | 202.5 N | 13 | 60 | 45 carts to the track end in the hold |
+| `cm1_cd5` | 1 kg | 5 N s/m, 2.5 N | 202.5 N | 22 | 23 | 37 replans refused by the check, at both |
+| `cm1_cd5_kept` (refused replans tracked) | 1 kg | 5 N s/m, 2.5 N | 202.5 N | 58 | 60 | 2 holds outside the band |
+| `cm2_cd5` | 2 kg | 5 N s/m, 2.5 N | 202.5 N | 30 | 47 | 011: 17 replans refused, 11 carts to the track end; 111: 13 refused |
+| `base` (run 11) | 5 kg | 5 N s/m, 2.5 N | 202.5 N | 59 | 60 | one hold outside the band |
+| `cm5_cd1` | 5 kg | 1 N s/m, 0.5 N | 82.5 N | 56 | 60 | 3 holds outside the band, one cart to the track end |
+
+Against the predictions:
+
+- *`cm1_cd5`, `cm2_cd5`*: wrong. The 1 kg cart failed the check on its replanned motion rather than the hold (above); the 2 kg cart lost both ways, 11 of its 43 tracked holds at 011 running the cart to the track end.
+- *`cm5_cd1`*: wrong, and the other way. With the 1 kg cart's motor (82.5 N, 12 m/s² for cart and links) and bearings, the 5 kg cart holds 011 in 56 and swings up in 60. The force limit is not what broke `cart1`.
+- *`cm1_cd5_kept`*: held. The refused motions, tracked anyway, hold 011 in 36 of 37 and swing up in 37 of 37. The check refuses motions the tracker would have flown.
+- *`cart1_f202`*: held in the direction that says the force limit is not the cause. Two and a half times the force on the 1 kg cart with its own bearings gives 13 of 60 at 011, no better than 19, failing the same way. (Its cart pushes are 2.5 times larger too, which may account for the drop from 19 to 13, so this point alone could not clear the force limit. `cm5_cd1` does.)
+
+**What this says.** The review was right that run 1c did not isolate the cart's mass, and "the cart has to outweigh the links about three times" does not survive as stated. On these points:
+
+1. **The force limit is not the cause.** 82.5 N is enough on a 5 kg cart, and 202.5 N does not rescue a 1 kg cart with light bearings.
+2. **A light cart with little friction is what fails.** The hold at 011 runs the cart off the track on a 1 kg cart with 1 N s/m and 0.5 N of friction (`cart1`, `cart1_f202`). The same 1 kg cart with five times that friction holds 011 in 58 of 60 once its motions are tracked (`cm1_cd5_kept`). A 5 kg cart holds with either friction.
+3. **It is not a single ratio.** The 2 kg cart under the heavy bearings does worse than the 1 kg one (11 track-end failures among 43 tracked holds against none among 60). Neither mass against the links, nor friction against mass, nor peak acceleration orders all seven points. Why the cart runs away in the hold at 011 is still not established; a linear look at the hold's slowest closed-loop mode on each of these rigs is the next thing to do.
+4. **The replan check is strict for a light cart with heavy friction.** It refused 37 of 60 motions that the tracker flies. That costs trials, not safety, and is a finding about the check's tolerances (2 mrad and 1 mm of open-loop drift per window), written down here and not changed.
+
+For a builder this reads: a cart heavy against its links (5 kg under 1.75 kg here) held 011 with every motor and bearing tried; a light cart is only safe with a lot of cart friction, and a bigger motor does not replace either.
 
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
