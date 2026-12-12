@@ -413,6 +413,10 @@ Written while run 16 was still running, with its counts so far in view: 6 ms and
 
 **Prediction (written before these three runs).** 16 ms of delay: the swing-down still 57 or more, both transitions into all-up under 57, 000 to 011 under 50. 30 ms of lag: the same pattern. 13 bits: between the two neighbours, the first three 57 or more except 101 to 111, which is under 57. If 16 ms or 30 ms still pass the first three, a controller that is told its delay and lag is not limited by them at any figure a real drive has.
 
+**Change before `bits_13` was run (2026-12-12).** With 14 bits scored on the swing-up (60 of 60) and part of 101 to 111 (25 of 32), 14 bits already loses 101 to 111, so 13 bits lies between two values that fail and is not run. The point that brackets the edge is `bits_15` (`enc_bits=15`), on the same four transitions, in its place.
+
+**Prediction for 15 bits (written before its run).** The swing-up and the swing-down 57 or more; 101 to 111 between the base's 60 and 14 bits' count, and under 57; 000 to 011 under 57. If 15 bits passes all four, the edge is between 14 and 15 bits and the base's 16 has one bit of margin; if it fails as predicted, the base rig's encoders are the tightest figure of the grade.
+
 ## Run 17: one and two links on the base rig
 
 Libraries for one and two links on the base rig exist on `mid` and are planned first on `lab` and `hobby` (`plan_all.py --n 1 2 --grades lab hobby --joint-friction 0.2 --link-mass 10 --cart-mass 5`; the cart is five times each grade's own: 10 kg on `lab`, 2.5 kg on `hobby`). Then `stage6.py run --n 1 --transitions 0_1 1_0` and `--n 2` with all twelve, on each grade (points `links1_mid`, `links2_mid`, and the same with `lab` and `hobby`), seed 21, 60 rigs, 2 s calibration.
