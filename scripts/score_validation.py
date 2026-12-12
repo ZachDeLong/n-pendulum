@@ -15,7 +15,7 @@ plant's own random numbers, so a trial is not the same run as the stage 6 trial 
 
 One JSON line per rig and transition is appended to out/validation/<level>/<start>_<target>.jsonl; what is
 already there is skipped, so an interrupted run is continued by the same command.  --rigs-first N runs only the
-first N rigs.  --set NAME=VALUE changes a field of the level's effects (with its own --point).  --oracle skips the calibration and gives the planner and tracker the rig's true rigid-body constants.  `report` writes one table of every level found.
+first N rigs.  --set NAME=VALUE changes a field of the level's effects (with its own --point).  --fit NAME=VALUE sets an option of the fit (`identify.make_identify`: lowpass_hz).  --oracle skips the calibration and gives the planner and tracker the rig's true rigid-body constants.  `report` writes one table of every level found.
 """
 
 import os
@@ -39,6 +39,7 @@ from npend.planner.batch import _worker_env, _Workers  # noqa: E402
 TRANSITIONS = ("000_111", "101_111", "111_000", "000_011")
 SEED, RIGS, GRADE, IDENTIFY, N = 21, 60, "mid", 2.0, 3
 ROOT = "out/validation"
+FIT_OPTIONS = dict(lowpass_hz=float)   # the options of identify.make_identify
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -78,7 +79,7 @@ def _task(job):
         keys = jax.random.split(jax.random.key(spec["seed"]), spec["rigs"])
         p_i, hw_i = trial_params("full", keys[i], p, hw, frac)
         line = dict(rig=i, level=spec["level"], effects=effects_dict(eff), seed=spec["seed"], rigs=spec["rigs"],
-                    identify=spec["identify"], nominal_plan=spec["nominal"], oracle=bool(spec.get("oracle")), overrides=spec.get("overrides", {}))
+                    identify=spec["identify"], nominal_plan=spec["nominal"], oracle=bool(spec.get("oracle")), overrides=spec.get("overrides", {}), fit=spec.get("fit", {}))
 
         def plant(stream):
             return Plant(cfg, p, p_i, hw_i, eff, np.random.default_rng([spec["seed"], i, 0]),
@@ -95,7 +96,7 @@ def _task(job):
                 return 0, dict(records=[dict(transition=t, success=False, failed=True, success_cart=False,
                                              replan_status="calibration left the track", **line) for t in tids],
                                seconds=time.perf_counter() - t0), True
-            fit = ident.make_identify(cfg, p, hw, frac, spec["identify"])(rec)
+            fit = ident.make_identify(cfg, p, hw, frac, spec["identify"], **spec.get("fit", {}))(rec)
             p_d, offsets = fit.p, fit.offsets
             truth = np.concatenate([np.log(np.asarray(getattr(p_i, f) / getattr(p, f))).ravel() for f in ident.FIELDS])
             extra = dict(fit_cost0=fit.cost0, fit_cost=fit.cost, fit_dropped=fit.dropped,
@@ -150,10 +151,16 @@ def run(args):
         if name not in Effects.__dataclass_fields__ or not value:
             raise SystemExit(f"--set takes NAME=VALUE with NAME a field of Effects, got {item!r}")
         overrides[name] = type(getattr(Effects(), name))(float(value))
-    if overrides and not args.point:
-        raise SystemExit("a run with --set needs its own --point")
+    fit = {}
+    for item in args.fit:
+        name, _, value = item.partition("=")
+        if name not in FIT_OPTIONS or not value:
+            raise SystemExit(f"--fit takes NAME=VALUE with NAME one of {sorted(FIT_OPTIONS)}, got {item!r}")
+        fit[name] = FIT_OPTIONS[name](float(value))
+    if (overrides or fit) and not args.point:
+        raise SystemExit("a run with --set or --fit needs its own --point")
     spec = dict(level=args.level, seed=args.seed, rigs=args.rigs, identify=args.identify, nominal=args.nominal,
-                oracle=args.oracle, overrides=overrides)
+                oracle=args.oracle, overrides=overrides, fit=fit)
     jobs = [(0, spec, j[2]) for j in jobs]
     print(f"{args.level}: {len(jobs)} rigs to run into {folder}", flush=True)
     t0 = time.perf_counter()
@@ -247,6 +254,9 @@ def main():
                         "and fixed encoder offsets (not something a rig can do; give the run its own --point)")
     r.add_argument("--set", nargs="+", default=[], metavar="NAME=VALUE",
                    help="change fields of the level's Effects, e.g. belt_hz=70 (give the run its own --point)")
+    r.add_argument("--fit", nargs="+", default=[], metavar="NAME=VALUE",
+                   help="options of npend.control.identify.make_identify for this run, e.g. lowpass_hz=25 "
+                        "(give the run its own --point)")
     r.add_argument("--workers", type=int, default=4)
     r.set_defaults(fn=run)
     t = sub.add_parser("report")

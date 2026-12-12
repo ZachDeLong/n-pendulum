@@ -23,7 +23,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 import numpy as np
-from scipy.signal import savgol_filter
+from scipy.signal import butter, filtfilt, savgol_filter
 
 from npend.control.model import delay_ticks, measure_matrix, tick_free
 from npend.env import reset, rollout
@@ -109,8 +109,14 @@ def n_multipliers(p_nom) -> int:
     return sum(int(getattr(p_nom, name).size) for name in FIELDS)
 
 
-def make_identify(cfg, p_nom, hw, frac: float, seconds: float):
-    """fn(record) -> Fit for calibration runs of `seconds` on this grade (compiles once)."""
+def make_identify(cfg, p_nom, hw, frac: float, seconds: float, *, lowpass_hz: float | None = None):
+    """fn(record) -> Fit for calibration runs of `seconds` on this grade (compiles once).
+
+    `lowpass_hz` is off by default, and with it off the fit is the one every result up to probe 24 used.  With it,
+    the readings and the commands are low-pass filtered at that frequency (second-order Butterworth run forwards
+    and backwards, so no phase shift) before anything else is done with them.  Motion the model has no term for
+    above that frequency, such as a drive resonance the calibration's own cart loop sets ringing, is then neither
+    in the states the windows start from nor in the readings they are compared with (probe 25)."""
     n, dt = cfg.n, cfg.control_dt
     K = round(seconds / dt)
     W, stride, delay = round(WINDOW_S / dt), max(round(STRIDE_S / dt), 1), delay_ticks(cfg, hw)
@@ -148,9 +154,13 @@ def make_identify(cfg, p_nom, hw, frac: float, seconds: float):
     def prepare(rec: Record):
         offsets = rec.y[0, 1:] - rest
         yc = rec.y - np.concatenate([[0.0], offsets])              # readings with the offsets removed
+        u = rec.u
+        if lowpass_hz is not None:
+            ba = butter(2, lowpass_hz * 2 * dt)
+            yc, u = filtfilt(*ba, yc, axis=0), filtfilt(*ba, u)
         q = np.concatenate([yc[:, :1], np.cumsum(yc[:, 1:], axis=1)], axis=1)       # cart, absolute link angles
         qd = savgol_filter(q, SAVGOL[0], SAVGOL[1], deriv=1, delta=dt, axis=0)
-        ue = np.concatenate([np.zeros(delay), rec.u])[:K]          # the command reaching the motor at each tick
+        ue = np.concatenate([np.zeros(delay), u])[:K]          # the command reaching the motor at each tick
         f = np.zeros(K + 1)
         for k in range(K):
             f[k + 1] = ue[k] + (f[k] - ue[k]) * beta

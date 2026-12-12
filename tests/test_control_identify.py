@@ -45,3 +45,23 @@ def test_identify_recovers_a_rig_that_is_off_nominal():
     assert abs(got["mu_cart"] - np.log(0.8)) < 0.05 and abs(got["b_joint"] - np.log(1.6)) < 0.1
     # mass and centre of mass enter one link's motion only as products; the gravity moment m c is what is fixed
     assert abs(got["m"] + got["c"] - np.log(1.05 * 0.96)) < 0.01
+
+
+def test_lowpass_fit_ignores_a_vibration_the_plain_fit_takes_for_motion():
+    """A 60 Hz ripple added to the cart reading (as a springy drive gives): the low-passed fit stays near the fit of
+    the clean record, the plain fit moves further."""
+    from npend.params import BASE_RIG, nominal
+
+    cfg, p, hw = nominal(3, "mid", **BASE_RIG)
+    quiet = hw._replace(push_rate=jnp.zeros(()))
+    rec = ident.calibration_run(cfg, p, p, quiet, jax.random.key(3), 2.0)
+    t = np.arange(len(rec.y)) * cfg.control_dt
+    y = rec.y.copy()
+    y[:, 0] += 3e-4 * np.sin(2 * np.pi * 60 * t)
+    shaken = ident.Record(y, rec.u, rec.failed)
+    plain, low = ident.make_identify(cfg, p, hw, 0.05, 2.0), ident.make_identify(cfg, p, hw, 0.05, 2.0, lowpass_hz=25.0)
+    geometry = slice(0, 13)                                             # masses, lengths, centres of mass, inertias
+    off_plain = np.abs(plain(shaken).theta - plain(rec).theta)[geometry].max()
+    off_low = np.abs(low(shaken).theta - low(rec).theta)[geometry].max()
+    assert off_low < 0.5 * off_plain
+    assert np.abs(low(rec).theta)[geometry].max() < 0.02               # and on a clean record it still finds the rig
