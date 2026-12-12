@@ -12,12 +12,13 @@ planned again for the fit, the classical tracker with the integral hold and the 
 `scripts/score_calibrated.py`, one after another, into out/stage6/<point>/<start>_<target>.jsonl; the
 rigs are identified once, in the first transition's run, and the others take their fits from it.
 Everything is appended and resumable: a rerun does only what is missing.  --grade, --seed, --rigs,
---transitions, --identify, --rig, --joint-friction, --link-mass, --cart-mass and --plain-hold change the base itself (give such a run
+--transitions, --identify, --rig, --joint-friction, --link-mass, --cart-mass, --cart-drive and --plain-hold change the base itself (give such a run
 its own --point name).
 
 `report` reads every point under out/stage6 and writes one table: per transition the successes under the
 links-only rule and with the cart judged, and the pooled rate over the transitions that do not end at 011
-with its 95% Wilson interval.  000 to 011 is reported on its own: holding 011 on `mid` is the known weak
+with its 95% Wilson interval, taken at an effective number of trials because the transitions share
+their rigs (`clustered`); `--pool A,B` adds rows that pool points, such as two seeds.  000 to 011 is reported on its own: holding 011 on `mid` is the known weak
 case and would otherwise set every pooled figure.
 """
 
@@ -39,9 +40,37 @@ ROOT = "out/stage6"
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     """95% Wilson interval of k successes in n."""
+    return (math.nan, math.nan) if n == 0 else wilson_float(k / n, n, z)
+
+
+def clustered(records: list) -> tuple[int, int, float, float, float]:
+    """(successes, trials, low, high, design effect) of trials that share rigs.
+
+    The transitions of a point are scored on the same 60 rigs, so the trials of one rig are not independent:
+    a rig that is hard for one transition tends to be hard for another.  The interval is the 95% Wilson
+    interval at the effective number of trials, n / deff, where deff is the design effect of the rigs as
+    clusters (the ratio estimator's variance over rigs against the binomial variance; at least 1, and 1 when
+    there is no failure to estimate it from).  A rig is (seed, trial)."""
+    k, n = sum(bool(r["success"]) for r in records), len(records)
     if n == 0:
-        return math.nan, math.nan
-    ph, d = k / n, 1 + z * z / n
+        return 0, 0, math.nan, math.nan, math.nan
+    rigs: dict = {}
+    for r in records:
+        key = (r.get("seed"), r["trial"])
+        y, m = rigs.get(key, (0, 0))
+        rigs[key] = (y + bool(r["success"]), m + 1)
+    ph, c = k / n, len(rigs)
+    deff = 1.0
+    if 0 < k < n and c > 1:
+        var_clu = c / (c - 1) * sum((y - ph * m) ** 2 for y, m in rigs.values()) / n ** 2
+        deff = max(1.0, var_clu / (ph * (1 - ph) / n))
+    lo, hi = wilson_float(ph, n / deff)
+    return k, n, lo, hi, deff
+
+
+def wilson_float(ph: float, n: float, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson interval of a rate ph over n trials, n not necessarily whole."""
+    d = 1 + z * z / n
     mid, half = (ph + z * z / (2 * n)) / d, z * math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / d
     return mid - half, mid + half
 
@@ -66,6 +95,10 @@ def run(args):
             cmd[cmd.index("--link-mass") + 1] = f"{args.link_mass:g}"
         if args.cart_mass is not None:
             cmd[cmd.index("--cart-mass") + 1] = f"{args.cart_mass:g}"
+        if args.cart_drive is not None:
+            cmd += ["--cart-drive", f"{args.cart_drive:g}"]
+        if args.keep_unverified:
+            cmd += ["--keep-unverified"]
         if args.set:
             cmd += ["--set", *args.set]
         if first is not None:
@@ -84,12 +117,24 @@ def _point(folder: str) -> dict:
     return out
 
 
+def _pooled_cells(rs: list) -> list[str]:
+    """The two pooled cells of a row: links-only and cart judged, each with its rigs-as-clusters interval."""
+    if not rs:
+        return ["", ""]
+    k, n, lo, hi, deff = clustered(rs)
+    kc, _, loc, hic, _ = clustered([dict(r, success=r.get("success_cart", False)) for r in rs])
+    return [f"{k} of {n}, {100 * k / n:.1f}% ({100 * lo:.1f} to {100 * hi:.1f}; deff {deff:.2f})",
+            f"{kc} of {n}, {100 * kc / n:.1f}% ({100 * loc:.1f} to {100 * hic:.1f})"]
+
+
 def report(args):
     lines = ["# Stage 6 results", "",
              "Written by `scripts/stage6.py report` from the trial records under `out/stage6`. Each cell is successes "
              "of trials under the links-only rule, then with the cart judged as well (in brackets). \"Pooled\" is over "
-             "the transitions that do not end at 011, links-only rule, with its 95% Wilson interval; the last column "
-             "is the same with the cart judged.", ""]
+             "the transitions that do not end at 011, links-only rule, with its 95% Wilson interval taken at the "
+             "effective number of trials: the transitions of a point share their rigs, so trials of one rig are "
+             "not independent, and the trials are divided by the design effect (deff) of the rigs as clusters. "
+             "The last column is the same with the cart judged.", ""]
     points = sorted(d for d in glob.glob(os.path.join(ROOT, "*")) if os.path.isdir(d))
     tids = [t for t in TRANSITIONS]
     head = ["point", "set"] + [t.replace("_", " to ") for t in tids] + ["pooled", "pooled, cart judged"]
@@ -104,12 +149,16 @@ def report(args):
             what.append(f"joint friction {any_rec['joint_friction']:g}, link weight {any_rec.get('link_mass', 1.0):g}")
         if any_rec.get("cart_mass", 1.0) != 5.0:
             what.append(f"cart {any_rec.get('cart_mass', 1.0):g} times the grade's")
+        if any_rec.get("cart_drive") is not None:
+            what.append(f"cart friction and force of one {any_rec['cart_drive']:g} times the grade's")
         if "rest_s" not in any_rec.get("cart_rule", {}):
             what.append("cart speed judged at the last tick")
         if not any_rec.get("integral", False):
             what.append("plain hold")
+        if any_rec.get("keep_unverified"):
+            what.append("unverified replans tracked")
         row = [os.path.basename(folder), ", ".join(what) or "none"]
-        k = kc = n = 0
+        pooled = []
         for t in tids:
             rs = recs.get(t)
             if not rs:
@@ -118,12 +167,31 @@ def report(args):
             ok, okc = sum(r["success"] for r in rs), sum(r.get("success_cart", False) for r in rs)
             row.append(f"{ok} of {len(rs)} ({okc})")
             if not t.endswith("_011"):
-                k, kc, n = k + ok, kc + okc, n + len(rs)
-        lo, hi = wilson(k, n)
-        loc, hic = wilson(kc, n)
-        row += ([f"{k} of {n}, {100 * k / n:.1f}% ({100 * lo:.1f} to {100 * hi:.1f})",
-                 f"{kc} of {n}, {100 * kc / n:.1f}% ({100 * loc:.1f} to {100 * hic:.1f})"] if n else ["", ""])
+                pooled += rs
+        row += _pooled_cells(pooled)
         lines.append("| " + " | ".join(row) + " |")
+    if args.pool:
+        lines += ["", "## Points pooled", "",
+                  "The same columns over several points (for a second seed: other rigs), rigs as clusters.", "",
+                  "| points | " + " | ".join(head[2:]) + " |", "|" + "---|" * (len(head) - 1)]
+        for group in args.pool:
+            names = group.split(",")
+            if not all(os.path.isdir(os.path.join(ROOT, nm)) for nm in names):
+                continue
+            recs = [_point(os.path.join(ROOT, nm)) for nm in names]
+            row, pooled = [" + ".join(names)], []
+            for t in tids:
+                rs = [r for pt in recs for r in pt.get(t, [])]
+                if not rs:
+                    row.append("")
+                    continue
+                k, n, lo, hi, _ = clustered(rs)
+                row.append(f"{k} of {n} ({sum(r.get('success_cart', False) for r in rs)}), "
+                           f"{100 * k / n:.1f}% ({100 * lo:.1f} to {100 * hi:.1f})")
+                if not t.endswith("_011"):
+                    pooled += rs
+            row += _pooled_cells(pooled)
+            lines.append("| " + " | ".join(row) + " |")
     lines += ["", "## Failures by kind", "",
               "| point | trials | calibration left the track | not replanned | plant failed (track end or fall) | "
               "links outside the band | cart not at rest near the centre only | median cart at end, cm | "
@@ -133,7 +201,7 @@ def report(args):
         if not rs:
             continue
         cal = sum(r.get("replan_status") == "calibration left the track" for r in rs)
-        unplanned = sum(r.get("replan_status") not in (None, "verified", "calibration left the track") for r in rs)
+        unplanned = sum(r.get("replan_status") not in (None, "verified", "not verified, kept", "calibration left the track") for r in rs)
         plant = sum(r["failed"] for r in rs) - cal - unplanned
         band = sum((not r["failed"]) and (not r["success"]) for r in rs)
         cart = sum(r["success"] and not r.get("success_cart", False) for r in rs)
@@ -169,10 +237,17 @@ def main():
     r.add_argument("--link-mass", type=float, default=None,
                    help="another link weight than the rig's (multiple of the starting links); its library must be planned")
     r.add_argument("--cart-mass", type=float, default=None, help="cart as a multiple of the grade's, in place of the rig's")
+    r.add_argument("--cart-drive", type=float, default=None,
+                   help="cart friction and force limit of a cart this multiple of the grade's, with the mass of --cart-mass "
+                        "(or the rig's): the cart's mass alone changes; its library must be planned with the same --cart-drive")
+    r.add_argument("--keep-unverified", action="store_true",
+                   help="diagnostic: track replanned motions that fail their check (scripts/score_calibrated.py)")
     r.add_argument("--workers", type=int, default=4)
     r.set_defaults(fn=run)
     t = sub.add_parser("report")
     t.add_argument("--out", default=None)
+    t.add_argument("--pool", nargs="*", default=["base,base_seed22"], metavar="A,B",
+                   help="points to pool, comma-separated (default: the base on seeds 21 and 22)")
     t.set_defaults(fn=report)
     args = ap.parse_args()
     args.fn(args)

@@ -1,0 +1,38 @@
+# Feasibility of planned transitions
+
+These tables are for the hardware variant with links 10 times the default weight and 0.2 times the default joint Coulomb friction (0.0002 N m per joint), on a cart 2 times the grade's own (its friction with it), on a cart 2 times the grade's own mass with the friction and force limit of a cart 5 times the grade's. Plans keep force within 0.8, top speed within 0.8 and track half-length within 0.7 of each grade's limits. `planned` means consistent with the idealized simulator at nominal parameters over 0.1 s open-loop windows, with no motor lag, delay, noise or parameter spread; it is not evidence that a controller can track the reference. "Not found" comes from a local solver and is not proof that no motion exists; a `need` factor comes from search-grade solves (wide friction smoothing, 0.02 s grid) that were neither polished nor verified, so it is an estimate of an upper bound. Three-link lab has not been planned.
+
+## n = 1, mid
+
+planned 2, hold 2
+
+| start \ target | 0 | 1 |
+|---|---|---|
+| 0 | hold | 1.5 s |
+| 1 | 1.5 s | hold |
+
+## n = 2, mid
+
+planned 12, hold 4
+
+| start \ target | 00 | 01 | 10 | 11 |
+|---|---|---|---|---|
+| 00 | hold | 2.0 s | 2.0 s | 2.0 s |
+| 01 | 2.0 s | hold | 2.0 s | 2.0 s |
+| 10 | 2.0 s | 2.0 s | hold | 1.5 s |
+| 11 | 2.0 s | 2.0 s | 2.0 s | hold |
+
+## n = 3, mid
+
+planned 2
+
+| start \ target | 000 | 001 | 010 | 011 | 100 | 101 | 110 | 111 |
+|---|---|---|---|---|---|---|---|---|
+| 000 |  |  |  | 2.5 s |  |  |  | 2.5 s |
+| 001 |  |  |  |  |  |  |  |  |
+| 010 |  |  |  |  |  |  |  |  |
+| 011 |  |  |  |  |  |  |  |  |
+| 100 |  |  |  |  |  |  |  |  |
+| 101 |  |  |  |  |  |  |  |  |
+| 110 |  |  |  |  |  |  |  |  |
+| 111 |  |  |  |  |  |  |  |  |

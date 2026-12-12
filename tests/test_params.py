@@ -138,3 +138,16 @@ def test_base_rig_has_ten_times_the_link_weight():
     assert variant_root(0.3, 0.3, 2.0) == "data/references_jf0.3_tip0.3_lm2"
     assert jnp.isclose(nominal(3, "lab", link_mass=2.0, last_tip_mass=0.3)[1].m[-1], 0.04 + 0.3)     # the tip mass is in kg
     with pytest.raises(ValueError): nominal(3, "mid", link_mass=0.0)
+
+
+def test_cart_drive_changes_the_cart_mass_alone():
+    _, p, hw = nominal(3, "mid", **BASE_RIG)
+    _, p1, hw1 = nominal(3, "mid", joint_friction=0.2, link_mass=10.0, cart_mass=1.0, cart_drive=5.0)
+    assert p1.m_cart == 1.0                                                              # the mass is the 1 kg cart's
+    assert p1.b_cart == p.b_cart and p1.mu_cart == p.mu_cart and hw1.f_max == hw.f_max   # bearings and motor are the 5 kg cart's
+    assert all(jnp.array_equal(a, b) for a, b in zip(p1[1:7], p[1:7]))           # links unchanged
+    _, p5, hw5 = nominal(3, "mid", joint_friction=0.2, link_mass=10.0, cart_mass=5.0, cart_drive=5.0)
+    assert all(jnp.array_equal(a, b) for a, b in zip(p5, p)) and hw5.f_max == hw.f_max                                            # cart_drive = cart_mass is the rig itself
+    assert variant_root(0.2, 0.0, 10.0, 5.0, 5.0) == variant_root(**BASE_RIG)
+    assert variant_root(0.2, 0.0, 10.0, 2.0, 5.0) == "data/references_jf0.2_lm10_cm2_cd5"
+    with pytest.raises(ValueError): nominal(3, "mid", cart_drive=0.0)
