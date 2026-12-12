@@ -22,7 +22,7 @@ The method that works here is **identify, then plan**:
 
 There is no training. Reinforcement learning (PPO, TQC) was tried as the alternative and matched it on nothing: TQC needs 6 to 12 simulated hours to learn one swing-up on the best hardware grade and learns nothing in 30 hours on the middle grade.
 
-The main open question is whether this survives a plant the fit cannot describe exactly. In the simulations so far, the rig being identified has the same equations the fit assumes; see [the limits](#read-the-numbers-with-their-limits) and [open work](#open-work).
+The main open question was whether this survives a plant the fit cannot describe exactly. It has now been tested on a second, independent simulator, and as built it does not: a belt drive that stretches defeats it unless the drive is stiff. See [the validation plant](#the-validation-plant-what-happens-when-the-rig-is-not-the-model).
 
 ## Where it stands
 
@@ -58,10 +58,23 @@ The plan, each prediction as written before its run, and every result are in [do
 ## Read the numbers with their limits
 
 - A trial succeeds when the links end within 5 degrees of the target and stay there for 10 s without the cart reaching a track end. Stage 6 also records a stricter rule, with the cart at rest near the centre at the end. Figures from before stage 6 use the first rule only.
-- The simulated rigs have exactly the form the fitting assumes. There is no stiction, link flex, belt stretch or backlash, and encoder error that varies with angle is not modelled.
+- The simulated rigs in every figure above have exactly the form the fitting assumes. On a second, independent simulator with effects the fit has no terms for, the method as built does not hold up: see the next section.
 - The 2 second calibration throws the links right around. On the first rig a real machine would then wait about two minutes for them to settle before it could move; scored trials start from rest.
 - Most results rest on 60 rigs per transition and one or two seeds. The transitions of a seed are scored on the same 60 rigs, so pooled figures are not independent trials: their 95% intervals treat each rig as a cluster (Wilson at the trials divided by the design effect; `scripts/stage6.py`). With as few failures as the base has, the design effect cannot be estimated well, and the rig counts are the honest sample size: 120 rigs, not 840 trials.
 - Another group has run a learned controller on a real triple pendulum (Koo et al., Electronics, 2026) by measuring the machine first and training on the measured model. That recipe has not been tried here; it is written up as a probe.
+
+## The validation plant: what happens when the rig is not the model
+
+An outside review (2026-12-12) pointed out that the fit, the planner, the tracker and the plant they were scored on all share one set of equations. `src/npend/validation/` is a second plant on MuJoCo that shares no dynamics code with them. The controller is unchanged and sees encoder readings only. Probes 22 to 24 in [docs/reports/method-search/probes.md](docs/reports/method-search/probes.md) have the predictions and results; the table is [docs/reports/validation/results.md](docs/reports/validation/results.md).
+
+- **With no extra effects the two simulators agree.** Open-loop motion matches to 1e-7 rad, and the base rig scores 179 of 180 on three transitions and 57 of 60 on 000 to 011 (180 and 59 on the repository's own plant).
+- **With six kinds of unmodelled effect at sizes guessed for an ordinary belt-driven rig, it scores 43 of 180 and 9 of 60.** No swing-up succeeds.
+- **Belt stretch is the cause.** A drive that resonates at 35 Hz, with the cart's position read at the motor, gives 36 of 180 by itself. At 80 Hz the swing-up mostly works and two other transitions lose a third to a half; at 120 Hz and above everything is back. So this controller needs a drive whose first resonance is above roughly 100 Hz, or it needs to know about the resonance.
+- **Stiction and link flex cost nothing visible** (177 and 179 of 180).
+- **Part of the loss is the calibration, not the controller.** Given each rig's true constants, the controller handles the 80 Hz drive (58 of 60) and still fails completely at 35 Hz. The 2 second fit is thrown off by effects it cannot represent, and 101 to 111 is the transition that does not forgive it.
+- **Encoder error that varies with angle costs trials, and so do the motor's cogging and force ripple together,** on 101 to 111 and 000 to 011 (163 to 168 of 180 pooled, 37 to 41 of 60 on 000 to 011) and leave the swing-up whole.
+
+Every effect size is an estimate, not a measurement, and this is still simulation: it shows that the method as built depends on a stiff drive, not what a built rig will do.
 
 ## Setup
 
@@ -89,6 +102,10 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
     # one transition, with the calibration, on any rig
     ./dev python scripts/score_calibrated.py --n 3 --grade mid --joint-friction 0.02 --start 000 --target 111 --trials 60 --seed 1 --identify 2 --out out/identified_mid.jsonl
 
+    # score a level of the validation plant (MuJoCo), then write its table
+    ./dev python scripts/score_validation.py run --level belt
+    ./dev python scripts/score_validation.py report --out docs/reports/validation/results.md
+
     # watch a tracked motion
     ./dev python scripts/demo_tracker.py --joint-friction 0.02 --n 3 --grade lab --start 000 --target 111
 
@@ -101,13 +118,14 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 | `data/references*/` | Planned reference libraries and feasibility tables, one folder per rig variant |
 | `docs/reports/rulings.md` | Every decision, who made it, and what it costs if wrong |
 | `docs/reports/stage-6/` | Stage 6 plan, predictions and results |
-| `docs/reports/method-search/` | The 21 probes of stages 4 to 5, each with its prediction written before the run |
+| `docs/reports/method-search/` | The probes, each with its prediction written before the run: 1 to 21 from stages 4 to 5, 22 to 24 on the validation plant |
+| `src/npend/validation/`, `docs/reports/validation/` | The independent MuJoCo plant, and the table of its results |
 | `docs/reference/` | Detail that used to be in this file: [planner](docs/reference/planner.md), [tracker](docs/reference/tracker.md), [learned baselines](docs/reference/learned.md), [simulator checks, limits and conventions](docs/reference/simulator.md), and the [long-form status of 2026-12-10](docs/reference/status-2026-12-10.md) |
 | `docs/superpowers/` | The original design spec and the stage 1 to 3 build plans, kept as history |
 
 ## Open work
 
-- **An independent validation plant.** A second simulator (MuJoCo) with effects the fit cannot represent: stiction, belt stretch, backlash, link flex, actuator and encoder faults. It tests whether identify-then-plan holds up when the rig is not the model. In progress.
+- **Making the method survive the validation plant.** Three pieces, none started (probe 24): a calibration fit that unmodelled effects corrupt less, the belt's resonance in the controller's model or a filter at it, and reading the encoder offsets with links up as well as hanging. Also owed there: all eight transitions and a second seed.
 - **All 56 three-link transitions on the stage 6 base rig.** Eight are scored so far. In progress.
 - **A learned controller trained on the identified model**, the recipe Koo et al. used on hardware. Written up as a probe, not yet run (it needs a GPU and hours of training).
 - **A physical rig**, to check the simulator and the method against real hardware.
