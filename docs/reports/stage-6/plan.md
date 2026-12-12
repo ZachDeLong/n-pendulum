@@ -387,6 +387,12 @@ For a builder this reads: a cart heavy against its links (5 kg under 1.75 kg her
 - The cart rule fails trials only at all-up: the same three rigs (11, 14, 57) on six of the seven transitions into 111, and five rigs on 110 to 111, all within 0.10 m of the centre but with the cart's mean speed over the last second just over the 0.10 m/s figure (0.10 to 0.15), as in run 11. Every other target is 100% under the cart rule wherever the links pass.
 - Not done here: a fix for 001 to 011. The candidates are the ones probes.md names (the motion selected by trials, or the route through 000: 001 to 000 scores 60 and 000 to 011 scores 59 here, so the route would be expected to pass at about 59).
 
+## Run 15: 001 to 011 as a route through 000 (2026-12-12)
+
+`./dev python scripts/score_calibrated.py --n 3 --grade mid --joint-friction 0.2 --link-mass 10 --cart-mass 5 --route 001 000 011 --trials 60 --seed 21 --identify 2 --integral --use-offsets --fits-from out/stage6/base/000_111.jsonl --out out/stage6_routes/001_000_011.jsonl`: the same 60 rigs and fits as the base point, the two stored motions joined into one reference and replanned per rig as any other.
+
+**Prediction (written before the run).** Its two legs score 60 (001 to 000) and 59 (000 to 011) on their own in run 14, and the hold at 011 after 000 to 011 loses rig 0 to the band. So the route scores 57 or more of 60, with at most one or two holds just outside the band and no cart at the track end; the cart rule fails no trial the links pass. With it, all 56 are reachable at 95% on the base rig, 55 directly and one as a route, as on `lab` in probes.md. Under 57 would mean the joined motion is harder to replan than its legs.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
