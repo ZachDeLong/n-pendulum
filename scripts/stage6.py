@@ -127,6 +127,37 @@ def _pooled_cells(rs: list) -> list[str]:
             f"{kc} of {n}, {100 * kc / n:.1f}% ({100 * loc:.1f} to {100 * hic:.1f})"]
 
 
+def _all_transitions(folder: str) -> list[str]:
+    """The section for the base point once more than TRANSITIONS has been scored there: every transition's count
+    under both rules, as a start-by-target table, and the totals by target."""
+    recs = {t: rs for t, rs in _point(folder).items() if len(rs) == RIGS}
+    if len(recs) <= len(TRANSITIONS):
+        return []
+    cfgs = [f"{i:03b}" for i in range(8)]
+    lines = ["", "## Every transition scored on the base point", "",
+             f"{len(recs)} of 56 transitions scored. Each cell is successes of {RIGS} under the links-only rule, then with "
+             "the cart judged (in brackets); rows are the start, columns the target. A transition passes at 57 or more. "
+             "Intervals in the second table take rigs as clusters, as above.", "",
+             "| start | " + " | ".join(cfgs) + " |", "|" + "---|" * 9]
+    for a in cfgs:
+        row = [a]
+        for b in cfgs:
+            rs = recs.get(f"{a}_{b}")
+            row.append("" if rs is None else
+                       f"{sum(r['success'] for r in rs)} ({sum(r.get('success_cart', False) for r in rs)})")
+        lines.append("| " + " | ".join(row) + " |")
+    lines += ["", "| target | transitions scored | passing | trials | cart judged |", "|---|---|---|---|---|"]
+    groups = [(b, [t for t in recs if t.endswith("_" + b)]) for b in cfgs]
+    groups += [("not 011", [t for t in recs if not t.endswith("_011")]), ("all", list(recs))]
+    for name, ts in groups:
+        if not ts:
+            continue
+        rs = [r for t in ts for r in recs[t]]
+        passing = sum(sum(r["success"] for r in recs[t]) >= 0.95 * len(recs[t]) for t in ts)
+        lines.append(f"| {name} | {len(ts)} | {passing} | " + " | ".join(_pooled_cells(rs)) + " |")
+    return lines
+
+
 def report(args):
     lines = ["# Stage 6 results", "",
              "Written by `scripts/stage6.py report` from the trial records under `out/stage6`. Each cell is successes "
@@ -210,6 +241,7 @@ def report(args):
         lines.append(f"| {os.path.basename(folder)} | {len(rs)} | {cal} | {unplanned} | {plant} | {band} | {cart} | "
                      f"{100 * ends[len(ends) // 2]:.1f} | {100 * max(holds):.0f} |" if ends else
                      f"| {os.path.basename(folder)} | {len(rs)} | {cal} | {unplanned} | {plant} | {band} | {cart} | | |")
+    lines += _all_transitions(os.path.join(ROOT, "base"))
     text = "\n".join(lines) + "\n"
     if args.out:
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
