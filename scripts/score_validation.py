@@ -15,7 +15,7 @@ plant's own random numbers, so a trial is not the same run as the stage 6 trial 
 
 One JSON line per rig and transition is appended to out/validation/<level>/<start>_<target>.jsonl; what is
 already there is skipped, so an interrupted run is continued by the same command.  --rigs-first N runs only the
-first N rigs.  `report` writes one table of every level found.
+first N rigs.  --set NAME=VALUE changes a field of the level's effects (with its own --point).  `report` writes one table of every level found.
 """
 
 import os
@@ -68,7 +68,8 @@ def _task(job):
     _, spec, (i, tids) = job
     t0 = time.perf_counter()
     try:
-        eff = LEVELS[spec["level"]]
+        import dataclasses
+        eff = dataclasses.replace(LEVELS[spec["level"]], **spec.get("overrides", {}))
         jf, lm, cm = BASE_RIG["joint_friction"], BASE_RIG["link_mass"], BASE_RIG["cart_mass"]
         cfg, p, hw = _conditions(N, GRADE, jf, "full", 0.0, lm, cm)
         frac = uncertainty(GRADE)
@@ -77,7 +78,7 @@ def _task(job):
         keys = jax.random.split(jax.random.key(spec["seed"]), spec["rigs"])
         p_i, hw_i = trial_params("full", keys[i], p, hw, frac)
         line = dict(rig=i, level=spec["level"], effects=effects_dict(eff), seed=spec["seed"], rigs=spec["rigs"],
-                    identify=spec["identify"], nominal_plan=spec["nominal"])
+                    identify=spec["identify"], nominal_plan=spec["nominal"], overrides=spec.get("overrides", {}))
 
         def plant(stream):
             return Plant(cfg, p, p_i, hw_i, eff, np.random.default_rng([spec["seed"], i, 0]),
@@ -129,7 +130,7 @@ def _read(folder: str) -> dict:
 
 
 def run(args):
-    from npend.validation.plant import LEVELS
+    from npend.validation.plant import LEVELS, Effects
     if args.level not in LEVELS:
         raise SystemExit(f"unknown level {args.level!r}; known: {sorted(LEVELS)}")
     folder = os.path.join(ROOT, args.point or args.level)
@@ -141,7 +142,16 @@ def run(args):
         tids = [t for t in args.transitions if i not in done.get(t, ())]
         if tids:
             jobs.append((0, None, (i, tids)))
-    spec = dict(level=args.level, seed=args.seed, rigs=args.rigs, identify=args.identify, nominal=args.nominal)
+    overrides = {}
+    for item in args.set:
+        name, _, value = item.partition("=")
+        if name not in Effects.__dataclass_fields__ or not value:
+            raise SystemExit(f"--set takes NAME=VALUE with NAME a field of Effects, got {item!r}")
+        overrides[name] = type(getattr(Effects(), name))(float(value))
+    if overrides and not args.point:
+        raise SystemExit("a run with --set needs its own --point")
+    spec = dict(level=args.level, seed=args.seed, rigs=args.rigs, identify=args.identify, nominal=args.nominal,
+                overrides=overrides)
     jobs = [(0, spec, j[2]) for j in jobs]
     print(f"{args.level}: {len(jobs)} rigs to run into {folder}", flush=True)
     t0 = time.perf_counter()
@@ -230,6 +240,8 @@ def main():
     r.add_argument("--identify", type=float, default=IDENTIFY, help="s of calibration run")
     r.add_argument("--nominal", action="store_true",
                    help="no calibration: the library's motion and the tracker for the drawing's constants")
+    r.add_argument("--set", nargs="+", default=[], metavar="NAME=VALUE",
+                   help="change fields of the level's Effects, e.g. belt_hz=70 (give the run its own --point)")
     r.add_argument("--workers", type=int, default=4)
     r.set_defaults(fn=run)
     t = sub.add_parser("report")

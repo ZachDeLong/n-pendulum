@@ -712,3 +712,33 @@ On the same rigs the repository's own plant scored 60, 60, 60 and 59 of 60 (stag
 I also expect the fit's leftover mismatch to rise on `belt`, `encoder` and `all` (median above 0.05 against about 0.02 on `parity`), and failures on `encoder` and `all` to be mostly the cart (track end, or the cart rule) and not the links' band.
 
 **What each outcome means.** `parity` under 174 or with 011 under 50: the two plants disagree and nothing else here can be read until that is found. `all` at 171 or more pooled: the method does not depend on the plant having the fitted form, at these sizes, and the next step is the same on all eight transitions and a second seed. `all` between 150 and 170: it survives with a visible cost, and the single-group levels say which effect to deal with first (a notch for the belt, an offset reading with links up, friction with a breakaway term in the fit). `all` under 150 while every single group passes: the effects compound and need to be studied in pairs. Any single group under 162: that effect at that size breaks the method as built, and what the controller would need is the next probe. `severe` is there to show where it breaks; if it passes, the sizes were too timid. Whatever comes out, this is still simulation with invented sizes: it can show that the method does not need its own model to be exact, and it cannot show that a built rig will work. One seed, four transitions, 60 rigs.
+
+## Probe 23: how stiff the drive has to be, and which actuator error does the damage
+
+Written 2026-12-12, before its runs, while probe 22's last levels (`backlash`, `flex`, `severe`) were still running. What was known when this was written: probe 22's `parity`, `all`, `all_nominal`, `belt`, `encoder`, `stiction` and `actuator` in full, and the first 20 rigs of `backlash` (swing-up 20 of 20, 101 to 111 13, 000 to 011 9). Probe 22's own result is written under it once those levels finish.
+
+**The doubt.** Probe 22 found two things its predictions missed. A 35 Hz belt alone takes the swing-up from 60 of 60 to 0 of 60, the cart leaving the track within a few tenths of a second of the motion's end, with fits whose mass errors are about 1%. And the `actuator` group costs 12 of 60 on 101 to 111 and 16 on 000 to 011 without touching the swing-up, and the failures do not follow the force-constant error. Two questions follow, and neither can be read from probe 22: how stiff must the drive be before the controller as built works, and which of the actuator's five errors is the one that matters. A third comes with them: `backlash` puts its 0.1 mm of play on an 80 Hz coupling with the motor as a second mass, so its losses may be the coupling's and not the play's.
+
+**Setup.** As probe 22, the first 30 rigs of the 60, with `--set` changing one figure of a level:
+
+- Drive stiffness: `belt` with the resonance at 50, 80, 120 and 200 Hz (points `belt_50` and so on), transitions 000 to 111, 101 to 111 and 000 to 011. `belt_80` is also `backlash` without the play.
+- Actuator: `parity` plus one part of the actuator group at its typical size, transitions 101 to 111 and 000 to 011: the force-constant error alone (`act_gain`, 5%), the ripple alone (`act_ripple`, 3%), the cogging force alone (`act_cogging`, 0.5% of the force limit, about 1 N), and the deadband with the 12 bit command (`act_deadband`, 0.5%).
+
+On those 30 rigs `parity` scored 30, 29 and 28 on the three transitions (read from its records).
+
+**Predictions.**
+
+| Point | 000 to 111 | 101 to 111 | 000 to 011 |
+|---|---|---|---|
+| belt_50 | under 10 | under 10 | under 10 |
+| belt_80 | 28 or more | 16 to 24 | 10 to 18 |
+| belt_120 | 28 or more | 22 to 28 | 18 to 26 |
+| belt_200 | 29 or more | 27 or more | 25 or more |
+| act_gain | | 27 or more | 25 or more |
+| act_ripple | | 23 to 29 | 20 to 27 |
+| act_cogging | | 24 or fewer | 22 or fewer |
+| act_deadband | | 27 or more | 25 or more |
+
+Reasoning. The belt failures come as the motion hands over to the hold with links up, where the feedback is strongest, and the fits are good; so I read them as the loop driving the resonance, and expect a threshold in frequency: the swing-up back by 80 Hz (the first `backlash` rigs say so), the two fragile transitions only by 200 Hz. `belt_80` should score what `backlash` scores, which would clear the play itself. Of the actuator's parts I suspect the cogging force: a force of about 1 N that changes sign every 16 mm of travel, beside 2.5 N of cart friction, acts on the cart exactly while the hold is making small corrections, and it also spoils the fit (the leftover mismatch on `actuator` is 0.1 to 0.9 against 0.012 on `parity`). The force-constant error should be harmless because the fit can absorb it, and the deadband of 1 N is below the cart's friction. I am not confident in the split between ripple and cogging.
+
+**What each outcome means.** A clear threshold in the belt rows gives the first hardware requirement that comes from the validation plant: the drive's resonance has to be above it for this controller, or the controller needs the resonance in its model (the fit could carry a motor mass and a belt stiffness) or a filter at it. If even 200 Hz does not restore the fragile transitions, the second mass itself, and not its frequency, is what hurts, and the motor's share of the mass is the next thing to vary. If `belt_80` scores well above `backlash`, the play matters after all. In the actuator rows, the part that loses the most is the one to put into the fitted model or to specify the motor by; if no single part loses more than 3 of 30, they act together and the group has to be studied in pairs. 30 rigs per point, one seed: a difference of 3 or 4 between two rows is not a finding.

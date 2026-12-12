@@ -47,10 +47,12 @@ def follow(plant: Plant, cfg, n: int, grade: str, d, hw, p_model, start) -> dict
     ps = init_state(d)
     y = plant.reset(start)
     hold = peak = hold_cart = rest_v = 0.0
+    fail_s = None
     for t in range(K + S + H):
         ps, cmd = policy(ps, jnp.asarray(y), t)
         y = plant.step(float(cmd))
         if plant.failed:
+            fail_s = (t + 1) * dt
             break
         q, qd = plant.truth()
         peak = max(peak, abs(q[0]) / plant.track_half)
@@ -64,5 +66,5 @@ def follow(plant: Plant, cfg, n: int, grade: str, d, hw, p_model, start) -> dict
     ok = bool(not failed and hold <= BAND)
     return dict(success=ok, failed=failed, hold_err_deg=float(np.degrees(hold)), track_use=float(peak),
                 hold_cart_m=float(hold_cart), end_cart_m=float(q[0]), end_cart_speed_mps=float(qd[0]),
-                end_cart_mean_speed_mps=float(rest_v),
+                end_cart_mean_speed_mps=float(rest_v), fail_s=fail_s, ref_s=K * dt,
                 success_cart=bool(ok and cart_ok(float(q[0]), rest_v, x_end)))
