@@ -9,6 +9,7 @@ dependencies = [
     "imageio-ffmpeg",
     "casadi",
     "scipy",
+    "mujoco",
 ]
 
 [dependency-groups]

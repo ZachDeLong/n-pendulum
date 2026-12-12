@@ -668,3 +668,47 @@ What it shows:
 **What it means, by the rule written before the run:** the holds fail, so the next probe is one change to the hand-over, written before it is run. The records point at the hold, not at the motions. Candidates, none tried: switch the hold on at a smaller swing (longer wait), a hold with a softer cart gain for the catch, or a controller that takes energy out of large swings so that the wait shrinks as well. One seed, three motions, `mid` only.
 
 **Probe 19 was stopped on 2026-12-10 at a transition boundary so the session could be handed over; it resumes by rerunning `out/run_id56_lab_2s_1000.sh`.** At that point 46 of 56 transitions were complete at 250 trials: 45 at 0.95 or above, 33 at 250 of 250, 000->011 at 240, 001->011 at 155 (fails directly, as predicted), and 11,219 of 11,250 direct trials (99.7%) not counting 001->011. Not a result yet.
+
+## Probe 22: the same method on a plant it was not fitted to
+
+Written 2026-12-12, before the run.
+
+**The doubt.** An outside review of 2026-12-12 put it as "the simulator is grading its own homework", and the README already lists it as a limit: every rig scored so far has exactly the form the fit assumes. The calibration record is produced by `npend.dynamics`, and the fit, the planner and the tracker all use `npend.dynamics`. A real rig has friction that sticks, a belt that stretches, play in the drive, links that bend, a motor whose force is not what was asked for, and encoders whose error depends on the angle. None of these has a term in the fitted model. So: does identify-then-plan still carry the base rig when the plant has them?
+
+**What was built** (`src/npend/validation/`, `scripts/score_validation.py`, `tests/test_validation_plant.py`). A second plant on MuJoCo 4.1 that shares no dynamics code with the rest: MuJoCo's rigid-body motion in joint-relative coordinates with its own RK4, and the drive (delay, jitter, lag, speed-dependent force limit), the encoders and the pushes written again in NumPy. The controller's side is unchanged and sees encoder readings only: the calibration's cart loop, `identify`, `replan`, and the tracker with the integral hold and the offsets read at rest. The effects it can add:
+
+| Group | What it is | Typical | Severe |
+|---|---|---|---|
+| stiction | joint and cart dry friction as a constraint that really sticks, larger at rest than moving (Stribeck, dying away over 0.05 rad/s and 0.01 m/s) | 1.5 times the Coulomb figure at rest | 2.5 times |
+| belt | the motor is a second mass (30% of the cart's), joined to the cart by a spring and damper (damping ratio 0.05); force acts on the motor and the cart's encoder is on the motor shaft | 35 Hz resonance | 15 Hz |
+| backlash | play in that coupling (on an 80 Hz coupling when there is no belt figure) | 0.1 mm | 0.5 mm |
+| flex | each link is two rigid halves on a stiff hinge at its middle (damping ratio 0.02); the encoder sees the inner half, the trial is judged on the line from joint to far end | 60 Hz | 25 Hz |
+| actuator | force constant off by a fixed factor per rig; force ripple with position (32 mm period); cogging force with no command; command quantized; small commands give nothing | 5%, 3%, 0.5% of the force limit, 12 bit, 0.5% | 15%, 8%, 1.5%, 10 bit, 1.5% |
+| encoder | each joint encoder's error varies once and twice per turn, random phase per joint (on top of the fixed offset and the 16 bit steps) | 0.10 and 0.05 degrees | 0.30 and 0.15 degrees |
+
+Every figure in the table is mine (Claude's), chosen as what a belt-driven rig of this size with ordinary parts might show; none is measured, and the split of a group into "typical" and "severe" is a judgement. The plant keeps the base rig's own limits as they are (delay, lag, 16 bit, pushes at 0.05, parts within 5%, joint friction drawn between half and twice 2e-4 N m).
+
+**Checked before this was written** (no effect level was scored). With no effects and no friction the MuJoCo plant and `npend.dynamics` agree to 1e-7 rad over one second of a forced swing of all three links, and to five decimals over two seconds of chaotic tumbling; so the equations of motion this project derived by hand are confirmed by a second engine. With friction they agree to 2e-4 (this plant holds the tanh friction term over a physics step). One rig was run through the whole script on the level with no effects, one transition (000 to 111, a success, hold error 3.7 degrees) to see that the script works. In open loop, at the typical sizes, the belt changes the links' motion by about 0.003 rad over a second, flex by 0.00006, all together by 0.04.
+
+**Setup.** The stage 6 base point: three links on `mid`, `params.BASE_RIG`, the 60 rigs of seed 21 (the same parameter draws), 2 s calibration, the four first-pass transitions (000 to 111, 101 to 111, 111 to 000, and 000 to 011 on its own). Pushes and jitter come from this plant's own random numbers, so trials are not the stage 6 trials rig for rig. Levels: `parity` (no effects), each group alone at its typical size, `all` (every group at typical), `severe` (every group at severe), and `all_nominal` (the `all` plant with no calibration: library motion, tracker for the drawing). `./dev python scripts/score_validation.py run --level NAME`, records in `out/validation/NAME/`.
+
+On the same rigs the repository's own plant scored 60, 60, 60 and 59 of 60 (stage 6, run 9).
+
+**Predictions.** "Pooled" is the three transitions that do not end at 011, of 180.
+
+| Level | Pooled | 000 to 011 | Why |
+|---|---|---|---|
+| parity | 177 or more | 54 to 60 | the same physics on another engine; only the push draws differ |
+| stiction | 171 or more | 50 to 59 | at rest the joints see 3e-4 N m, and stage 6 passed 3e-4 as plain Coulomb friction (180 and 55) |
+| belt | 162 or more, best guess 174 | 45 to 58 | the one I am least sure of: a 35 Hz resonance with little damping sits not far above where the feedback is still strong; I expect ringing, not collapse |
+| backlash | 174 or more | within 4 of parity | 0.1 mm of cart is 0.02 degrees of link |
+| flex | 174 or more | within 4 of parity | the links' own bending is tiny beside the 5 degree band |
+| actuator | 171 or more | 50 to 59 | a wrong force constant is the same as every mass being off by that factor, which the fit can absorb; the ripple is smaller than the pushes |
+| encoder | 165 or more | 40 to 56 | the offsets are read with the links hanging, and the once-per-turn error is different with a link up (up to 0.2 degrees on the first joint at 111, on the second at 011); the integral hold has to absorb it, and near its cap it may not |
+| all | 150 to 175, best guess 165 | 35 to 52 | the belt and the encoder error together; I do not expect the 95% bar to be shown |
+| severe | under 90 | under 20 | a 15 Hz belt alone should defeat the tracker |
+| all_nominal | under 120 | under 30 | as on the repository's plant, the plan for the drawing does not carry a drawn rig |
+
+I also expect the fit's leftover mismatch to rise on `belt`, `encoder` and `all` (median above 0.05 against about 0.02 on `parity`), and failures on `encoder` and `all` to be mostly the cart (track end, or the cart rule) and not the links' band.
+
+**What each outcome means.** `parity` under 174 or with 011 under 50: the two plants disagree and nothing else here can be read until that is found. `all` at 171 or more pooled: the method does not depend on the plant having the fitted form, at these sizes, and the next step is the same on all eight transitions and a second seed. `all` between 150 and 170: it survives with a visible cost, and the single-group levels say which effect to deal with first (a notch for the belt, an offset reading with links up, friction with a breakaway term in the fit). `all` under 150 while every single group passes: the effects compound and need to be studied in pairs. Any single group under 162: that effect at that size breaks the method as built, and what the controller would need is the next probe. `severe` is there to show where it breaks; if it passes, the sizes were too timid. Whatever comes out, this is still simulation with invented sizes: it can show that the method does not need its own model to be exact, and it cannot show that a built rig will work. One seed, four transitions, 60 rigs.
