@@ -42,7 +42,7 @@ The same columns over several points (for a second seed: other rigs), rigs as cl
 
 | point | trials | calibration left the track | not replanned | plant failed (track end or fall) | links outside the band | cart not at rest near the centre only | median cart at end, cm | largest cart excursion in the hold, cm |
 |---|---|---|---|---|---|---|---|---|
-| base | 480 | 0 | 1 | 0 | 1 | 6 | 1.0 | 12 |
+| base | 3360 | 0 | 2 | 29 | 7 | 23 | 0.7 | 21 |
 | base_lasttick | 480 | 0 | 1 | 0 | 1 | 28 | 1.0 | 12 |
 | base_seed22 | 480 | 0 | 0 | 2 | 6 | 5 | 1.1 | 12 |
 | cart1 | 480 | 0 | 0 | 40 | 1 | 18 | 0.5 | 14 |
@@ -67,3 +67,31 @@ The same columns over several points (for a second seed: other rigs), rigs as cl
 | push_0.10_cm5 | 240 | 0 | 0 | 2 | 97 | 13 | 0.4 | 22 |
 | spread_0.10 | 240 | 0 | 1 | 0 | 3 | 5 | 0.7 | 9 |
 | spread_0.20 | 240 | 0 | 1 | 0 | 7 | 10 | 0.7 | 10 |
+
+## Every transition scored on the base point
+
+56 of 56 transitions scored. Each cell is successes of 60 under the links-only rule, then with the cart judged (in brackets); rows are the start, columns the target. A transition passes at 57 or more. Intervals in the second table take rigs as clusters, as above.
+
+| start | 000 | 001 | 010 | 011 | 100 | 101 | 110 | 111 |
+|---|---|---|---|---|---|---|---|---|
+| 000 |  | 60 (60) | 60 (60) | 59 (59) | 60 (60) | 60 (60) | 60 (60) | 60 (57) |
+| 001 | 60 (60) |  | 60 (60) | 31 (31) | 60 (60) | 60 (60) | 60 (60) | 60 (57) |
+| 010 | 60 (60) | 59 (59) |  | 58 (58) | 60 (60) | 60 (60) | 60 (60) | 60 (57) |
+| 011 | 60 (60) | 60 (60) | 60 (60) |  | 60 (60) | 60 (60) | 60 (60) | 60 (57) |
+| 100 | 60 (60) | 60 (60) | 59 (59) | 59 (59) |  | 60 (60) | 60 (60) | 60 (57) |
+| 101 | 60 (60) | 60 (60) | 60 (60) | 59 (59) | 60 (60) |  | 60 (60) | 60 (57) |
+| 110 | 60 (60) | 60 (60) | 59 (59) | 60 (60) | 60 (60) | 60 (60) |  | 60 (55) |
+| 111 | 60 (60) | 60 (60) | 60 (60) | 59 (59) | 60 (60) | 60 (60) | 60 (60) |  |
+
+| target | transitions scored | passing | trials | cart judged |
+|---|---|---|---|---|
+| 000 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 420 of 420, 100.0% (99.1 to 100.0) |
+| 001 | 7 | 7 | 419 of 420, 99.8% (98.7 to 100.0; deff 1.00) | 419 of 420, 99.8% (98.7 to 100.0) |
+| 010 | 7 | 7 | 418 of 420, 99.5% (98.3 to 99.9; deff 1.00) | 418 of 420, 99.5% (98.3 to 99.9) |
+| 011 | 7 | 6 | 385 of 420, 91.7% (88.2 to 94.2; deff 1.29) | 385 of 420, 91.7% (88.2 to 94.2) |
+| 100 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 420 of 420, 100.0% (99.1 to 100.0) |
+| 101 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 420 of 420, 100.0% (99.1 to 100.0) |
+| 110 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 420 of 420, 100.0% (99.1 to 100.0) |
+| 111 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 397 of 420, 94.5% (87.0 to 97.8) |
+| not 011 | 49 | 49 | 2937 of 2940, 99.9% (99.7 to 100.0; deff 1.00) | 2914 of 2940, 99.1% (98.0 to 99.6) |
+| all | 56 | 55 | 3322 of 3360, 98.9% (98.4 to 99.2; deff 1.19) | 3299 of 3360, 98.2% (97.3 to 98.8) |
