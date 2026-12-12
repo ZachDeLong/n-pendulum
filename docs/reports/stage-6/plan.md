@@ -417,6 +417,8 @@ Written while run 16 was still running, with its counts so far in view: 6 ms and
 
 **Prediction for 15 bits (written before its run).** The swing-up and the swing-down 57 or more; 101 to 111 between the base's 60 and 14 bits' count, and under 57; 000 to 011 under 57. If 15 bits passes all four, the edge is between 14 and 15 bits and the base's 16 has one bit of margin; if it fails as predicted, the base rig's encoders are the tightest figure of the grade.
 
+**16 ms cannot be run (2026-12-12).** The simulator refused `delay_s=0.016` before any trial: its delay line holds 63 physics steps and 16 ms with the jitter step needs 65. No trial was scored at `delay_16ms`. The largest whole number of control ticks that fits is 15 ms, so the point is `delay_15ms` (`delay_s=0.015`), under the prediction written above for 16 ms, unchanged.
+
 ## Run 17: one and two links on the base rig
 
 Libraries for one and two links on the base rig exist on `mid` and are planned first on `lab` and `hobby` (`plan_all.py --n 1 2 --grades lab hobby --joint-friction 0.2 --link-mass 10 --cart-mass 5`; the cart is five times each grade's own: 10 kg on `lab`, 2.5 kg on `hobby`). Then `stage6.py run --n 1 --transitions 0_1 1_0` and `--n 2` with all twelve, on each grade (points `links1_mid`, `links2_mid`, and the same with `lab` and `hobby`), seed 21, 60 rigs, 2 s calibration.
