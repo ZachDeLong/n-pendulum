@@ -97,6 +97,8 @@ def run(args):
             cmd[cmd.index("--cart-mass") + 1] = f"{args.cart_mass:g}"
         if args.cart_drive is not None:
             cmd += ["--cart-drive", f"{args.cart_drive:g}"]
+        if args.keep_unverified:
+            cmd += ["--keep-unverified"]
         if args.set:
             cmd += ["--set", *args.set]
         if first is not None:
@@ -153,6 +155,8 @@ def report(args):
             what.append("cart speed judged at the last tick")
         if not any_rec.get("integral", False):
             what.append("plain hold")
+        if any_rec.get("keep_unverified"):
+            what.append("unverified replans tracked")
         row = [os.path.basename(folder), ", ".join(what) or "none"]
         pooled = []
         for t in tids:
@@ -197,7 +201,7 @@ def report(args):
         if not rs:
             continue
         cal = sum(r.get("replan_status") == "calibration left the track" for r in rs)
-        unplanned = sum(r.get("replan_status") not in (None, "verified", "calibration left the track") for r in rs)
+        unplanned = sum(r.get("replan_status") not in (None, "verified", "not verified, kept", "calibration left the track") for r in rs)
         plant = sum(r["failed"] for r in rs) - cal - unplanned
         band = sum((not r["failed"]) and (not r["success"]) for r in rs)
         cart = sum(r["success"] and not r.get("success_cart", False) for r in rs)
@@ -236,6 +240,8 @@ def main():
     r.add_argument("--cart-drive", type=float, default=None,
                    help="cart friction and force limit of a cart this multiple of the grade's, with the mass of --cart-mass "
                         "(or the rig's): the cart's mass alone changes; its library must be planned with the same --cart-drive")
+    r.add_argument("--keep-unverified", action="store_true",
+                   help="diagnostic: track replanned motions that fail their check (scripts/score_calibrated.py)")
     r.add_argument("--workers", type=int, default=4)
     r.set_defaults(fn=run)
     t = sub.add_parser("report")

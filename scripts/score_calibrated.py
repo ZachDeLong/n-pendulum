@@ -76,6 +76,8 @@ OVERRIDES = {
     "enc_offset_deg": "largest fixed offset of a joint encoder, degrees (default 0.05)",
     "delay_s": "command delay, s; a whole number of control ticks (grades: 4e-3, 2e-3, 5e-4)",
     "motor_lag_s": "motor lag time constant, s (grades: 5e-3, 2e-3, 1e-3)",
+    "f_max": "motor force limit, N, for the plant and the tracker; the library and the replanning keep the rig's own "
+             "(pushes on the cart are a share of it, so they grow with it)",
 }
 
 
@@ -179,7 +181,7 @@ def _task(job):
                              theta_error=[float(v) for v in fit.theta - np.concatenate(
                                  [np.log(np.asarray(getattr(p_i, f) / getattr(p, f))).ravel() for f in ident.FIELDS])])
             if spec["replan"]:
-                ref, note = replan(model, lib, p_d, chain)
+                ref, note = replan(model, lib, p_d, chain, keep_unverified=spec.get("keep_unverified", False))
                 if ref is None:
                     records.append(dict(trial=i, success=False, failed=True, hold_err_deg=None, track_use=None,
                                         replan_status=note, **extra, **spec["line"]))
@@ -246,6 +248,8 @@ def main():
     ap.add_argument("--trials", type=int, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--replan", action="store_true", help="also plan the motion again for each trial's parameters")
+    ap.add_argument("--keep-unverified", action="store_true",
+                    help="diagnostic: track a replanned motion that fails its check instead of counting the trial as failed")
     ap.add_argument("--first", type=int, default=None, help="run only the first N trials")
     ap.add_argument("--identify", type=float, default=None,
                     help="s of calibration run: fit the rig's constants from it instead of being given them (implies --replan)")
@@ -285,6 +289,8 @@ def main():
     new = dict(link_mass=args.link_mass, integral=args.integral, use_offsets=args.use_offsets, overrides=overrides)
     if args.cart_mass != 1.0:                    # lines of runs on the grade's own cart do not carry it
         new["cart_mass"] = args.cart_mass
+    if args.keep_unverified:
+        new["keep_unverified"] = True
     if args.cart_drive is not None and args.cart_drive != args.cart_mass:    # nor do lines whose cart friction and force follow its mass
         new["cart_drive"] = args.cart_drive
     if new != dict(link_mass=1.0, integral=False, use_offsets=False, overrides={}):    # lines of earlier runs carry none of these

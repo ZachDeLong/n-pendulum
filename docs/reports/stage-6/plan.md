@@ -320,6 +320,16 @@ The first two change the mass alone. The last is the opposite: the mass of the b
 
 **What each outcome means.** If the prediction holds, the README's claim becomes one about the motor: the hold at 011 needs a force limit well above what the links' weight alone sets (about 200 N for these links, against 82.5 N), and the cart can be light. If `cm1_cd5` fails as `cart1` did (about 19 of 60), the mass ratio matters in itself, the README claim stands with the mechanism still unknown, and the fits of the cart's mass and friction are the first thing to read. Anything between means both, and the claim is reworded to name both.
 
+**Result, `cm1_cd5` (2026-12-12): counted as wrong, but not for the reason the prediction was about.** 000 to 011: 22 of 60. 000 to 111: 23 of 60. In both, 37 of the 60 rigs fail before the trial starts: the replanned motion does not pass its check (`planner.verify.check`), so the trial is counted as failed without being tracked. Of the rigs whose motion passes, 22 of 23 hold 011 and 23 of 23 swing up. Replaying a few of them, the refused motions miss the check's window tolerances by a little (open-loop drift of 2 to 4.4 mrad against 2 mrad, cart 1.1 to 1.5 mm against 1 mm), while the force, speed and track use are the same as for the accepted ones. A light cart under the 5 kg cart's bearings (2.5 N Coulomb on 1 kg, five times the base against its mass) is where the planner's model of the cart's friction and the simulator part ways the most. So mass alone does not break the hold at 011 on this evidence; it breaks the check on the replanned motion.
+
+Two diagnostic points follow from this, with predictions written before either runs:
+
+    ./dev python scripts/stage6.py run --point cm1_cd5_kept --cart-mass 1 --cart-drive 5 --keep-unverified --transitions 000_011 000_111
+    ./dev python scripts/stage6.py run --point cart1_f202 --rig cart1 --set f_max=202.5 --transitions 000_011 000_111
+
+- *`cm1_cd5_kept`*: the same rigs with the refused motions tracked anyway (`--keep-unverified`, a diagnostic and not the method). A drift of a few mrad over a check window is well inside what the closed loop corrects, so 000 to 011 scores 52 or more and the swing-up 55 or more. If the refused motions fail when tracked, the check is right to refuse them and the light cart's problem is real, in the plan rather than the hold.
+- *`cart1_f202`*: run 1c's 1 kg cart with its own bearings (1 N s/m, 0.5 N) but the base's force limit of 202.5 N in the plant and the tracker; the motion is still planned for 82.5 N, which only leaves the tracker more room. If the force limit is what broke `cart1` (19 of 60), 000 to 011 comes back to 50 or more. One thing moves with it: the pushes on the cart are a share of the force limit, so they grow from 4 N to 10 N. If the hold fails here by the cart reaching the track end as in `cart1`, the force limit is not the cause, or the larger pushes cancel its gain, and that is said rather than resolved.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
