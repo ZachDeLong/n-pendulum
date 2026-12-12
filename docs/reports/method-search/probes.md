@@ -827,3 +827,63 @@ Written 2026-12-12, before the run.
 - **101 to 111 is the transition that is sensitive to the fit.** It scored 60 of 60 in stage 6 on fits from clean records and loses a third to a half as soon as the record is slightly corrupted, by any of belt, ripple, cogging or encoder error. That was not known.
 
 **What it means, by the rule written before the run:** in between, so both. Three separate pieces of work follow, none started: a calibration whose fit is harder to corrupt (a longer or slower run, a fit that leaves out the band where the drive resonates, friction figures held nearer their priors), which by this result would move the drive requirement from about 100 Hz down towards 50 to 80 Hz and recover 101 to 111 under encoder error; the belt in the model or a filter at its resonance, for drives below that; and reading the encoder offsets with links up as well as hanging, for holds at folded configurations. The true-constants runs are not something a rig can do. 30 rigs per point, one seed.
+
+## Probe 25: a calibration fit that a ringing drive does not corrupt
+
+Written 2026-12-12, before the scored runs.
+
+**The doubt.** Probe 24 showed that on an 80 Hz drive the controller is fine when given the true constants (58 of 60) and that the 2 s fit is what fails (101 to 111: 15 of 30). Can the fit be made to ignore what it cannot model, and does that move the drive requirement?
+
+**What was measured first, to choose the change** (scratch scripts, 16 rigs, calibration records only; no trial scored). Two figures per fit: the leftover mismatch, and "model error", the difference between the fitted model and the rig's true rigid-body model over 0.25 s open-loop stretches of the swing-up and of 101 to 111 (root mean square over the link angles, rad; the drawing's model scores 0.11).
+
+- Why the fit goes wrong on a belt: the calibration's own cart loop sets the drive ringing (its command's spread rises from 37 to 50 N), the cart's speed read at the motor is off by 0.09 m/s (14% of its size) and the links are shaken at 80 Hz, which the 20 ms velocity fit smooths away. The windows then start from states the rigid model cannot continue. Model error 0.021 against 0.0023 on the rigid plant.
+- Low-pass filtering the readings and commands before the fit (zero phase): at 25 Hz the model error on the 80 Hz belt falls to 0.0051, on the 50 Hz belt from 0.0066 to 0.0036, and on the rigid plant from 0.0023 to 0.0014. 35 Hz does the same; 18 Hz is worse (0.0078 on the 80 Hz belt) and 12 Hz ruins the fit (0.016 on the rigid plant). 25 Hz was taken as the first value that worked, not tuned further.
+- A 4 s calibration, alone or with the filter, does not help (0.015 on the 80 Hz belt alone).
+- Fitting each encoder's angle-dependent error as four more constants per joint, which would have dealt with both of probe 24's encoder findings, does not work: the error it reports at the upright configurations is off by 0.15 degrees (median) where no correction at all is off by 0.18, on the rigid plant it invents an error of 0.07 degrees that is not there, and with a belt it is off by up to 2.5 degrees. A 2 s run with the links swinging about hanging does not pin that error down. The code was removed.
+- Cogging and ripple (model error 0.008) are untouched by any of this.
+
+**What was built.** `identify.make_identify(..., lowpass_hz=)`, off by default; `scripts/score_validation.py --fit lowpass_hz=25`.
+
+**Setup.** As probe 23: the first 30 rigs, transitions 000 to 111, 101 to 111 and 000 to 011. Points, each with the plain fit where it has not been run and with the filtered fit: the rigid plant (`parity`; plain 30, 29, 29), the 80 Hz belt (plain 27, 15, 20), the 50 Hz belt (plain 0, 0, 18), and two new plants: every effect of `all` with the belt at 120 Hz and with it at 80 Hz (`all_120`, `all_80`), which ask what the typical rig scores once its drive is stiff.
+
+**Predictions.**
+
+| Point | Fit | 000 to 111 | 101 to 111 | 000 to 011 |
+|---|---|---|---|---|
+| parity | filtered | 28 or more | 28 or more | 27 or more |
+| belt at 80 Hz | filtered | 28 or more | 22 to 28 | 22 to 28 |
+| belt at 50 Hz | filtered | 5 or fewer | 5 or fewer | 15 to 24 |
+| all_120 | plain | 27 or more | 10 to 20 | 8 to 18 |
+| all_120 | filtered | within 4 of plain | within 4 of plain | within 4 of plain |
+| all_80 | plain | 20 to 28 | 5 to 14 | 5 to 14 |
+| all_80 | filtered | 26 or more | 10 to 20 | 8 to 18 |
+
+Reasoning. On the 80 Hz belt the filter brings the model error to about where the encoder level's is, and the true constants gave 29, so 101 to 111 should recover most of the way but perhaps not all. At 50 Hz the swing-up failures are an oscillation in the hold with the cart on the track, which reads as the loop and not the fit, so I do not expect the filter to help there; no true-constants run was made at 50 Hz, so this is a guess. With every effect present and a stiff drive, the encoder error and the cogging and ripple should each still take their share of the two fragile transitions (19 and 19, 22 and 18 alone), and the filter addresses neither.
+
+**What each outcome means.** If the filtered fit scores 26 or more on 101 to 111 on the 80 Hz belt and does not lower `parity`: the filter becomes the recommended fit, and the drive requirement for this controller moves from "above about 100 Hz" to "80 Hz or above". If it also rescues 50 Hz, the requirement moves further and probe 24's reading of 35 Hz needs a run at 50 Hz with the true constants. If `all_120` loses half of the fragile transitions with either fit: a stiff drive is necessary and not sufficient, and the encoder error and the motor's position-dependent force are the next two things between this method and a typical rig; both need a different calibration, not a different fit. 30 rigs per point, one seed.
+
+**Result (2026-12-12). The filter repairs the fit on a ringing drive and costs nothing on a rigid one; a stiff drive is necessary and not sufficient.** Successes of 30, the same rigs; 17 of 21 predicted cells held.
+
+| Point | Fit | 000 to 111 | 101 to 111 | 000 to 011 | Prediction |
+|---|---|---|---|---|---|
+| parity | plain (probe 22) | 30 | 29 | 29 | |
+| parity | filtered | 29 | 29 | 28 | held |
+| belt at 80 Hz | plain (probe 23) | 27 | 15 | 20 | |
+| belt at 80 Hz | filtered | 29 | 27 | 25 | held |
+| belt at 80 Hz | true constants (probe 24) | 29 | 29 | | |
+| belt at 50 Hz | plain (probe 23) | 0 | 0 | 18 | |
+| belt at 50 Hz | filtered | 0 | 0 | 28 | held on two; 000 to 011 predicted 15 to 24 |
+| all_120 | plain | 29 | 20 | 12 | held |
+| all_120 | filtered | 29 | 18 | 11 | held |
+| all_80 | plain | 30 | 13 | 4 | swing-up predicted 20 to 28, 000 to 011 5 to 14 |
+| all_80 | filtered | 30 | 19 | 2 | 000 to 011 predicted 8 to 18 |
+
+What it shows:
+
+- **On the 80 Hz belt the filtered fit recovers nearly everything the true constants gave**: 101 to 111 from 15 to 27 (29 with the true constants), 000 to 011 from 20 to 25. The leftover mismatch falls from 0.35 to 0.07.
+- **It does no harm on the rigid plant** (29, 29, 28 against 30, 29, 29).
+- **At 50 Hz it rescues 000 to 011 completely (28, from 18) and the motions that end at 111 not at all (0 and 0).** Those 60 failures are again the links oscillating outside the band in the hold with the cart on the track (59 of 60), with a fit that is now good (leftover mismatch 0.02). So at 50 Hz the hold at all-up is what fails, not the fit and not holds in general: the hold at 011 is fine there. This fits probe 24's reading of 35 Hz and narrows it to the loop around the upright target.
+- **With every typical effect and a 120 Hz drive, the rig keeps the swing-up (29) and loses a third of 101 to 111 (20) and more than half of 000 to 011 (12).** The filter changes nothing there (18 and 11), as predicted: what is left is the encoder error and the motor's cogging and ripple, which alone cost about as much (19 and 19; 22 and 18).
+- **With every effect and an 80 Hz drive the hold at 011 all but collapses (4 plain, 2 filtered)**, where the 80 Hz belt alone gives 20 and 25 and the other effects with a stiffer drive give 12. Twenty-two of the 54 failures are links outside the band, not the cart at a track end. The effects compound at 011 and I did not predict it. The swing-up, oddly, is 30 of 30 on this plant with either fit.
+
+**What it means, by the rule written before the run:** the filtered fit scores 27 on 101 to 111 on the 80 Hz belt and does not lower `parity`, so it is the recommended fit (`--fit lowpass_hz=25`; still off by default so that earlier commands reproduce their results). The drive requirement of probe 23 becomes: 80 Hz or above with the filtered fit, for a rig whose only fault is the drive. It does not rescue the swing-up at 50 Hz, so the true-constants run at 50 Hz is not needed to know that the loop is the limit there. And `all_120` loses half of the fragile transitions with either fit: a stiff drive is necessary and not sufficient. Between this method and the typical rig there are now two named things, the encoders' angle-dependent error and the motor's position-dependent force, and probe 25's scratch work says neither can be had from the 2 s calibration as it is (the encoder error is not pinned down by it; a longer run does not average the force out). Each needs its own measurement: for the encoders, readings at known configurations or a slow full turn of each joint; for the motor, a slow constant-speed pass of the cart. Also open: why the effects compound at 011 on the 80 Hz drive, and a hold at all-up that tolerates a 50 Hz drive. 30 rigs per point, one seed; differences of 3 or 4 are not findings.
