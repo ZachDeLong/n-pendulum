@@ -1,8 +1,14 @@
 # n-pendulum
 
-A simulation study of one question: can a controller move a pendulum of one to three links on a cart between any two of its equilibria (each link up or down), using only the cart's motion, on hardware you could actually build? And what hardware does that take?
+A simulation study of one question: can a controller move a pendulum of one to three links on a cart between any two of its equilibria (each link up or down), using only the cart's motion, on hardware you could actually build? And what does that hardware need to be?
 
-Everything here is simulation. Nothing has been built or measured on hardware. Last updated 2026-12-10.
+Everything here is simulation. Nothing has been built or measured on hardware yet; building a rig is the next step. Last updated 2026-12-12.
+
+## What this is, and what it is not
+
+This is not a new control algorithm. Every piece is a standard technique: trajectories are planned by direct collocation (CasADi and IPOPT), followed by a time-varying LQR controller with a Kalman filter (LQG), and the rig's physical constants are found by fitting the simulator to a short recorded run (grey-box system identification). A real triple pendulum on a cart has already been swung between its equilibria by others (Koo et al., Electronics, 2026).
+
+What the project adds is the test bench and the evidence: a simulator with the faults real hardware has (friction, force limits, motor lag, delay, quantized encoders, pushes, parts that differ from the drawing), every one of the 56 three-link transitions planned and scored on thousands of simulated rigs, and sweeps that find where the method stops working. Each experiment's prediction was written and committed before it ran, and the wrong ones are kept.
 
 ## The short version
 
@@ -15,6 +21,8 @@ The method that works here is **identify, then plan**:
 3. Each motion is planned again for the fitted rig, and a classical tracker follows it.
 
 There is no training. Reinforcement learning (PPO, TQC) was tried as the alternative and matched it on nothing: TQC needs 6 to 12 simulated hours to learn one swing-up on the best hardware grade and learns nothing in 30 hours on the middle grade.
+
+The main open question is whether this survives a plant the fit cannot describe exactly. In the simulations so far, the rig being identified has the same equations the fit assumes; see [the limits](#read-the-numbers-with-their-limits) and [open work](#open-work).
 
 ## Where it stands
 
@@ -39,9 +47,9 @@ That rig is a best case. No listed bearing gives 2e-5 N m for a whole joint, and
 
 Results so far (60 rigs per transition; one seed unless said):
 
-- **The base rig passes all eight scored transitions on two seeds**: 837 of 840 trials on the seven pooled ones (99.6%), and 113 of 120 on 000 to 011, the hold that is marginal on the first rig too (59 and 54 of 60). With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule (cart within 0.10 m of the centre and averaging under 0.10 m/s over the last second) 826 of 840 pass.
+- **The base rig passes seven of the eight scored transitions on two seeds, and 000 to 011 falls just short.** The seven pooled score 837 of 840 trials (99.6%, interval 99.0 to 99.9). 000 to 011, the hold that is marginal on the first rig too, scores 113 of 120 (59 and 54 of 60): 94.2%, interval 88.4 to 97.2, under the 95% bar. With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule (cart within 0.10 m of the centre and averaging under 0.10 m/s over the last second) 826 of 840 of the seven pass.
 - **It does not care how far the parts are from the drawing.** With parts up to 20% off, four times the grade's figure, three transitions score 179 of 180. A fixed encoder offset of 0.5 degrees changes nothing once the calibration reads it at rest.
-- **The cart has to outweigh the links about three times.** On a 1 kg cart the same rig holds 011 in 19 of 60 trials, on 2 kg in 50, on 5 kg in 59.
+- **A heavy cart holds 011; a light, low-friction cart does not, and a bigger motor does not help.** A 5 kg cart under the 1.75 kg of links holds 011 in 59 of 60 with 202.5 N and in 56 with 82.5 N, and with either the 5 kg or the 1 kg cart's bearing friction. A 1 kg cart with light bearings holds it in 19 of 60 with 82.5 N and in 13 with 202.5 N: the cart runs to the track end. The same 1 kg cart with five times the bearing friction holds it in 58 once its motions are tracked, but a 2 kg cart with that friction holds only 30. So this is not a simple mass ratio, and why the cart runs away is not yet established (stage 6, runs 1c and 13).
 - **It is sensitive to how hard the rig is pushed.** The simulator's random pushes are an invented figure. The swing-up scores 60, 60, 53 and 32 of 60 at half the base size, the base, one and a half times and twice it; 000 to 011 scores 60, 59, 36 and 18. The failures are the links leaving the 5 degree band during the hold, and a heavier cart does not help.
 - **Joint friction has a limit between 3e-4 and 5e-4 N m for these links.** At 3e-4 N m three transitions still score 180 of 180 and 000 to 011 scores 55; at 5e-4 N m the swing-up scores 51 and 000 to 011 scores 38.
 
@@ -52,19 +60,19 @@ The plan, each prediction as written before its run, and every result are in [do
 - A trial succeeds when the links end within 5 degrees of the target and stay there for 10 s without the cart reaching a track end. Stage 6 also records a stricter rule, with the cart at rest near the centre at the end. Figures from before stage 6 use the first rule only.
 - The simulated rigs have exactly the form the fitting assumes. There is no stiction, link flex, belt stretch or backlash, and encoder error that varies with angle is not modelled.
 - The 2 second calibration throws the links right around. On the first rig a real machine would then wait about two minutes for them to settle before it could move; scored trials start from rest.
-- Most results rest on 60 rigs per transition and one or two seeds.
+- Most results rest on 60 rigs per transition and one or two seeds. The transitions of a seed are scored on the same 60 rigs, so pooled figures are not independent trials: their 95% intervals treat each rig as a cluster (Wilson at the trials divided by the design effect; `scripts/stage6.py`). With as few failures as the base has, the design effect cannot be estimated well, and the rig counts are the honest sample size: 120 rigs, not 840 trials.
 - Another group has run a learned controller on a real triple pendulum (Koo et al., Electronics, 2026) by measuring the machine first and training on the measured model. That recipe has not been tried here; it is written up as a probe.
 
 ## Setup
 
-The project runs inside WSL2 Ubuntu with uv and Python 3.13. Install uv inside WSL, not on Windows. `./dev <args>` means:
+Linux, or WSL2 on Windows, with [uv](https://docs.astral.sh/uv/) and Python 3.13. The `dev` script in the repository root runs `uv run <args>` with the project's environment kept at `~/.venvs/n-pendulum`; the first run creates it.
 
-    wsl -d Ubuntu -e bash -lc "cd /mnt/c/Users/zachd/n-pendulum && bash dev <args>"
-
-`dev` runs `uv run <args>` in the project environment, which lives at `~/.venvs/n-pendulum` inside WSL. The first `./dev pytest -q` creates it.
-
-    ./dev pytest -q              # tests
+    git clone https://github.com/ZachDeLong/n-pendulum
+    cd n-pendulum
+    ./dev pytest -q              # fast tests
     ./dev pytest -q -m slow      # the slow ones
+
+The dependencies ask for JAX with CUDA. Without an NVIDIA GPU JAX falls back to the CPU, which is enough for the tests, planning and scoring; only the reinforcement learning baselines need the GPU. On Windows, run the commands inside WSL, for example `wsl -d Ubuntu -e bash -lc "cd ~/n-pendulum && ./dev pytest -q"`.
 
 ## Running things
 
@@ -97,6 +105,20 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 | `docs/reference/` | Detail that used to be in this file: [planner](docs/reference/planner.md), [tracker](docs/reference/tracker.md), [learned baselines](docs/reference/learned.md), [simulator checks, limits and conventions](docs/reference/simulator.md), and the [long-form status of 2026-12-10](docs/reference/status-2026-12-10.md) |
 | `docs/superpowers/` | The original design spec and the stage 1 to 3 build plans, kept as history |
 
+## Open work
+
+- **An independent validation plant.** A second simulator (MuJoCo) with effects the fit cannot represent: stiction, belt stretch, backlash, link flex, actuator and encoder faults. It tests whether identify-then-plan holds up when the rig is not the model. In progress.
+- **All 56 three-link transitions on the stage 6 base rig.** Eight are scored so far. In progress.
+- **A learned controller trained on the identified model**, the recipe Koo et al. used on hardware. Written up as a probe, not yet run (it needs a GPU and hours of training).
+- **A physical rig**, to check the simulator and the method against real hardware.
+- **Four links.** The hold fails with the last link up for the fourth link tried so far (probe 5).
+
 ## How work is done here
 
 Each experiment gets a prediction and a drop criterion written and committed before it runs, then its result, right or wrong. Owner decisions go in `docs/reports/rulings.md` with the cost of being wrong. Measured figures are not pinned in tests; they are recorded in `docs/reports/recorded-measurements.md`.
+
+The project is Zach DeLong's. Much of the code and the reports were written with Claude Code (Anthropic's AI coding assistant), working from Zach's decisions; the documents mark which calls were Claude's and which were Zach's.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

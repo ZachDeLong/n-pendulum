@@ -1,7 +1,8 @@
 [project]
 name = "n-pendulum"
 version = "0.1.0"
-description = "JAX simulator of an n-link pendulum on a cart"
+description = "Simulation study: moving a 1-3 link pendulum on a cart between its equilibria on buildable hardware"
+license = "MIT"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "jax[cuda13]",
