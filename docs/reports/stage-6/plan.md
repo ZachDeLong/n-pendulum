@@ -1,6 +1,6 @@
 # Stage 6: sensitivity sweeps
 
-Written 2026-12-10 after Zach's rulings of that date (`../rulings.md`), before any run of it. Predictions are written here before their runs, as in `../method-search/probes.md`; results go under them when the runs finish, and the tables are written by `scripts/stage6.py report` into `results.md`.
+Written 2026-12-10 after Zach's decisions of that date, before any run of it. Predictions are written here before their runs, as in `../method-search/probes.md`; results go under them when the runs finish, and the tables are written by `scripts/stage6.py report` into `results.md`.
 
 ## The question
 

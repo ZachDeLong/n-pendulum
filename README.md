@@ -43,7 +43,7 @@ The main open question was whether this survives a plant the fit cannot describe
 
 That rig is a best case. No listed bearing gives 2e-5 N m for a whole joint, and built rigs use links ten times heavier.
 
-**Stage 6** starts again from a rig people could build and asks where the method breaks. The base rig (rulings of 2026-12-10): links of 0.8, 0.75 and 0.2 kg, joint friction 2e-4 N m, a 5 kg cart with about 200 N of force, `mid` electronics, 2 second calibration, and a hold that returns the cart to the centre.
+**Stage 6** starts again from a rig people could build and asks where the method breaks. The base rig (chosen 2026-12-10): links of 0.8, 0.75 and 0.2 kg, joint friction 2e-4 N m, a 5 kg cart with about 200 N of force, `mid` electronics, 2 second calibration, and a hold that returns the cart to the centre.
 
 Results so far (60 rigs per transition; one seed unless said):
 
@@ -117,7 +117,6 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 | `src/npend/` | `params`, `dynamics`, `realism`, `env`, `render` (simulator); `planner/`; `control/` (tracker, hold, `identify`); `rl/` (PPO, TQC) |
 | `scripts/` | Planning, scoring, training and demo commands; each file's docstring gives its usage |
 | `data/references*/` | Planned reference libraries and feasibility tables, one folder per rig variant |
-| `docs/reports/rulings.md` | Every decision, who made it, and what it costs if wrong |
 | `docs/reports/stage-6/` | Stage 6 plan, predictions and results |
 | `docs/reports/method-search/` | The probes, each with its prediction written before the run: 1 to 21 from stages 4 to 5, 22 to 24 on the validation plant |
 | `src/npend/validation/`, `docs/reports/validation/` | The independent MuJoCo plant, and the table of its results |
@@ -134,7 +133,7 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 
 ## How work is done here
 
-Each experiment gets a prediction and a drop criterion written and committed before it runs, then its result, right or wrong. Owner decisions go in `docs/reports/rulings.md` with the cost of being wrong. Measured figures are not pinned in tests; they are recorded in `docs/reports/recorded-measurements.md`.
+Each experiment gets a prediction and a drop criterion written and committed before it runs, then its result, right or wrong. Measured figures are not pinned in tests; they are recorded in `docs/reports/recorded-measurements.md`.
 
 The project is Zach DeLong's. Much of the code and the reports were written with Claude Code (Anthropic's AI coding assistant), working from Zach's decisions; the documents mark which calls were Claude's and which were Zach's.
 

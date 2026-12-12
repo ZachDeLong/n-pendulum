@@ -568,7 +568,7 @@ The definitions are the ones the study used; port them from `.superpowers/sdd/mo
 - [x] **Step 6: Tests that pin the result.** Slow tests: the trackable library loads with the variant's model and every stored motion passes `check`; for three transitions of your choice that improved by more than 20 points, a floor five points under the measured 200-trial rate on seed 1.
 - [x] **Step 7: Fast suite, slow control tests, commit.** `git add -A && git commit -m "feat: trackable reference library for three links, scored at 1,000 trials"`.
 
-Done 2026-12-07, with changes recorded in `docs/reports/rulings.md` (rulings 18 to 25): the indicator-chosen library reached 95% on only 19 of 56 transitions, so the work went on to trial selection, a damping-estimating tracker, a tighter hold and routes; the scored result is `scripts/score_routes.py` on seeds 1 and 11 (56 of 56), the stored library was not scored at 1,000 trials, and the pinned floors are those of `tests/test_selected_library.py`.
+Done 2026-12-07, with changes: the indicator-chosen library reached 95% on only 19 of 56 transitions, so the work went on to trial selection, a damping-estimating tracker, a tighter hold and routes; the scored result is `scripts/score_routes.py` on seeds 1 and 11 (56 of 56), the stored library was not scored at 1,000 trials, and the pinned floors are those of `tests/test_selected_library.py`.
 
 ---
 
