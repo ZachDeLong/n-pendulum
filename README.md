@@ -47,6 +47,7 @@ That rig is a best case. No listed bearing gives 2e-5 N m for a whole joint, and
 
 Results so far (60 rigs per transition; one seed unless said):
 
+- **All 56 transitions on the base rig: 55 pass** (seed 21, 60 rigs each). The 49 that do not end at 011 pool 2,937 of 2,940 trials (99.9%, interval 99.7 to 100.0), and six of the seven into 011 pass. The one that does not is 001 to 011, at 31 of 60: in most failures the cart reaches the end of the track during the motion. It failed on the first rig too, so the cause is the planner's stored motion for this pair, not the hardware. Routing it through 000 (001 to 000 scores 60, 000 to 011 scores 59) should fix it; that has not been run. The prediction written before the run was 52 or more of 56.
 - **The base rig passes seven of the eight scored transitions on two seeds, and 000 to 011 falls just short.** The seven pooled score 837 of 840 trials (99.6%, interval 99.0 to 99.9). 000 to 011, the hold that is marginal on the first rig too, scores 113 of 120 (59 and 54 of 60): 94.2%, interval 88.4 to 97.2, under the 95% bar. With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule (cart within 0.10 m of the centre and averaging under 0.10 m/s over the last second) 826 of 840 of the seven pass.
 - **It does not care how far the parts are from the drawing.** With parts up to 20% off, four times the grade's figure, three transitions score 179 of 180. A fixed encoder offset of 0.5 degrees changes nothing once the calibration reads it at rest.
 - **A heavy cart holds 011; a light, low-friction cart does not, and a bigger motor does not help.** A 5 kg cart under the 1.75 kg of links holds 011 in 59 of 60 with 202.5 N and in 56 with 82.5 N, and with either the 5 kg or the 1 kg cart's bearing friction. A 1 kg cart with light bearings holds it in 19 of 60 with 82.5 N and in 13 with 202.5 N: the cart runs to the track end. The same 1 kg cart with five times the bearing friction holds it in 58 once its motions are tracked, but a 2 kg cart with that friction holds only 30. So this is not a simple mass ratio, and why the cart runs away is not yet established (stage 6, runs 1c and 13).
@@ -126,7 +127,7 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 ## Open work
 
 - **Making the method survive the validation plant.** Three pieces, none started (probe 24): a calibration fit that unmodelled effects corrupt less, the belt's resonance in the controller's model or a filter at it, and reading the encoder offsets with links up as well as hanging. Also owed there: all eight transitions and a second seed.
-- **All 56 three-link transitions on the stage 6 base rig.** Eight are scored so far. In progress.
+- **001 to 011 on the stage 6 base rig**, the one transition of 56 under the bar: try the route through 000 or a motion selected by trials. A second seed for all 56.
 - **A learned controller trained on the identified model**, the recipe Koo et al. used on hardware. Written up as a probe, not yet run (it needs a GPU and hours of training).
 - **A physical rig**, to check the simulator and the method against real hardware.
 - **Four links.** The hold fails with the last link up for the fourth link tried so far (probe 5).
