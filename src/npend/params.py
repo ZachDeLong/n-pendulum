@@ -131,11 +131,13 @@ def _exact(name: str, value: float) -> None:
                          f">= 0 and written exactly by :g ({value:g})")
 
 
-def variant_suffix(joint_friction: float = 1.0, last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0) -> str:
+def variant_suffix(joint_friction: float = 1.0, last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0,
+                   cart_drive: float | None = None) -> str:
     """Path suffix of a hardware variant: "" for the default, else "_jf<joint_friction>" when the
     joint friction is not the default, then "_tip<last_tip_mass>" when the tip mass is not zero,
     then "_lm<link_mass>" when the link weight is not the default, then "_cm<cart_mass>" when the
-    cart is not the grade's own.
+    cart is not the grade's own, then "_cd<cart_drive>" when the cart's friction and force limit are
+    not those of its own mass (see `nominal`).
 
     Raises ValueError for a value that `:g` does not write exactly (0.0200001 would share
     0.02's directory), and for a negative or NaN one.
@@ -144,20 +146,25 @@ def variant_suffix(joint_friction: float = 1.0, last_tip_mass: float = 0.0, link
     _exact("last_tip_mass", last_tip_mass)
     _exact("link_mass", link_mass)
     _exact("cart_mass", cart_mass)
+    if cart_drive is not None:
+        _exact("cart_drive", cart_drive)
     return (("" if joint_friction == 1.0 else f"_jf{joint_friction:g}")
             + ("" if last_tip_mass == 0.0 else f"_tip{last_tip_mass:g}")
             + ("" if link_mass == 1.0 else f"_lm{link_mass:g}")
-            + ("" if cart_mass == 1.0 else f"_cm{cart_mass:g}"))
+            + ("" if cart_mass == 1.0 else f"_cm{cart_mass:g}")
+            + ("" if cart_drive is None or cart_drive == cart_mass else f"_cd{cart_drive:g}"))
 
 
-def variant_root(joint_friction: float = 1.0, last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0) -> str:
+def variant_root(joint_friction: float = 1.0, last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0,
+                 cart_drive: float | None = None) -> str:
     """Where the reference libraries of a hardware variant live: "data/references" for the
     default, else "data/references" plus `variant_suffix` (e.g. "data/references_jf0.3_tip0.3")."""
-    return "data/references" + variant_suffix(joint_friction, last_tip_mass, link_mass, cart_mass)
+    return "data/references" + variant_suffix(joint_friction, last_tip_mass, link_mass, cart_mass, cart_drive)
 
 
 def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float = 1.0,
-            last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0) -> tuple[SimConfig, PhysParams, HardwareParams]:
+            last_tip_mass: float = 0.0, link_mass: float = 1.0, cart_mass: float = 1.0,
+            cart_drive: float | None = None) -> tuple[SimConfig, PhysParams, HardwareParams]:
     """Nominal parameters of a grade, checked with `checks.validate` before return.
 
     `joint_friction` scales the joint Coulomb friction `mu_joint` (default MU_JOINT); everything
@@ -171,6 +178,10 @@ def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float
     `cart_mass` multiplies the grade's cart mass and the cart's viscous and Coulomb friction with
     it (friction of a cart on linear bearings grows with the load); the force limit follows the
     new total mass, so the peak acceleration of the grade is kept.
+    `cart_drive`, when given, takes the cart's friction and the force limit at a cart `cart_drive` times
+    the grade's instead of at `cart_mass`: the cart's mass changes alone, with the same motor and the
+    same bearings (stage 6, run 13).  The pushes on the cart are a share of the force limit, so they
+    stay as well.  None (the default) is `cart_mass`.
     """
     if n not in (1, 2, 3, 4):
         raise ValueError(f"n must be 1, 2, 3 or 4, got {n!r}")
@@ -182,6 +193,9 @@ def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float
         raise ValueError(f"link_mass must be > 0, got {link_mass!r}")
     if not cart_mass > 0:
         raise ValueError(f"cart_mass must be > 0, got {cart_mass!r}")
+    drive = cart_mass if cart_drive is None else cart_drive
+    if not drive > 0:
+        raise ValueError(f"cart_drive must be > 0, got {cart_drive!r}")
     g = _grade(grade)
     m_cart = g["m_cart"] * cart_mass
     substeps = _phys_steps(1 / g["rate"], "control period")
@@ -205,11 +219,11 @@ def nominal(n: int, grade: str, length_scale: float = 1.0, joint_friction: float
         J=_f(Js),
         b_joint=jnp.full((n,), 1e-4 * link_mass, dtype=jnp.float64),
         mu_joint=jnp.full((n,), MU_JOINT * joint_friction, dtype=jnp.float64),
-        b_cart=_f(1.0 * cart_mass),
-        mu_cart=_f(0.5 * cart_mass),
+        b_cart=_f(1.0 * drive),
+        mu_cart=_f(0.5 * drive),
     )
     hw = HardwareParams(
-        f_max=_f(g["accel"] * (m_cart + sum(ms))),
+        f_max=_f(g["accel"] * (g["m_cart"] * drive + sum(ms))),
         v_max=_f(g["v_max"]),
         tau_motor=_f(g["motor_lag"]),
         track_half=_f(g["track"] / 2),

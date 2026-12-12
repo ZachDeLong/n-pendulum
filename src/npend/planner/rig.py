@@ -27,9 +27,12 @@ def rig_model(model: PlanModel, p) -> PlanModel:
                                mu_cart=float(p.mu_cart))
 
 
-def replan(model: PlanModel, lib: Library, p, chain) -> tuple[Reference | None, str]:
+def replan(model: PlanModel, lib: Library, p, chain, keep_unverified: bool = False) -> tuple[Reference | None, str]:
     """(reference, "verified") for the chain of configurations `chain` on the rig `p`, or (None, why)
-    when a leg's solve fails or its motion does not pass `check` against the rig's model."""
+    when a leg's solve fails or its motion does not pass `check` against the rig's model.
+    With `keep_unverified` a solved leg that fails `check` is kept and the note is "not verified, kept"
+    (a diagnostic: what the tracker makes of motions the check would refuse)."""
+    kept = False
     rig = rig_model(model, p)
     legs = []
     for a, b in zip(chain, chain[1:]):
@@ -39,7 +42,9 @@ def replan(model: PlanModel, lib: Library, p, chain) -> tuple[Reference | None, 
         if not attempt.ok:
             return None, attempt.status
         if not check(rig, attempt.knots).ok:
-            return None, "not verified"
+            if not keep_unverified:
+                return None, "not verified"
+            kept = True
         x, f = resample(attempt.knots, lib.control_dt)
         legs.append(Reference(stored.start, stored.target, stored.net, x, f, lib.control_dt))
-    return join(legs), "verified"
+    return join(legs), "not verified, kept" if kept else "verified"
