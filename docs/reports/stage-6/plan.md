@@ -38,8 +38,8 @@ One reference column, at the base only: the same trials with the nominal plan an
 | Push size | 0.025, 0.10, 0.20 of the reference load (base 0.05) | nothing | planned below |
 | Parameter spread | 10% and 20% (base 5%) | nothing | planned below |
 | Encoder offset | up to 0.2 and 0.5 degrees (base 0.05) | nothing | planned below |
-| Encoder resolution | 14, 12, 10 bit (base 16) | nothing | not yet written |
-| Command delay, motor lag | 4, 6, 8 ms; 5, 10 ms | nothing | not yet written |
+| Encoder resolution | 15, 14, 12 bit (base 16) | nothing | run (run 16): the bar is lost between 15 and 14 bits |
+| Command delay, motor lag | 6, 8, 15 ms; 10, 30 ms (base 2 ms and 2 ms) | nothing | run (run 16): into all-up nothing is lost up to 15 ms and 30 ms; the hold at 011 wears down |
 | Encoder error that varies with angle, and noise | 0.05 to 0.8 degrees | a change to the simulator's encoder model | not yet built |
 | Control rate | 500 Hz, 250 Hz | a library at each rate | not yet written |
 | Force limit, top speed, track length | | a library at each value | not yet written |
@@ -418,6 +418,34 @@ Written while run 16 was still running, with its counts so far in view: 6 ms and
 **Prediction for 15 bits (written before its run).** The swing-up and the swing-down 57 or more; 101 to 111 between the base's 60 and 14 bits' count, and under 57; 000 to 011 under 57. If 15 bits passes all four, the edge is between 14 and 15 bits and the base's 16 has one bit of margin; if it fails as predicted, the base rig's encoders are the tightest figure of the grade.
 
 **16 ms cannot be run (2026-12-12).** The simulator refused `delay_s=0.016` before any trial: its delay line holds 63 physics steps and 16 ms with the jitter step needs 65. No trial was scored at `delay_16ms`. The largest whole number of control ticks that fits is 15 ms, so the point is `delay_15ms` (`delay_s=0.015`), under the prediction written above for 16 ms, unchanged.
+
+**Result of runs 16 and 16b (2026-12-12; seed 21, the same 60 rigs; counts of 60 for 000 to 111, 101 to 111, 111 to 000, 000 to 011; in brackets the trials the links pass and the cart rule fails).**
+
+| point | 000 to 111 | 101 to 111 | 111 to 000 | 000 to 011 | what the failures are |
+|---|---|---|---|---|---|
+| base: 16 bits, 2 ms, 2 ms | 60 (3) | 60 (3) | 60 | 59 | one hold outside the band |
+| 15 bits | 60 (3) | 59 (2) | 60 | 56 | cart at the track end (4), band (1) |
+| 14 bits | 60 (2) | 48 (1) | 60 | 45 (1) | cart at the track end (26), band (1) |
+| 12 bits | 58 (16) | 19 (9) | 54 | 13 (2) | cart at the track end (93), band (2), one replan refused |
+| delay 6 ms | 60 (3) | 60 (4) | 60 | 58 | band (2) |
+| delay 8 ms | 60 (5) | 60 (5) | 60 | 56 | band (3), cart at the track end (1) |
+| delay 15 ms | 60 (5) | 60 (5) | 60 | 53 | band (7) |
+| lag 10 ms | 60 (5) | 60 (6) | 60 | 58 | band (2) |
+| lag 30 ms | 60 (8) | 60 (11) | 60 | 49 | band (11) |
+
+Against the predictions:
+
+- **Encoders: wrong, on the optimistic side, and wrong about the kind of failure.** 14 bits was predicted to change nothing and loses the bar on 101 to 111 (48) and on 000 to 011 (45). 12 bits was predicted to keep the first three and keeps only the swing-up (58), with 101 to 111 at 19 and the swing-down at 54. 15 bits was predicted to fail 101 to 111 and passes it at 59; its 000 to 011 is 56, under 57 as predicted, by one trial. The failures were predicted to be holds outside the band; 123 of 128 are the cart reaching the end of the track. So the edge is between 15 and 14 bits, the base's 16 bit encoders have about one bit to spare, and encoder resolution is the tightest hardware figure found on this rig. A coarser encoder also makes the cart at all-up restless: 16 and 9 trials fail the cart rule alone at 12 bits against 3 at the base.
+- **Delay: wrong, on the pessimistic side, twice.** 6 ms was as predicted. 8 ms was predicted to lose a transition into all-up and loses nothing there; neither does 15 ms, the longest delay the simulator can hold. What wears down is the hold at 011: 58, 56 and 53, every loss but one a hold outside the band.
+- **Motor lag: wrong, on the pessimistic side.** 10 ms keeps all four (011 predicted under 57, scored 58). 30 ms was predicted to lose both transitions into all-up and keeps them at 60; 000 to 011 falls to 49 (predicted under 50), all holds outside the band. The cart rule fails more trials at all-up as the lag grows (3, then 5 and 6, then 8 and 11).
+- **What follows.** A controller that is told its delay and its motor lag is not limited by either at any value a real drive has: fifteen times the base's delay and fifteen times its lag cost nothing on the swing-up. The same controller is limited by what it reads. The `hobby` grade's 12 bit encoders alone would stop three links on this rig; its 4 ms delay and 5 ms lag would not.
+- **Not established.** Why a coarser encoder sends the cart to the track end. The calibration fit, the replanned motion and the tracker's velocity estimate all read the same quantized angles, and these runs do not separate them: every failed trial but one had a replan that passed its own check. The run to separate them gives the tracker the true angles and the fit the quantized ones, and the reverse.
+
+| axis | holds at | gives at | what fails |
+|---|---|---|---|
+| encoder resolution | 15 bits (179 of 180; 011: 56) | 14 bits (168 of 180; 011: 45) | cart to the track end |
+| command delay, known to the controller | 15 ms (180 of 180; 011: 53) | not reached | only holds at 011 |
+| motor lag, known to the controller | 30 ms (180 of 180; 011: 49) | not reached | only holds at 011 |
 
 ## Run 17: one and two links on the base rig
 
