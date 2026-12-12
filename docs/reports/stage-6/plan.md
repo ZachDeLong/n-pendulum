@@ -393,6 +393,8 @@ For a builder this reads: a cart heavy against its links (5 kg under 1.75 kg her
 
 **Prediction (written before the run).** Its two legs score 60 (001 to 000) and 59 (000 to 011) on their own in run 14, and the hold at 011 after 000 to 011 loses rig 0 to the band. So the route scores 57 or more of 60, with at most one or two holds just outside the band and no cart at the track end; the cart rule fails no trial the links pass. With it, all 56 are reachable at 95% on the base rig, 55 directly and one as a route, as on `lab` in probes.md. Under 57 would mean the joined motion is harder to replan than its legs.
 
+**Result (2026-12-12).** 59 of 60 under both rules, as predicted. The one loss is rig 48, a hold at 011 of 5.2 degrees against the 5 degree band; no cart reaches the track end (largest track use 0.58) and every replan passes its check. The direct motion scored 31 on the same rigs, so on the base rig all 56 transitions are reachable at 95%: 55 directly and 001 to 011 through 000. The seven ways into 011 then pool to 413 of 420 (98.3%), every loss a hold just outside the band on rig 0 or rig 48. Why the planner's direct motion for this pair diverges on about half the rigs is not looked into.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
