@@ -118,7 +118,11 @@ The base rig's links and joint friction on a cart five times the grade's own, ev
 
 | point | links | grade | transitions | passing | trials | cart judged | under 95% |
 |---|---|---|---|---|---|---|---|
+| links1_hobby | 1 | hobby | 2 | 0 | 89 of 120, 74.2% (64.5 to 82.0; deff 1.28) | 61 of 120, 50.8% (41.2 to 60.4) | 0 to 1 46 of 60; 1 to 0 43 of 60 |
+| links1_lab | 1 | lab | 2 | 2 | 120 of 120, 100.0% (96.9 to 100.0; deff 1.00) | 120 of 120, 100.0% (96.9 to 100.0) | none |
 | links1_mid | 1 | mid | 2 | 2 | 119 of 120, 99.2% (95.4 to 99.9; deff 1.01) | 119 of 120, 99.2% (95.4 to 99.9) | none |
+| links2_hobby | 2 | hobby | 12 | 1 | 601 of 720, 83.5% (77.6 to 88.0; deff 3.72) | 528 of 720, 73.3% (64.7 to 80.5) | 00 to 10 42 of 60; 00 to 11 55 of 60; 01 to 00 52 of 60; 01 to 10 47 of 60; 01 to 11 56 of 60; 10 to 00 49 of 60; 10 to 01 51 of 60; 10 to 11 39 of 60; 11 to 00 47 of 60; 11 to 01 52 of 60; 11 to 10 52 of 60 |
+| links2_lab | 2 | lab | 12 | 12 | 720 of 720, 100.0% (99.5 to 100.0; deff 1.00) | 720 of 720, 100.0% (99.5 to 100.0) | none |
 | links2_mid | 2 | mid | 12 | 12 | 716 of 720, 99.4% (98.6 to 99.8; deff 1.00) | 716 of 720, 99.4% (98.6 to 99.8) | none |
 
 ## Chains
