@@ -476,6 +476,8 @@ Libraries for one and two links on the base rig exist on `mid` and are planned f
 
 **Prediction (written before the library).** All eight pass, 000 to 011 at 58 or more; pooled over the seven 99.5% or more; the cart rule passes 98% or more, because the tighter parts leave the hold at all-up quieter than on `mid`.
 
+**Result (2026-12-13). Prediction held.** All eight pass: the seven pooled are 420 of 420 (99.1 to 100.0), 000 to 011 is 59 of 60 (predicted 58 or more), and the cart rule fails no trial at all (predicted 98% or more). The one loss is a hold at 011 of 5.3 degrees. All 56 three-link motions planned for the rig on the first pass. So the base rig's links on `lab`'s hardware are at least as good as on `mid`'s, and the restless cart at all-up on `mid` (3 trials of 60 over the cart rule's speed) is gone with `lab`'s tighter parts and finer encoders. Only the eight are scored on `lab`, on one seed.
+
 ## Run 19: chains of 20 transitions on the base rig
 
 `score_calibrated_chains.py --n 3 --grade mid --joint-friction 0.2 --link-mass 10 --cart-mass 5 --integral --use-offsets --trials 60 --seed 21 --identify 2 --fits-from out/stage6/base/000_111.jsonl --length 20 --via 001_011=000 --out out/stage6_chains/base.jsonl`: each of the 60 rigs does a random walk of 20 transitions from all-down, each starting from the plant state the last one ended in, 001 to 011 through 000. The script gains the base rig's options for this (`--link-mass`, `--cart-mass`, `--integral`, `--use-offsets`).

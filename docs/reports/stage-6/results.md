@@ -24,6 +24,7 @@ Written by `scripts/stage6.py report` from the trial records under `out/stage6`.
 | jf_0.5 | joint friction 0.5, link weight 10, cart 1 times the grade's, cart speed judged at the last tick | 52 of 60 (31) | 52 of 60 (27) | 60 of 60 (60) |  |  |  |  |  | 164 of 180, 91.1% (85.0 to 94.9; deff 1.38) | 118 of 180, 65.6% (58.2 to 72.3) |
 | jf_0.5_cm5 | joint friction 0.5, link weight 10, cart speed judged at the last tick | 51 of 60 (26) | 50 of 60 (28) | 60 of 60 (60) |  |  |  |  | 38 of 60 (38) | 161 of 180, 89.4% (83.0 to 93.6; deff 1.38) | 114 of 180, 63.3% (56.1 to 70.0) |
 | jf_1 | joint friction 1, link weight 10, cart 1 times the grade's, cart speed judged at the last tick | 14 of 60 (4) | 20 of 60 (10) | 60 of 60 (60) |  |  |  |  |  | 94 of 180, 52.2% (45.0 to 59.4; deff 1.00) | 74 of 180, 41.1% (34.2 to 48.4) |
+| lab | grade lab | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 60 of 60 (60) | 59 of 60 (59) | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 420 of 420, 100.0% (99.1 to 100.0) |
 | lag_10ms | motor_lag_s=0.01 | 60 of 60 (55) | 60 of 60 (54) | 60 of 60 (60) |  |  |  |  | 58 of 60 (58) | 180 of 180, 100.0% (97.9 to 100.0; deff 1.00) | 169 of 180, 93.9% (87.2 to 97.2) |
 | lag_30ms | motor_lag_s=0.03 | 60 of 60 (52) | 60 of 60 (49) | 60 of 60 (60) |  |  |  |  | 49 of 60 (49) | 180 of 180, 100.0% (97.9 to 100.0; deff 1.00) | 161 of 180, 89.4% (82.7 to 93.8) |
 | light | joint friction 0.02, link weight 1, cart 1 times the grade's, cart speed judged at the last tick |  |  |  |  |  |  |  | 58 of 60 (57) |  |  |
@@ -70,6 +71,7 @@ The same columns over several points (for a second seed: other rigs), rigs as cl
 | jf_0.5 | 180 | 0 | 0 | 1 | 15 | 46 | 0.5 | 11 |
 | jf_0.5_cm5 | 240 | 0 | 0 | 0 | 41 | 47 | 0.8 | 15 |
 | jf_1 | 180 | 0 | 0 | 23 | 63 | 20 | 0.2 | 12 |
+| lab | 480 | 0 | 0 | 0 | 1 | 0 | 0.5 | 8 |
 | lag_10ms | 240 | 0 | 0 | 0 | 2 | 11 | 0.8 | 12 |
 | lag_30ms | 240 | 0 | 0 | 0 | 11 | 19 | 1.2 | 18 |
 | light | 60 | 0 | 0 | 1 | 1 | 1 | 1.5 | 10 |
