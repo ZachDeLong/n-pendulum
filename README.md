@@ -129,7 +129,7 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 | `docs/reports/stage-6/` | Stage 6: the [final report](docs/reports/stage-6/report.md), the plan with each prediction and result, and the table of all points |
 | `docs/reports/method-search/` | The probes, each with its prediction written before the run: 1 to 21 from stages 4 to 5, 22 to 25 on the validation plant |
 | `src/npend/validation/`, `docs/reports/validation/` | The independent MuJoCo plant, and the table of its results |
-| `docs/reference/` | Detail that used to be in this file: [planner](docs/reference/planner.md), [tracker](docs/reference/tracker.md), [learned baselines](docs/reference/learned.md), [simulator checks, limits and conventions](docs/reference/simulator.md), and the [long-form status of 2026-12-10](docs/reference/status-2026-12-10.md) |
+| `docs/reference/` | Detail that used to be in this file: [planner](docs/reference/planner.md), [tracker](docs/reference/tracker.md), [learned baselines](docs/reference/learned.md), and [simulator checks, limits and conventions](docs/reference/simulator.md) |
 
 ## Open work
 
@@ -144,7 +144,7 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 
 Each experiment gets a prediction and a drop criterion written and committed before it runs, then its result, right or wrong. Measured figures are not pinned in tests; they are recorded in `docs/reports/recorded-measurements.md`.
 
-The project is Zach DeLong's. Much of the code and the reports were written with Claude Code (Anthropic's AI coding assistant), working from Zach's decisions; the documents mark which calls were Claude's and which were Zach's.
+The project is Zach DeLong's. Much of the code and the reports were written with Claude Code (Anthropic's AI coding assistant), working from the owner's decisions; the documents mark which calls were Claude's and which were the owner's.
 
 ## License
 
