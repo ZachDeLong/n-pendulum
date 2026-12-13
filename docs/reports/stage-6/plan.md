@@ -453,6 +453,8 @@ Libraries for one and two links on the base rig exist on `mid` and are planned f
 
 **Prediction (written before the libraries or the runs).** `mid` and `lab`: all 14 transitions pass on each, pooled 99% or more, and the cart rule fails under 3% of the trials the links pass. `hobby` (12 bit encoders, 500 Hz, 4 ms delay, parts within 10%): both one-link transitions pass; of the twelve two-link ones eight or more pass, and the ones that do not end with the upper link up over a hanging lower one (01), the two-link form of 011. If `hobby` passes all 14, three links on `hobby` is worth a library; if one link fails there, the calibration or the hold does not survive the grade at all.
 
+**Result on `mid` (2026-12-12; `lab` and `hobby` follow below when scored).** All 14 pass, as predicted. One link: 59 and 60 of 60. Two links: nine transitions at 60, 11 to 00 at 57, 11 to 01 at 59, 716 of 720 in all (99.4%, 98.6 to 99.8). The cart rule fails no trial the links pass (predicted under 3%). All five losses are replans that did not pass their own check and were counted as failures; no trial that was run fell or left the band. The same trials with the nominal plan and tracker, no identification, score 95 to 100% on every one of the 14, so with one and two links on this rig the calibration buys nothing that shows at 60 trials; it is three links that need it.
+
 ## Run 18: the base rig on `lab`
 
 `plan_all.py --n 3 --grades lab --joint-friction 0.2 --link-mass 10 --cart-mass 5`, then `stage6.py run --point lab --grade lab` on the eight transitions. The rig is `BASE_RIG` as the code defines it on a grade: the base links and joint friction on a cart five times the grade's own, so 10 kg here with `lab`'s 50 m/s² (587.5 N), 20 bit encoders, 2 kHz, 0.5 ms delay, parts within 2%.
@@ -464,6 +466,13 @@ Libraries for one and two links on the base rig exist on `mid` and are planned f
 `score_calibrated_chains.py --n 3 --grade mid --joint-friction 0.2 --link-mass 10 --cart-mass 5 --integral --use-offsets --trials 60 --seed 21 --identify 2 --fits-from out/stage6/base/000_111.jsonl --length 20 --via 001_011=000 --out out/stage6_chains/base.jsonl`: each of the 60 rigs does a random walk of 20 transitions from all-down, each starting from the plant state the last one ended in, 001 to 011 through 000. The script gains the base rig's options for this (`--link-mass`, `--cart-mass`, `--integral`, `--use-offsets`).
 
 **Prediction (written before the run).** From rest the transitions pool to 99.4% with the route (run 14 and 15), which alone would let 89% of chains finish. A chained start is not from rest: the cart is up to a few centimetres off the centre and, after all-up, moving at about 0.05 m/s. So: 45 to 55 of 60 rigs finish all 20; per step 98.5% or more of about 1,150 steps; half or more of the failed steps end at 011 or start from 111. Under 40 rigs finishing would mean the end state of a hold is a worse start than rest by more than the single-transition figures show.
+
+**Result (2026-12-13). Prediction held on all three counts.** 52 of 60 rigs finished all 20 (predicted 45 to 55). 1,107 of 1,115 chained transitions succeeded, 99.3% (98.6 to 99.6), against 98.5% or more. Seven of the eight failed steps end at 011 (predicted half or more) and one is 010 to 111; none starts from 111 and fails for that reason: 125 of the 126 steps that start from all-up succeed.
+
+- Every failure is a hold just outside the band (5.0 to 5.8 degrees against 5), on a replan that passed its check. No cart reaches the track end and no replan is refused in 1,115 steps.
+- Into 011: 136 of 143 steps, 95.1%. Everything else: 971 of 972.
+- The start of a chained step is close to rest: the cart is a median 0.7 cm from the centre (7 cm at most) and moving at a median 0.011 m/s (0.30 m/s at most, after all-up). A chained transition is no harder than one from rest: the rate from rest with the route is 99.4%.
+- So what stops a chain on the base rig is the same thing that costs single transitions: the hold at 011 sits close to the 5 degree band on some rigs.
 
 ## Run 20: all 56 transitions on a second seed
 

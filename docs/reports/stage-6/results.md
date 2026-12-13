@@ -111,3 +111,20 @@ The same columns over several points (for a second seed: other rigs), rigs as cl
 | 111 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 397 of 420, 94.5% (87.0 to 97.8) |
 | not 011 | 49 | 49 | 2937 of 2940, 99.9% (99.7 to 100.0; deff 1.00) | 2914 of 2940, 99.1% (98.0 to 99.6) |
 | all | 56 | 55 | 3322 of 3360, 98.9% (98.4 to 99.2; deff 1.19) | 3299 of 3360, 98.2% (97.3 to 98.8) |
+
+## One and two links
+
+The base rig's links and joint friction on a cart five times the grade's own, every transition of the link count, 60 rigs each. Pooled over all of a point's transitions, rigs as clusters.
+
+| point | links | grade | transitions | passing | trials | cart judged | under 95% |
+|---|---|---|---|---|---|---|---|
+| links1_mid | 1 | mid | 2 | 2 | 119 of 120, 99.2% (95.4 to 99.9; deff 1.01) | 119 of 120, 99.2% (95.4 to 99.9) | none |
+| links2_mid | 2 | mid | 12 | 12 | 716 of 720, 99.4% (98.6 to 99.8; deff 1.00) | 716 of 720, 99.4% (98.6 to 99.8) | none |
+
+## Chains
+
+Each rig does a random walk of 20 transitions from all-down, each starting from the plant state the last one ended in; a rig's chain stops at its first failure.
+
+| rigs | finished the chain | steps | steps passed | failed steps by target | failed steps by kind |
+|---|---|---|---|---|---|
+| 60 | 52 | 1115 | 1107, 99.3% (98.6 to 99.6) | 011: 7, 111: 1 | links outside the band: 8 |
