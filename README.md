@@ -24,6 +24,10 @@ The method that works here is **identify, then plan**:
 2. The simulator's physical constants are fitted to that record.
 3. Each motion is planned again for the fitted rig, and a classical tracker follows it.
 
+![The same simulated rig without calibration, where the cart runs into the end of the track during the swing-up, and after the 2 second calibration, where it completes the chain](docs/media/calibration.gif)
+
+*Simulation. One rig (rig 1 of seed 21 of the stage 6 base point), the same start and the same random pushes on both sides. Left: the controller built for the drawing's constants loses the swing-up and the cart reaches the end of the track. Right: after the 2 second calibration it completes the chain. The rig was picked to show a failure: rig 0, in the clip at the top, completes this chain without calibration too. The counts over 60 rigs are under "Where it stands".*
+
 There is no training. Reinforcement learning (PPO, TQC) was tried as the alternative and matched it on nothing: TQC needs 6 to 12 simulated hours to learn one swing-up on the best hardware grade and learns nothing in 30 hours on the middle grade.
 
 The main open question was whether this survives a plant the fit cannot describe exactly. It has now been tested on a second, independent simulator, and as built it does not: a belt drive that stretches defeats it unless the drive is stiff. See [the validation plant](#the-validation-plant-what-happens-when-the-rig-is-not-the-model).
@@ -129,6 +133,10 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
     ./dev python scripts/demo_clips.py simulate --plant mujoco --push 0 140 0.1 --push-extra 3 --out out/demo/mujoco.npz
     ./dev python scripts/demo_clips.py render out/demo/npend.npz --out out/demo/hero.mp4
     ./dev python scripts/demo_clips.py render out/demo/npend.npz out/demo/mujoco.npz --out out/demo/side_by_side.mp4
+    # the same rig with and without the calibration
+    ./dev python scripts/demo_clips.py simulate --plant npend --rig 1 --no-calibration --push 0 140 0.1 --push-extra 3 --out out/demo/rig1_uncalibrated.npz
+    ./dev python scripts/demo_clips.py simulate --plant npend --rig 1 --push 0 140 0.1 --push-extra 3 --out out/demo/rig1_calibrated.npz
+    ./dev python scripts/demo_clips.py render out/demo/rig1_uncalibrated.npz out/demo/rig1_calibrated.npz --out out/demo/calibration.mp4
 
     # watch a tracked motion
     ./dev python scripts/demo_tracker.py --joint-friction 0.02 --n 3 --grade lab --start 000 --target 111
