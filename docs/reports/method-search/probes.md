@@ -144,7 +144,7 @@ Drop criterion: if `mid` stays below 0.5, the calibration direction is dropped f
 
 ## Probe 5: can four links be held at all?
 
-Written 2026-12-07, before any run. Zach chose four links as the next direction the same day.
+Written 2026-12-07, before any run. The owner chose four links as the next direction the same day.
 
 **Where it comes from.** The only four-link result found in the literature is swing-up and balance (2025); nothing was found on moving between all 16 equilibria. Before a planner or any learning is extended to four links, the cheapest question is whether this project's hold works there, because for three links the hold decided what hardware was needed.
 
@@ -399,7 +399,7 @@ Written 2026-12-08, before the run.
 - The plant failures are the same rigs in both transitions (33, 35, 47 and 56 of the 60; none of them failed with the committed hold in 010->011). So the stronger gain is unstable on particular rigs, which the pushes-only exploration on the nominal plant could not show.
 - With probes 5 and 11 this is the third hold knob that trades failures in the band for plant failures. The hold at 011 on `mid` stays where probe 10 left it: about a degree inside the band, set by the push size against the 5 degree rule. The knob stays in the code at 1.0 (no effect).
 
-**Decision (Zach, 2026-12-08).** The 5 degree band stays and applies to a hanging link like any other. Widening it, or exempting the hanging link, to rescue 011 would be changing the rule after seeing the result. So the transitions into 011 on `mid` count as they scored: a limit of the method on that hardware, not an open tuning question.
+**Decision (owner, 2026-12-08).** The 5 degree band stays and applies to a hanging link like any other. Widening it, or exempting the hanging link, to rescue 011 would be changing the rule after seeing the result. So the transitions into 011 on `mid` count as they scored: a limit of the method on that hardware, not an open tuning question.
 
 ## Probe 13: a second seed for all 56 on `lab`
 
@@ -537,7 +537,7 @@ The two lengths are indistinguishable on `lab`: the same six transitions lose tr
 
 Tally: twenty-four predictions, seven wrong, four partly right.
 
-**Decision (Zach, 2026-12-09).** Stages 4 and 5 are closed with identify-then-plan as their result. The design's stop point for stage 4 asked whether a neural controller could match the classical one; on three links nothing learned did (TQC: 6 to 12 plant hours for the swing-up on `lab`, nothing on `mid`; two learned-method probes negative, one partial), so the one- and two-link neural controllers are not run. Stage 6 (map, sensitivity sweeps, report) is next. Probe 18 below was already running and is finished as planned.
+**Decision (owner, 2026-12-09).** Stages 4 and 5 are closed with identify-then-plan as their result. The design's stop point for stage 4 asked whether a neural controller could match the classical one; on three links nothing learned did (TQC: 6 to 12 plant hours for the swing-up on `lab`, nothing on `mid`; two learned-method probes negative, one partial), so the one- and two-link neural controllers are not run. Stage 6 (map, sensitivity sweeps, report) is next. Probe 18 below was already running and is finished as planned.
 
 ## Probe 18: chained runs after a 2 s calibration
 

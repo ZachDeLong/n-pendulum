@@ -1,6 +1,6 @@
 # Stage 6: sensitivity sweeps
 
-Written 2026-12-10 after Zach's decisions of that date, before any run of it. Predictions are written here before their runs, as in `../method-search/probes.md`; results go under them when the runs finish, and the tables are written by `scripts/stage6.py report` into `results.md`.
+Written 2026-12-10 after the owner's decisions of that date, before any run of it. Predictions are written here before their runs, as in `../method-search/probes.md`; results go under them when the runs finish, and the tables are written by `scripts/stage6.py report` into `results.md`.
 
 ## The question
 
@@ -72,7 +72,7 @@ Why it could be wrong: nothing has been run on this rig. Its links outweigh its 
 What the records show:
 
 - **The heavier rig on the `mid` cart does the seven as the light one did**, with no failure in 420 trials. Its fits are as good as the light rig's (median error of the link masses 0.3 to 0.5%, lengths of links 1 and 2 0.1%, cart mass 0.3%).
-- **The cart now stays at the centre.** Over the 439 successful trials its largest excursion in the hold window is 14 cm and it ends a median of 0.5 cm from the centre, against 10 to 50 cm of wander with the old hold on the light rig. All 17 pooled trials that fail the cart rule fail its speed figure only: the cart is within 5 cm and moving at 0.10 to 0.19 m/s at the last tick, 16 of them at all-up. The speed at one instant is a poor measure of "at rest"; the figure (Claude's) should become an average over the last second or be dropped. Zach's call.
+- **The cart now stays at the centre.** Over the 439 successful trials its largest excursion in the hold window is 14 cm and it ends a median of 0.5 cm from the centre, against 10 to 50 cm of wander with the old hold on the light rig. All 17 pooled trials that fail the cart rule fail its speed figure only: the cart is within 5 cm and moving at 0.10 to 0.19 m/s at the last tick, 16 of them at all-up. The speed at one instant is a poor measure of "at rest"; the figure (Claude's) should become an average over the last second or be dropped. The owner's call.
 - **000 to 011 fails in the hold, by the cart leaving the track.** All 40 plant failures reach a track end with the links far from the target; one trial fails the band. On the light rig the same transition failed by the band, not by falling (probes 9 to 12). The fits of the failed and the successful rigs do not differ.
 
 By the rule written before the run, the cause comes before any sweep. Run 1b and run 2 are that.
@@ -85,7 +85,7 @@ The light rig (links of 20 to 80 g, joints of 2e-5 N m, the `mid` cart) is, exac
 
 Written after run 1 and before this run, with one exception: 000 to 011 was started first, as the fallback run 1 names, and stood at 15 of 16 when this was written.
 
-**Prediction.** The seven pooled: 408 or more of 420. 000 to 011: 50 or more of 60. Cart judged: 90% or more of the pooled trials. If so, the 1 kg cart under 1.75 kg of links is what breaks the hold at 011, and the base rig's cart is a decision to put to Zach before the sweeps go on: a cart that outweighs its links, or the hold at 011 reported as a limit of a light cart.
+**Prediction.** The seven pooled: 408 or more of 420. 000 to 011: 50 or more of 60. Cart judged: 90% or more of the pooled trials. If so, the 1 kg cart under 1.75 kg of links is what breaks the hold at 011, and the base rig's cart is a decision to put to the owner before the sweeps go on: a cart that outweighs its links, or the hold at 011 reported as a limit of a light cart.
 
 Changed before it ran (2026-12-10): only 000 to 011 is scored on the light rig tonight (`--point light --rig light --transitions 000_011`). The other seven pass on both rigs' earlier seeds and would say little, and the processor time goes to run 1c instead. The prediction for the seven is withdrawn, not tested.
 
@@ -108,7 +108,7 @@ If the 1 kg cart is the cause, the size of the effect is the next thing to know.
 
 **Prediction.** 000 to 011: 30 to 50 of 60 at `lm_5` and 50 or more at `lm_2`. 000 to 111: 58 or more at both. I have no mechanism to offer: a hold-only check with the nominal design (not the identified one) showed no effect of the cart's weight on the hold at 011, which this run may contradict.
 
-**What it means.** The lightest cart, against the links, on which 011 holds is a figure for the builder, and the base rig's cart is then Zach's to rule on.
+**What it means.** The lightest cart, against the links, on which 011 holds is a figure for the builder, and the base rig's cart is then the owner's to rule on.
 
 **Result (2026-12-10). The hold at 011 needs a cart that outweighs the links.** Same 60 draws at every point, new hold.
 
@@ -124,7 +124,7 @@ The prediction held: 50 at `lm_5` (30 to 50 predicted) and 58 at `lm_2` (50 or m
 What it means:
 
 - **The base rig of ruling 1 has too light a cart for its links.** The other seven transitions do not care (420 of 420 on the 1 kg cart), so this is about holding 011, the configuration with the bottom link hanging. From about 5 kg, three times the links' weight, the result is the light rig's. Why is not established: the hold-only check with the nominal design showed no effect of the cart's weight.
-- **It is Zach's to rule on.** A 5 kg cart under 1.75 kg of links at 30 m/s² needs 200 N, against 82 N on the 1 kg cart. The alternatives are lighter links at the same dead zone (the `lm_2` point is also, exactly, links of 0.16, 0.15 and 0.04 kg on joints of 4e-5 N m on the 1 kg cart), or the 1 kg cart with 011 reported as its limit. Until he rules, the sweeps below run on the seven transitions that do not depend on it.
+- **It is the owner's to rule on.** A 5 kg cart under 1.75 kg of links at 30 m/s² needs 200 N, against 82 N on the 1 kg cart. The alternatives are lighter links at the same dead zone (the `lm_2` point is also, exactly, links of 0.16, 0.15 and 0.04 kg on joints of 4e-5 N m on the 1 kg cart), or the 1 kg cart with 011 reported as its limit. Until he rules, the sweeps below run on the seven transitions that do not depend on it.
 - The cart rule fails 8 to 13 of 60 swing-ups at every cart weight, all on the speed figure at the last tick, as in run 1.
 
 ## Run 2: the hold of probes 4 to 21 on the base rig
@@ -191,7 +191,7 @@ So with this hold the 95% bar is lost somewhere between 2e-4 and 5e-4 N m per jo
 
 ## Run 7: the base on the 5 kg cart (ruling 7)
 
-Zach chose the 5 kg cart on 2026-12-10. `cart_mass` is now a rig parameter (cart mass and cart friction as a multiple of the grade's; the force limit follows the total mass). The points made on the 1 kg cart keep their records; `base` and `base_plain_hold` are renamed `cart1` and `cart1_plain_hold`, and the results table names each point's cart.
+The owner chose the 5 kg cart on 2026-12-10. `cart_mass` is now a rig parameter (cart mass and cart friction as a multiple of the grade's; the force limit follows the total mass). The points made on the 1 kg cart keep their records; `base` and `base_plain_hold` are renamed `cart1` and `cart1_plain_hold`, and the results table names each point's cart.
 
 `./dev python scripts/plan_all.py --n 1 2 3 --grades mid --joint-friction 0.2 --link-mass 10 --cart-mass 5`, then `./dev python scripts/stage6.py run --point base`.
 
@@ -214,7 +214,7 @@ Zach chose the 5 kg cart on 2026-12-10. `cart_mass` is now a rig parameter (cart
 
 Seven pooled: 419 of 420 (99.8%, 98.7 to 100.0). With the cart judged: 392 of 420 (93.3%, 90.5 to 95.3), above the predicted 75 to 90%, so that part is counted as wrong on the pessimistic side. 000 to 011: 59 of 60, against 19 on the 1 kg cart. No trial lost the plant: the two links-only failures are one rig not replanned inside the time limit and one hold outside the band. All 28 cart-only failures are the speed figure at the last tick, 26 of them at all-up; the median cart position at the end is 1.0 cm and the largest excursion in any hold 12 cm. The scaling argument holds: the `lm_2` point gave 60 (47) and 58 (57) on the two transitions it ran, this gives 60 (45) and 59 (58).
 
-So on the base rig of rulings 1 and 7 the method passes all eight scored transitions on one seed of 60 rigs, 011 included. The cart-judged figure is set by one number of Claude's (0.10 m/s at the last tick), which is still Zach's to rule on.
+So on the base rig of rulings 1 and 7 the method passes all eight scored transitions on one seed of 60 rigs, 011 included. The cart-judged figure is set by one number of Claude's (0.10 m/s at the last tick), which is still the owner's to rule on.
 
 ## Run 8: push size on the 5 kg cart
 
@@ -358,7 +358,7 @@ Against the predictions:
 
 For a builder this reads: a cart heavy against its links (5 kg under 1.75 kg here) held 011 with every motor and bearing tried; a light cart is only safe with a lot of cart friction, and a bigger motor does not replace either.
 
-## Run 14: all 56 transitions on the base rig (Zach, 2026-12-11)
+## Run 14: all 56 transitions on the base rig (owner, 2026-12-11)
 
 `./dev python scripts/stage6.py run --point base --transitions <all 56>`: the eight already scored are kept, the other 48 are added to the same point (seed 21, the same 60 rigs and fits). The planner's stored motions as they are: no selection by trials, no routes.
 

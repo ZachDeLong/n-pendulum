@@ -50,7 +50,7 @@ The rest of design B's three-link planning (`plan_all.py --n 3 --joint-friction 
 
 ## Measured: three links on lab
 
-200 trials per randomized level, CPU, `scripts/tracker_ladder.py --n 3 --grade lab --joint-friction 0.3 --last-tip-mass 0.3`. At `ideal`, `nominal` and `nominal+jitter` (lab has no jitter) every trial is the same run, so those levels are one deterministic run. The low-friction figures are from earlier task reports in this folder: `full` on seed 1 from `final-fix-report.md`, `full` on seed 7 (000→111 only) from the same report, and the single-effect levels from the seed-0 ladders of `task-5-report.md` (after the tuning, the committed Tunables). The low-friction single-effect levels were therefore measured on seed 0, design B's on seed 1; at 200 trials, seed-to-seed differences of a few points are usual (the low-friction 000→111 `full` rate is 0.875, 0.845 and 0.880 on seeds 0, 1 and 7).
+200 trials per randomized level, CPU, `scripts/tracker_ladder.py --n 3 --grade lab --joint-friction 0.3 --last-tip-mass 0.3`. At `ideal`, `nominal` and `nominal+jitter` (lab has no jitter) every trial is the same run, so those levels are one deterministic run. The low-friction figures are from earlier task reports in this folder: `full` on seed 1 from `measurements.md` (Final fix wave), `full` on seed 7 (000→111 only) from the same report, and the single-effect levels from the seed-0 ladders of `measurements.md` (Task 5) (after the tuning, the committed Tunables). The low-friction single-effect levels were therefore measured on seed 0, design B's on seed 1; at 200 trials, seed-to-seed differences of a few points are usual (the low-friction 000→111 `full` rate is 0.875, 0.845 and 0.880 on seeds 0, 1 and 7).
 
 ### Rates
 
@@ -92,9 +92,9 @@ On the nominal plant (one run) design B holds 0.76°, 0.00° and 0.37° off the 
 
 ## Measured: 000→111 on mid
 
-`full`, 200 trials, seed 1: **0.095**. 164 plant failures (66 during the reference, 98 within 2 s after it) and 17 band failures. The 19 successful trials hold with a median worst link error of 3.50° (90th percentile 4.28°), and their cart peaks at a median 0.259 m and at most 0.496 m from the centre in the hold window (of a 0.75 m half-track) and ends up to 0.381 m off centre, moving at up to 0.308 m/s. The low-friction variant reaches 0.200 on the same transition and grade (`full`, 200 trials, seed 0, `task-5-report.md`); no seed-1 figure exists for it. Only `full` was measured on `mid`; no single-effect levels.
+`full`, 200 trials, seed 1: **0.095**. 164 plant failures (66 during the reference, 98 within 2 s after it) and 17 band failures. The 19 successful trials hold with a median worst link error of 3.50° (90th percentile 4.28°), and their cart peaks at a median 0.259 m and at most 0.496 m from the centre in the hold window (of a 0.75 m half-track) and ends up to 0.381 m off centre, moving at up to 0.308 m/s. The low-friction variant reaches 0.200 on the same transition and grade (`full`, 200 trials, seed 0, `measurements.md` (Task 5)); no seed-1 figure exists for it. Only `full` was measured on `mid`; no single-effect levels.
 
-Not measured on `hobby`: design B has no three-link `hobby` reference (above). The low-friction variant reaches 0.000 there (seed 0; the `hobby` `full` success rate for three links 000 to 111, in `docs/reports/stage-3a/task-5-report.md` and the README's "Wider look" table).
+Not measured on `hobby`: design B has no three-link `hobby` reference (above). The low-friction variant reaches 0.000 there (seed 0; the `hobby` `full` success rate for three links 000 to 111, in `docs/reports/stage-3a/measurements.md` (Task 5) and the README's "Wider look" table).
 
 ## Demonstrations
 
@@ -191,14 +191,14 @@ n=3 mid 000->111 joint_friction=0.3 last_tip_mass=0.3 references=0.3 trials=200 
 full              rate 0.095 of 200  median_settle 0.00 s  failed_track 164 (ref 66, settle 98, hold 0)  failed_band 17  worst_hold 10.39 deg  max_track_use 1.00  |  successes: hold_err median 3.50 p90 4.28 deg  cart in hold median 0.259 max 0.496 m  cart at end median 0.125 max 0.381 m, speed median 0.116 max 0.308 m/s  (80 s)
 ```
 
-Low-friction variant, three links `mid` 000→111, seed 0 (`task-5-report.md`, older format):
+Low-friction variant, three links `mid` 000→111, seed 0 (`measurements.md`, Task 5, older format):
 
 ```
 n=3 mid 000->111 joint_friction=0.02 references=0.02 trials=200 seed=0
 full              rate 0.200 of 200  median_settle 0.00 s  failed_track 155 (ref 84, settle 71, hold 0)  failed_band 5  worst_hold 7.87 deg  max_track_use 1.00
 ```
 
-Low-friction variant, `full`, seed 1 (`final-fix-report.md`):
+Low-friction variant, `full`, seed 1 (`measurements.md`, Final fix wave):
 
 ```
 n=3 lab 000->111 joint_friction=0.02 references=0.02 trials=200 seed=1
@@ -209,13 +209,13 @@ n=3 lab 010->101 joint_friction=0.02 references=0.02 trials=200 seed=1
 full              rate 0.370 of 200  median_settle 0.01 s  failed_track 126 (ref 125, settle 1, hold 0)  failed_band 0  worst_hold 4.73 deg  max_track_use 1.00  |  successes: hold_err median 2.07 p90 2.85 deg  cart in hold median 0.073 max 0.160 m  cart at end median 0.038 max 0.114 m, speed median 0.015 max 0.054 m/s  (55 s)
 ```
 
-Low-friction variant, 000→111, `full`, seed 7 (`final-fix-report.md`, its own summary format):
+Low-friction variant, 000→111, `full`, seed 7 (`measurements.md`, Final fix wave, its own summary format):
 
 ```
 headline [Q_CART 0.2, Q_CART_RATE 2, R_FORCE 0.05] n=3 lab 000->111 jf=0.02 full 200 seed 7: n 200 rate 0.88 median_settle_s 0 failed_track 23 failed_band 1 worst_hold_deg 7.305 max_track_use 0.9998 fail_ref 1 fail_settle 22 fail_hold 0 hold_err_median_deg 2.949 hold_err_p90_deg 4.048 hold_cart_median_m 0.1025 hold_cart_max_m 0.2073 end_cart_median_m 0.05235 end_cart_max_m 0.1372 end_speed_median_mps 0.05408 end_speed_max_mps 0.2284
 ```
 
-Low-friction variant, seed-0 ladders after the tuning (`task-5-report.md`; an older format without the cart statistics, which printed the deterministic levels as 200 identical runs):
+Low-friction variant, seed-0 ladders after the tuning (`measurements.md`, Task 5; an older format without the cart statistics, which printed the deterministic levels as 200 identical runs):
 
 ```
 n=3 lab 000->111 joint_friction=0.02 references=0.02 trials=200 seed=0

@@ -1,6 +1,6 @@
 # Mass study: link weight against joint friction (hold only)
 
-Measured 2026-12-06 by a subagent at HEAD b7aca85; written down by the controller from its report. Scripts and raw outputs are in this folder (`common.py`, `repro.py`, `q1_grid.py`, `q2_last.py`, `q3_extra.py`, `q4_mismatch.py` and the `*_out.txt` files).
+Measured 2026-12-06 at commit b7aca85. The scripts (`common.py`, `repro.py`, `q1_grid.py`, `q2_last.py`, `q3_extra.py`, `q4_mismatch.py`) and their raw outputs were throwaway and are not in the repository.
 
 **Scope.** Hold test only: start at all-up with every link 0.02 rad off, estimator at the true state, quiet nominal plant (grade's delay, lag, quantization; no pushes or jitter), 10 s (30 s in Q4). No references were planned and the planner was not run. Smoothed friction, no true stiction. Says nothing about swing-ups, parameter spread or pushes at these masses. Committed controller weights unless stated (`Q_CART 0.2`, `Q_CART_RATE 2.0`, `R_FORCE 0.05`). `s` scales joint Coulomb friction (default 1e-3 N m); `k` scales every link's mass and inertia; the motor force limit is the grade's peak acceleration times the new total mass.
 

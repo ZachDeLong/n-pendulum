@@ -36,7 +36,7 @@ DESIGN_B = dict(joint_friction=0.3, last_tip_mass=0.3)
 # margin (sources in an independent review of 2026-12-10); it is still not a measured rig.  With the
 # cart, its friction and the force limit also ten times larger this rig would move exactly as the
 # low-friction variant does; with another cart it does not, so it has its own libraries.
-# The cart is five times the grade's (Zach, 2026-12-10: 5 kg for mid, force limit 202.5 N): on the
+# The cart is five times the grade's (owner, 2026-12-10: 5 kg for mid, force limit 202.5 N): on the
 # grade's own 1 kg cart the links (1.75 kg) outweigh the cart and holds at 011 run it off the track
 # (docs/reports/stage-6/plan.md, runs 1 and 1c).  Its friction is taken five times larger with it,
 # so this rig moves exactly as links of twice the starting weight on the grade's cart would.

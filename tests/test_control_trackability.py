@@ -22,7 +22,7 @@ def _design(n, grade, start, target, joint_friction=1.0):
 
 
 def test_feedback_demand_of_the_low_friction_three_link_case():
-    # 0.948 is the figure of docs/reports/stage-3a/task-5-report.md and the motion-variety study (motion 0 of case L)
+    # 0.948 is the figure of docs/reports/stage-3a/measurements.md (Task 5) and the motion-variety study (motion 0 of case L)
     d, hw, _ = _design(3, "lab", (0, 1, 0), (1, 0, 1), LOW_JOINT_FRICTION)
     assert feedback_demand(d, float(hw.f_max)) == pytest.approx(0.948, abs=0.002)
 
