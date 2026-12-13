@@ -5,7 +5,7 @@ usage (from the repository root):
   ./dev python scripts/demo_clips.py simulate --plant mujoco --out out/demo/mujoco.npz
   ./dev python scripts/demo_clips.py render out/demo/npend.npz --out out/demo/hero.mp4
   ./dev python scripts/demo_clips.py render out/demo/npend.npz out/demo/mujoco.npz --out out/demo/side_by_side.mp4
-  ./dev python scripts/demo_clips.py render out/demo/npend.npz --out docs/media/demo.gif --width 800 --fps 25
+  ./dev python scripts/demo_clips.py render out/demo/npend.npz --out docs/media/hero.gif --width 800 --fps 25
   ./dev python scripts/demo_clips.py simulate --plant npend --rig 1 --no-calibration --out out/demo/rig1_uncalibrated.npz
   ./dev python scripts/demo_clips.py simulate --plant npend --rig 1 --out out/demo/rig1_calibrated.npz
   ./dev python scripts/demo_clips.py render out/demo/rig1_uncalibrated.npz out/demo/rig1_calibrated.npz --out out/demo/calibration.mp4
