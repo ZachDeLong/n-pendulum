@@ -127,14 +127,14 @@ def _pooled_cells(rs: list) -> list[str]:
             f"{kc} of {n}, {100 * kc / n:.1f}% ({100 * loc:.1f} to {100 * hic:.1f})"]
 
 
-def _all_transitions(folder: str) -> list[str]:
-    """The section for the base point once more than TRANSITIONS has been scored there: every transition's count
+def _all_transitions(folder: str, name: str = "the base point") -> list[str]:
+    """The section for a point once more than TRANSITIONS has been scored there: every transition's count
     under both rules, as a start-by-target table, and the totals by target."""
     recs = {t: rs for t, rs in _point(folder).items() if len(rs) == RIGS}
     if len(recs) <= len(TRANSITIONS):
         return []
     cfgs = [f"{i:03b}" for i in range(8)]
-    lines = ["", "## Every transition scored on the base point", "",
+    lines = ["", f"## Every transition scored on {name}", "",
              f"{len(recs)} of 56 transitions scored. Each cell is successes of {RIGS} under the links-only rule, then with "
              "the cart judged (in brackets); rows are the start, columns the target. A transition passes at 57 or more. "
              "Intervals in the second table take rigs as clusters, as above.", "",
@@ -158,6 +158,60 @@ def _all_transitions(folder: str) -> list[str]:
     return lines
 
 
+def _other_links(folders: list[str]) -> list[str]:
+    """The section for the points with one or two links: one row a point."""
+    rows = []
+    for folder in folders:
+        recs = {t: rs for t, rs in _point(folder).items() if len(rs) == RIGS}     # finished transitions only
+        if not recs:
+            continue
+        any_rec = next(iter(recs.values()))[0]
+        low = [f"{t.replace('_', ' to ')} {sum(r['success'] for r in rs)} of {len(rs)}" for t, rs in recs.items()
+               if sum(r["success"] for r in rs) < 0.95 * len(rs)]
+        passing = len(recs) - len(low)
+        rows.append(f"| {os.path.basename(folder)} | {any_rec['n']} | {any_rec['grade']} | {len(recs)} | {passing} | "
+                    + " | ".join(_pooled_cells([r for rs in recs.values() for r in rs])) + f" | {'; '.join(low) or 'none'} |")
+    if not rows:
+        return []
+    return ["", "## One and two links", "",
+            "The base rig's links and joint friction on a cart five times the grade's own, every transition of the link "
+            "count, 60 rigs each. Pooled over all of a point's transitions, rigs as clusters.", "",
+            "| point | links | grade | transitions | passing | trials | cart judged | under 95% |", "|" + "---|" * 8] + rows
+
+
+def _chains(path: str) -> list[str]:
+    """The section for the chained runs of `scripts/score_calibrated_chains.py` on the base rig."""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        recs = [json.loads(line) for line in fh if line.strip()]
+    if not recs:
+        return []
+    length = recs[0]["length"]
+    rigs: dict = {}
+    for r in recs:
+        rigs.setdefault(r["rig"], []).append(r)
+    whole = sum(len(v) == length and v[-1]["success"] for v in rigs.values())
+    bad = [v[-1] for v in rigs.values() if not v[-1]["success"]]
+    ok = sum(r["success"] for r in recs)
+    lo, hi = wilson(ok, len(recs))
+    lines = ["", "## Chains", "",
+             f"Each rig does a random walk of {length} transitions from all-down, each starting from the plant state the "
+             "last one ended in; a rig's chain stops at its first failure.", "",
+             "| rigs | finished the chain | steps | steps passed | failed steps by target | failed steps by kind |", "|" + "---|" * 6]
+    by_target, by_kind = {}, {}
+    for r in bad:
+        t = r["transition"].split("_")[1]
+        by_target[t] = by_target.get(t, 0) + 1
+        kind = ("not replanned" if r.get("replan_status") not in (None, "verified") else
+                "plant failed" if r["failed"] else "links outside the band")
+        by_kind[kind] = by_kind.get(kind, 0) + 1
+    fmt = lambda d: ", ".join(f"{k}: {v}" for k, v in sorted(d.items(), key=lambda kv: -kv[1])) or "none"  # noqa: E731
+    lines.append(f"| {len(rigs)} | {whole} | {len(recs)} | {ok}, {100 * ok / len(recs):.1f}% ({100 * lo:.1f} to "
+                 f"{100 * hi:.1f}) | {fmt(by_target)} | {fmt(by_kind)} |")
+    return lines
+
+
 def report(args):
     lines = ["# Stage 6 results", "",
              "Written by `scripts/stage6.py report` from the trial records under `out/stage6`. Each cell is successes "
@@ -167,7 +221,8 @@ def report(args):
              "not independent, and the trials are divided by the design effect (deff) of the rigs as clusters. "
              "The last column is the same with the cart judged.", ""]
     points = sorted(d for d in glob.glob(os.path.join(ROOT, "*")) if os.path.isdir(d))
-    points = [d for d in points if all(rs[0]["n"] == 3 for rs in _point(d).values() if rs)]   # three links only here
+    fewer = [d for d in points if any(rs[0]["n"] != 3 for rs in _point(d).values() if rs)]
+    points = [d for d in points if d not in fewer]                       # three links only in the tables below
     tids = [t for t in TRANSITIONS]
     head = ["point", "set"] + [t.replace("_", " to ") for t in tids] + ["pooled", "pooled, cart judged"]
     lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
@@ -243,6 +298,9 @@ def report(args):
                      f"{100 * ends[len(ends) // 2]:.1f} | {100 * max(holds):.0f} |" if ends else
                      f"| {os.path.basename(folder)} | {len(rs)} | {cal} | {unplanned} | {plant} | {band} | {cart} | | |")
     lines += _all_transitions(os.path.join(ROOT, "base"))
+    lines += _all_transitions(os.path.join(ROOT, "base_seed22"), "the base point's second seed (22)")
+    lines += _other_links(fewer)
+    lines += _chains(os.path.join(os.path.dirname(ROOT), "stage6_chains", "base.jsonl"))
     text = "\n".join(lines) + "\n"
     if args.out:
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
