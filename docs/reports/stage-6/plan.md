@@ -497,6 +497,10 @@ Libraries for one and two links on the base rig exist on `mid` and are planned f
 
 **Prediction (written before the 48 are run).** On seed 22 the eight scored 418 of 420 and 54 for 000 to 011, so 011 is weaker on these rigs than on seed 21's. The 49 not ending at 011: 48 or more pass, pooled 99.5% or more. Into 011: 001 to 011 fails again by the cart reaching the track end (under 45 of 60); of the other six, three to five pass, each loss a hold just outside the band, pooled 90 to 95%. So 51 to 54 of 56 pass directly. With both seeds pooled, every transition but those into 011 has an interval above 95% for the 49 as a group.
 
+**Added before run 20 finished (2026-12-13, 51 of 56 scored): the route on the second seed.** `score_calibrated.py ... --route 001 000 011 --seed 22 --fits-from out/stage6/base_seed22/000_111.jsonl --out out/stage6_routes/001_000_011_seed22.jsonl`, as run 15 on seed 21. On seed 22, 001 to 011 scores 36 directly, and the route's two legs score 60 (001 to 000) and 54 (000 to 011).
+
+**Prediction (written before this run).** The route scores what its second leg scores: 52 to 57 of 60, every loss a hold at 011 outside the band, no cart at the track end. So the route repairs the direct motion's failure on this seed as on the first, but it is more likely than not under 57, because on these rigs the hold at 011 itself is under the bar.
+
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 
 Not run in the cloud: it needs hours of GPU training.
