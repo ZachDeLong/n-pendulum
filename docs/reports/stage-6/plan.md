@@ -453,7 +453,22 @@ Libraries for one and two links on the base rig exist on `mid` and are planned f
 
 **Prediction (written before the libraries or the runs).** `mid` and `lab`: all 14 transitions pass on each, pooled 99% or more, and the cart rule fails under 3% of the trials the links pass. `hobby` (12 bit encoders, 500 Hz, 4 ms delay, parts within 10%): both one-link transitions pass; of the twelve two-link ones eight or more pass, and the ones that do not end with the upper link up over a hanging lower one (01), the two-link form of 011. If `hobby` passes all 14, three links on `hobby` is worth a library; if one link fails there, the calibration or the hold does not survive the grade at all.
 
-**Result on `mid` (2026-12-12; `lab` and `hobby` follow below when scored).** All 14 pass, as predicted. One link: 59 and 60 of 60. Two links: nine transitions at 60, 11 to 00 at 57, 11 to 01 at 59, 716 of 720 in all (99.4%, 98.6 to 99.8). The cart rule fails no trial the links pass (predicted under 3%). All five losses are replans that did not pass their own check and were counted as failures; no trial that was run fell or left the band. The same trials with the nominal plan and tracker, no identification, score 95 to 100% on every one of the 14, so with one and two links on this rig the calibration buys nothing that shows at 60 trials; it is three links that need it.
+**Result on `mid` (2026-12-12).** All 14 pass, as predicted. One link: 59 and 60 of 60. Two links: nine transitions at 60, 11 to 00 at 57, 11 to 01 at 59, 716 of 720 in all (99.4%, 98.6 to 99.8). The cart rule fails no trial the links pass (predicted under 3%). All five losses are replans that did not pass their own check and were counted as failures; no trial that was run fell or left the band. The same trials with the nominal plan and tracker, no identification, score 95 to 100% on every one of the 14, so with one and two links on this rig the calibration buys nothing that shows at 60 trials; it is three links that need it.
+
+**Result on `lab` and `hobby` (2026-12-13).**
+
+| grade | one link (0 to 1, 1 to 0) | two links, of 12 passing | two links, trials | cart rule fails, links passing | what the failures are |
+|---|---|---|---|---|---|
+| `lab` | 60, 60 | 12 | 720 of 720 | 0 | none |
+| `mid` | 59, 60 | 12 | 716 of 720 | 0 | 5 replans refused by their check |
+| `hobby` | 46, 43 | 1 | 601 of 720 (83.5%) | 28 of 89 and 73 of 601 | 149 replans refused by their check, one cart at the track end |
+
+- **`lab`: as predicted**, and cleaner: 840 of 840 under both rules.
+- **`hobby`: wrong.** One link was predicted to pass and scores 46 and 43 of 60. Two links were predicted to pass eight or more of twelve, with the failures ending at 01; one of twelve passes (00 to 01, 59), the others score 39 to 56, and where they end makes no difference. By the prediction's own reading, the method does not survive the grade at all: one link is enough to fail it.
+- **What fails on `hobby` is not the motion or the hold.** Of 150 failed trials, 149 never ran: the motion planned for the fitted rig did not pass its check against that fitted rig and the trial was counted as failed. Of the 691 trials that did run, 690 passed. So with `hobby`'s parts (12 bit encoders, 500 Hz, 4 ms delay, parts within 10%) a 2 s calibration gives a fit the planner cannot plan for on a fifth of the rigs, and when it can, the tracker carries it out. The refusals fall on the same rigs from one transition to the next (design effect 3.7 over the twelve), so it is a property of a rig's fit and not of a motion.
+- **The uncalibrated controller is not a way round it.** On the same `hobby` trials the nominal plan and tracker score 55 and 60 of 60 with one link, better than the calibrated ones, but 18% to 100% across the twelve two-link transitions, under 60% on eight of them.
+- **The cart rule fails a third of the one-link trials that pass on `hobby`** (28 of 89) and an eighth of the two-link ones: the cart is not at rest near the centre at the end. Run 16 showed the same from encoder resolution alone (16 of 58 at 12 bits on the swing-up).
+- **Not established.** Which of `hobby`'s figures makes the fit unusable. Run 16 points at the 12 bit encoders, which on `mid` send the cart to the track end; here the same resolution with a 500 Hz loop shows up one step earlier, as a refused replan. A longer calibration and the encoder alone at `hobby`'s other figures are the runs that would separate them. Three links on `hobby` is not worth a library until one link passes.
 
 ## Run 18: the base rig on `lab`
 
