@@ -4,6 +4,10 @@ A simulation study of one question: can a controller move a pendulum of one to t
 
 Everything here is simulation. Nothing has been built or measured on hardware yet; building a rig is the next step. Last updated 2026-12-13.
 
+![One simulated rig calibrates, swings all three links up, takes a push, moves through three more poses and swings down](docs/media/demo.gif)
+
+*Simulation, not hardware, in real time. One rig of the stage 6 base point (rig 0 of seed 21) shakes for 2 seconds, fits its own constants, then does five transitions in a row, each planned again for the fit and tracked from encoder readings. The clip shortens the holds between transitions to 1.5 s, skips the wait for the links to settle after the calibration, and adds one push of 140 N on the cart for 0.1 s. `scripts/demo_clips.py` makes it.*
+
 ## What this is, and what it is not
 
 This is not a new control algorithm. Every piece is a standard technique: trajectories are planned by direct collocation (CasADi and IPOPT), followed by a time-varying LQR controller with a Kalman filter (LQG), and the rig's physical constants are found by fitting the simulator to a short recorded run (grey-box system identification). A real triple pendulum on a cart has already been swung between its equilibria by others (Koo et al., Electronics, 2026).
@@ -74,6 +78,10 @@ The plan, each prediction as written before its run, and every result are in [do
 
 An outside review (2026-12-12) pointed out that the fit, the planner, the tracker and the plant they were scored on all share one set of equations. `src/npend/validation/` is a second plant on MuJoCo that shares no dynamics code with them. The controller is unchanged and sees encoder readings only. Probes 22 to 25 in [docs/reports/method-search/probes.md](docs/reports/method-search/probes.md) have the predictions and results; the table is [docs/reports/validation/results.md](docs/reports/validation/results.md).
 
+![The same chain of transitions on this repository's simulator and on the MuJoCo plant, side by side](docs/media/side_by_side.gif)
+
+*The clip above on both simulators, with no extra effects on the MuJoCo side: the case of the first point below. One rig, so it shows what agreement looks like and measures nothing; the counts below are the evidence, and with a stretching belt the right-hand side fails.*
+
 - **With no extra effects the two simulators agree.** Open-loop motion matches to 1e-7 rad, and the base rig scores 179 of 180 on three transitions and 57 of 60 on 000 to 011 (180 and 59 on the repository's own plant).
 - **With six kinds of unmodelled effect at sizes guessed for an ordinary belt-driven rig, it scores 43 of 180 and 9 of 60.** No swing-up succeeds.
 - **Belt stretch is the cause.** A drive that resonates at 35 Hz, with the cart's position read at the motor, gives 36 of 180 by itself. At 80 Hz the swing-up mostly works and two other transitions lose a third to a half; at 120 Hz and above everything is back. So this controller needs a drive whose first resonance is above roughly 100 Hz, or it needs to know about the resonance.
@@ -116,6 +124,12 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
     ./dev python scripts/score_validation.py run --level belt --point lp_belt_80 --set belt_hz=80 --fit lowpass_hz=25
     ./dev python scripts/score_validation.py report --out docs/reports/validation/results.md
 
+    # the clips at the top of this file: simulate one rig's chain on either plant, then draw it
+    ./dev python scripts/demo_clips.py simulate --plant npend --push 0 140 0.1 --push-extra 3 --out out/demo/npend.npz
+    ./dev python scripts/demo_clips.py simulate --plant mujoco --push 0 140 0.1 --push-extra 3 --out out/demo/mujoco.npz
+    ./dev python scripts/demo_clips.py render out/demo/npend.npz --out out/demo/hero.mp4
+    ./dev python scripts/demo_clips.py render out/demo/npend.npz out/demo/mujoco.npz --out out/demo/side_by_side.mp4
+
     # watch a tracked motion
     ./dev python scripts/demo_tracker.py --joint-friction 0.02 --n 3 --grade lab --start 000 --target 111
 
@@ -125,6 +139,7 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 |---|---|
 | `src/npend/` | `params`, `dynamics`, `realism`, `env`, `render` (simulator); `planner/`; `control/` (tracker, hold, `identify`); `rl/` (PPO, TQC) |
 | `scripts/` | Planning, scoring, training and demo commands; each file's docstring gives its usage |
+| `docs/media/` | The clips shown in this file (`scripts/demo_clips.py` makes them) |
 | `data/references*/` | Planned reference libraries and feasibility tables, one folder per rig variant |
 | `docs/reports/stage-6/` | Stage 6: the [final report](docs/reports/stage-6/report.md), the plan with each prediction and result, and the table of all points |
 | `docs/reports/method-search/` | The probes, each with its prediction written before the run: 1 to 21 from stages 4 to 5, 22 to 25 on the validation plant |
