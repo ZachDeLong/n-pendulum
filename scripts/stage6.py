@@ -158,6 +158,34 @@ def _all_transitions(folder: str, name: str = "the base point") -> list[str]:
     return lines
 
 
+def _both_seeds(a: str, b: str) -> list[str]:
+    """The section pooling two points transition by transition, once both have more than TRANSITIONS scored."""
+    ra = {t: rs for t, rs in _point(a).items() if len(rs) == RIGS}
+    rb = {t: rs for t, rs in _point(b).items() if len(rs) == RIGS}
+    both = sorted(set(ra) & set(rb))
+    if len(both) <= len(TRANSITIONS):
+        return []
+    count = lambda rs: sum(r["success"] for r in rs)
+    low = [f"{t.replace('_', ' to ')} {count(ra[t])} and {count(rb[t])}" for t in both
+           if count(ra[t]) + count(rb[t]) < 0.95 * 2 * RIGS]
+    lines = ["", "## Both seeds of the base point, transition by transition", "",
+             f"{len(both)} transitions scored on both seeds, {2 * RIGS} rigs each. A transition passes here when its two "
+             "counts together are 95% or more. Intervals take rigs as clusters.", "",
+             "| target | transitions | passing on both seeds | passing pooled | trials | cart judged |", "|" + "---|" * 6]
+    cfgs = [f"{i:03b}" for i in range(8)]
+    groups = [(c, [t for t in both if t.endswith("_" + c)]) for c in cfgs]
+    groups += [("not 011", [t for t in both if not t.endswith("_011")]), ("all", both)]
+    for name, ts in groups:
+        if not ts:
+            continue
+        each = sum(count(ra[t]) >= 0.95 * RIGS and count(rb[t]) >= 0.95 * RIGS for t in ts)
+        pooled = sum(count(ra[t]) + count(rb[t]) >= 0.95 * 2 * RIGS for t in ts)
+        rs = [r for t in ts for r in ra[t] + rb[t]]
+        lines.append(f"| {name} | {len(ts)} | {each} | {pooled} | " + " | ".join(_pooled_cells(rs)) + " |")
+    lines += ["", "Under 95% with the two seeds together (counts of 60 on each seed): " + ("; ".join(low) or "none") + "."]
+    return lines
+
+
 def _other_links(folders: list[str]) -> list[str]:
     """The section for the points with one or two links: one row a point."""
     rows = []
@@ -301,6 +329,7 @@ def report(args):
                      f"| {os.path.basename(folder)} | {len(rs)} | {cal} | {unplanned} | {plant} | {band} | {cart} | | |")
     lines += _all_transitions(os.path.join(ROOT, "base"))
     lines += _all_transitions(os.path.join(ROOT, "base_seed22"), "the base point's second seed (22)")
+    lines += _both_seeds(os.path.join(ROOT, "base"), os.path.join(ROOT, "base_seed22"))
     lines += _other_links(fewer)
     lines += _chains(os.path.join(os.path.dirname(ROOT), "stage6_chains", "base.jsonl"))
     text = "\n".join(lines) + "\n"

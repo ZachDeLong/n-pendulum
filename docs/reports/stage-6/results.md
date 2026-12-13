@@ -53,7 +53,7 @@ The same columns over several points (for a second seed: other rigs), rigs as cl
 |---|---|---|---|---|---|---|---|---|
 | base | 3360 | 0 | 2 | 29 | 7 | 23 | 0.7 | 21 |
 | base_lasttick | 480 | 0 | 1 | 0 | 1 | 28 | 1.0 | 12 |
-| base_seed22 | 480 | 0 | 0 | 2 | 6 | 5 | 1.1 | 12 |
+| base_seed22 | 3360 | 0 | 2 | 27 | 33 | 18 | 0.9 | 21 |
 | bits_12 | 240 | 0 | 1 | 93 | 2 | 27 | 0.8 | 39 |
 | bits_14 | 240 | 0 | 0 | 26 | 1 | 4 | 0.8 | 32 |
 | bits_15 | 240 | 0 | 0 | 4 | 1 | 5 | 0.7 | 13 |
@@ -113,6 +113,53 @@ The same columns over several points (for a second seed: other rigs), rigs as cl
 | 111 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 397 of 420, 94.5% (87.0 to 97.8) |
 | not 011 | 49 | 49 | 2937 of 2940, 99.9% (99.7 to 100.0; deff 1.00) | 2914 of 2940, 99.1% (98.0 to 99.6) |
 | all | 56 | 55 | 3322 of 3360, 98.9% (98.4 to 99.2; deff 1.19) | 3299 of 3360, 98.2% (97.3 to 98.8) |
+
+## Every transition scored on the base point's second seed (22)
+
+56 of 56 transitions scored. Each cell is successes of 60 under the links-only rule, then with the cart judged (in brackets); rows are the start, columns the target. A transition passes at 57 or more. Intervals in the second table take rigs as clusters, as above.
+
+| start | 000 | 001 | 010 | 011 | 100 | 101 | 110 | 111 |
+|---|---|---|---|---|---|---|---|---|
+| 000 |  | 60 (60) | 60 (60) | 54 (54) | 60 (60) | 60 (60) | 60 (60) | 60 (58) |
+| 001 | 60 (60) |  | 60 (60) | 36 (36) | 60 (60) | 60 (60) | 60 (60) | 60 (57) |
+| 010 | 60 (60) | 57 (57) |  | 55 (55) | 60 (60) | 60 (60) | 60 (60) | 60 (58) |
+| 011 | 60 (60) | 60 (60) | 60 (60) |  | 60 (60) | 60 (60) | 60 (60) | 60 (58) |
+| 100 | 59 (59) | 60 (60) | 60 (60) | 55 (55) |  | 60 (60) | 60 (60) | 59 (56) |
+| 101 | 60 (60) | 60 (60) | 60 (60) | 57 (57) | 60 (60) |  | 60 (60) | 58 (55) |
+| 110 | 60 (60) | 60 (60) | 59 (59) | 53 (53) | 60 (60) | 60 (60) |  | 60 (57) |
+| 111 | 60 (60) | 60 (60) | 60 (60) | 56 (56) | 60 (60) | 60 (60) | 60 (60) |  |
+
+| target | transitions scored | passing | trials | cart judged |
+|---|---|---|---|---|
+| 000 | 7 | 7 | 419 of 420, 99.8% (98.7 to 100.0; deff 1.00) | 419 of 420, 99.8% (98.7 to 100.0) |
+| 001 | 7 | 7 | 417 of 420, 99.3% (97.9 to 99.8; deff 1.00) | 417 of 420, 99.3% (97.9 to 99.8) |
+| 010 | 7 | 7 | 419 of 420, 99.8% (98.7 to 100.0; deff 1.00) | 419 of 420, 99.8% (98.7 to 100.0) |
+| 011 | 7 | 1 | 366 of 420, 87.1% (80.2 to 91.9; deff 3.32) | 366 of 420, 87.1% (80.2 to 91.9) |
+| 100 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 420 of 420, 100.0% (99.1 to 100.0) |
+| 101 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 420 of 420, 100.0% (99.1 to 100.0) |
+| 110 | 7 | 7 | 420 of 420, 100.0% (99.1 to 100.0; deff 1.00) | 420 of 420, 100.0% (99.1 to 100.0) |
+| 111 | 7 | 7 | 417 of 420, 99.3% (97.3 to 99.8; deff 1.66) | 399 of 420, 95.0% (88.9 to 97.8) |
+| not 011 | 49 | 49 | 2932 of 2940, 99.7% (99.4 to 99.9; deff 1.14) | 2914 of 2940, 99.1% (98.2 to 99.6) |
+| all | 56 | 50 | 3298 of 3360, 98.2% (97.1 to 98.8; deff 3.31) | 3280 of 3360, 97.6% (96.4 to 98.4) |
+
+## Both seeds of the base point, transition by transition
+
+56 transitions scored on both seeds, 120 rigs each. A transition passes here when its two counts together are 95% or more. Intervals take rigs as clusters.
+
+| target | transitions | passing on both seeds | passing pooled | trials | cart judged |
+|---|---|---|---|---|---|
+| 000 | 7 | 7 | 7 | 839 of 840, 99.9% (99.3 to 100.0; deff 1.00) | 839 of 840, 99.9% (99.3 to 100.0) |
+| 001 | 7 | 7 | 7 | 836 of 840, 99.5% (98.8 to 99.8; deff 1.00) | 836 of 840, 99.5% (98.8 to 99.8) |
+| 010 | 7 | 7 | 7 | 837 of 840, 99.6% (99.0 to 99.9; deff 1.00) | 837 of 840, 99.6% (99.0 to 99.9) |
+| 011 | 7 | 1 | 3 | 751 of 840, 89.4% (85.7 to 92.3; deff 2.50) | 751 of 840, 89.4% (85.7 to 92.3) |
+| 100 | 7 | 7 | 7 | 840 of 840, 100.0% (99.5 to 100.0; deff 1.00) | 840 of 840, 100.0% (99.5 to 100.0) |
+| 101 | 7 | 7 | 7 | 840 of 840, 100.0% (99.5 to 100.0; deff 1.00) | 840 of 840, 100.0% (99.5 to 100.0) |
+| 110 | 7 | 7 | 7 | 840 of 840, 100.0% (99.5 to 100.0; deff 1.00) | 840 of 840, 100.0% (99.5 to 100.0) |
+| 111 | 7 | 7 | 7 | 837 of 840, 99.6% (98.6 to 99.9; deff 1.66) | 796 of 840, 94.8% (90.4 to 97.2) |
+| not 011 | 49 | 49 | 49 | 5869 of 5880, 99.8% (99.7 to 99.9; deff 1.10) | 5828 of 5880, 99.1% (98.5 to 99.5) |
+| all | 56 | 50 | 52 | 6620 of 6720, 98.5% (98.0 to 98.9; deff 2.52) | 6579 of 6720, 97.9% (97.2 to 98.4) |
+
+Under 95% with the two seeds together (counts of 60 on each seed): 000 to 011 59 and 54; 001 to 011 31 and 36; 010 to 011 58 and 55; 110 to 011 60 and 53.
 
 ## One and two links
 

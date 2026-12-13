@@ -232,7 +232,7 @@ So on the base rig of rulings 1 and 7 the method passes all eight scored transit
 
 **Result at 5e-4 N m (2026-12-10). Prediction held.** 000 to 111: 51 of 60 (26 with the cart judged). 101 to 111: 50 (28). 111 to 000: 60 (60). 000 to 011: 38 (38). The three pooled: 161 of 180 (89.4%, 84.1 to 93.1), against 164 on the 1 kg cart. All 41 links-only failures are the band with the plant alive. So the friction limit is the links' and not the cart's: at two and a half times the base friction the bar is lost on either cart, and holding 011 goes first. The cart-judged figures fall much further (63%) because the cart creeps in the dead zone and is still moving at the last tick. Still to do on this axis: a value between 2e-4 and 5e-4 N m (3e-4), to place the edge.
 
-## Run 10: the values in between (Zach, 2026-12-10: "go")
+## Run 10: the values in between (2026-12-10)
 
 `./dev python scripts/stage6.py run --point push_0.075 --set push_scale=0.075 --transitions 000_111 000_011`
 
@@ -256,7 +256,7 @@ The cart rule now takes the mean speed over the last second in place of the spee
 
 Under the same rule: pushes at 0.075 give 53 (45) on the swing-up and 36 (36) on 000 to 011; friction at 3e-4 N m gives 60 (49), 60 (46), 60 (60) and 55 (55).
 
-## Run 12: the remaining axes from the 5 kg base (Zach, 2026-12-10: "let's go on to stage 6")
+## Run 12: the remaining axes from the 5 kg base (2026-12-11)
 
 All on the base rig of ruling 7 under the cart rule of ruling 8. None needs a new library. In this order:
 
@@ -496,6 +496,29 @@ Libraries for one and two links on the base rig exist on `mid` and are planned f
 `stage6.py run --point base_seed22 --seed 22 --transitions <all 56>`: the eight already scored there are kept. Other rigs, other pushes, the same libraries.
 
 **Prediction (written before the 48 are run).** On seed 22 the eight scored 418 of 420 and 54 for 000 to 011, so 011 is weaker on these rigs than on seed 21's. The 49 not ending at 011: 48 or more pass, pooled 99.5% or more. Into 011: 001 to 011 fails again by the cart reaching the track end (under 45 of 60); of the other six, three to five pass, each loss a hold just outside the band, pooled 90 to 95%. So 51 to 54 of 56 pass directly. With both seeds pooled, every transition but those into 011 has an interval above 95% for the 49 as a group.
+
+**Added before run 20 finished (2026-12-13, 51 of 56 scored): the route on the second seed.** `score_calibrated.py ... --route 001 000 011 --seed 22 --fits-from out/stage6/base_seed22/000_111.jsonl --out out/stage6_routes/001_000_011_seed22.jsonl`, as run 15 on seed 21. On seed 22, 001 to 011 scores 36 directly, and the route's two legs score 60 (001 to 000) and 54 (000 to 011).
+
+**Prediction (written before this run).** The route scores what its second leg scores: 52 to 57 of 60, every loss a hold at 011 outside the band, no cart at the track end. So the route repairs the direct motion's failure on this seed as on the first, but it is more likely than not under 57, because on these rigs the hold at 011 itself is under the bar.
+
+**Result (2026-12-13; seed 22, 60 rigs; the whole table is in `results.md` under "Every transition scored on the base point's second seed (22)", and the two seeds side by side under "Both seeds of the base point").**
+
+| | predicted | scored |
+|---|---|---|
+| the 49 not ending at 011: passing | 48 or more | 49 |
+| the 49: pooled | 99.5% or more | 2,932 of 2,940, 99.7% (99.4 to 99.9) |
+| 001 to 011 | under 45, the cart at the track end | 36; the cart at the track end in 22 of 24 failures |
+| the other six into 011: passing | three to five | 1 (101 to 011 at 57; the rest 54, 55, 55, 53, 56) |
+| the other six: pooled | 90 to 95% | 330 of 360, 91.7% (83.5 to 96.0) |
+| all 56: passing directly | 51 to 54 | 50 |
+| the route 001 > 000 > 011 | 52 to 57, every loss a hold outside the band | 55; three holds outside the band, two with the cart at the track end |
+
+- **The 49 are confirmed.** Every transition that does not end at 011 passes on the second seed as on the first: 5,869 of 5,880 on the two together (99.8%, 99.7 to 99.9), none under 57 of 60 on either. The eight losses on seed 22 are three on 010 to 001 with the cart at the track end, two replans that did not pass their check, two holds at all-up just outside the band and one cart at the track end on 101 to 111.
+- **Into 011 the prediction was too kind, and so was seed 21.** The pooled rate is as predicted, but it is spread evenly, so five of the six sit just under the bar and only one passes. The losses are the same rigs every time: of the 30, 22 are four rigs (9, 30, 50, 55), each failing five or six of the six transitions with the hold 5.2 to 6.4 degrees out. One loss is not a hold: on rig 4 the cart reaches the track end in 000 to 011. So whether a transition into 011 passes on a seed is decided by how many of its 60 rigs hold 011 badly: two on seed 21, four or five on seed 22.
+- **Both seeds together** (120 rigs): the six pool to 684 of 720, 95.0% (90.5 to 97.4). Three of them reach 95% of 120 (100 to 011, 101 to 011, 111 to 011) and three do not (000 to 011, 010 to 011 and 110 to 011, each at 113).
+- **001 to 011 fails directly again** (36; 31 on seed 21), by the cart reaching the track end during the motion. **The route repairs it only as far as the hold at 011 allows:** 55 of 60 on this seed, 114 of 120 on the two (95.0%, 89.5 to 97.7). The prediction said no cart at the track end; two of the five losses are that (rigs 4 and 6, of which rig 4 does the same on 000 to 011 from rest), so the second leg carries its own rare runaway.
+- **The claim of run 15 has to be narrowed.** "All 56 reach 95%" was true of seed 21's 60 rigs. On 120 rigs, the 49 pass without exception and the seven into 011 succeed 95.0% of the time as a group once 001 to 011 is done as a route (798 of 840, 90.7 to 97.4), with the single transitions scattered either side of the bar. A rig either holds 011 inside the band or sits just outside it for every start.
+- The cart rule fails trials only at all-up again: 18, on rigs 2, 33 and 31 for 15 of them.
 
 ## Written, waiting for the GPU: a learned controller on an identified model (ruling 4)
 

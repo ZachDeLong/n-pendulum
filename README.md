@@ -2,7 +2,7 @@
 
 A simulation study of one question: can a controller move a pendulum of one to three links on a cart between any two of its equilibria (each link up or down), using only the cart's motion, on hardware you could actually build? And what does that hardware need to be?
 
-Everything here is simulation. Nothing has been built or measured on hardware yet; building a rig is the next step. Last updated 2026-12-12.
+Everything here is simulation. Nothing has been built or measured on hardware yet; building a rig is the next step. Last updated 2026-12-13.
 
 ## What this is, and what it is not
 
@@ -32,7 +32,7 @@ The main open question was whether this survives a plant the fit cannot describe
 | 2 | Trajectory planner (direct collocation, CasADi and IPOPT): a reference motion for every transition | Done |
 | 3 | Model-based tracker that follows a reference from encoder readings and holds the target | Done |
 | 4 to 5 | Learned controller | Closed 2026-12-09 with identify-then-plan as the result |
-| 6 | Sensitivity sweeps and the final report | In progress, see below |
+| 6 | Sensitivity sweeps and the final report | Done 2026-12-13: [final report](docs/reports/stage-6/report.md) |
 
 **Results on the first rig** (links of 20 to 80 g, joint friction 2e-5 N m, one or two seeds of 60 rigs):
 
@@ -45,12 +45,18 @@ That rig is a best case. No listed bearing gives 2e-5 N m for a whole joint, and
 
 **Stage 6** starts again from a rig people could build and asks where the method breaks. The base rig (chosen 2026-12-10): links of 0.8, 0.75 and 0.2 kg, joint friction 2e-4 N m, a 5 kg cart with about 200 N of force, `mid` electronics, 2 second calibration, and a hold that returns the cart to the centre.
 
-Results so far (60 rigs per transition; one seed unless said):
+Results (60 rigs per transition; one seed unless said). The [final report](docs/reports/stage-6/report.md) has them with their limits and the predictions that were wrong.
 
-- **All 56 transitions on the base rig reach the 95% bar, 55 directly and one as a route** (seed 21, 60 rigs each). The 49 that do not end at 011 pool 2,937 of 2,940 trials (99.9%, interval 99.7 to 100.0), and six of the seven into 011 pass directly. The seventh, 001 to 011, scores 31 of 60 directly: in most failures the cart reaches the end of the track during the planner's stored motion, which failed on the first rig too. Done as a route through 000 it scores 59 of 60 on the same rigs (stage 6, runs 14 and 15). The prediction written before run 14 was 52 or more of 56 directly.
-- **The base rig passes seven of the eight scored transitions on two seeds, and 000 to 011 falls just short.** The seven pooled score 837 of 840 trials (99.6%, interval 99.0 to 99.9). 000 to 011, the hold that is marginal on the first rig too, scores 113 of 120 (59 and 54 of 60): 94.2%, interval 88.4 to 97.2, under the 95% bar. With the nominal plan the same rigs score between 3 and 54 of 60. Under the stricter rule (cart within 0.10 m of the centre and averaging under 0.10 m/s over the last second) 826 of 840 of the seven pass.
+- **The 49 transitions that do not end at 011 pass on two seeds without exception:** 5,869 of 5,880 trials on 120 rigs (99.8%, interval 99.7 to 99.9), none under 57 of 60 on either seed.
+- **The seven that end at 011 succeed 95.0% of the time as a group, and single transitions fall either side of the bar.** The direct motion from 001 to 011 fails (31 and 36 of 60: the cart reaches the end of the track during the planner's stored motion), so it is done as a route through 000. With that, the seven give 798 of 840 on two seeds (interval 90.7 to 97.4). All seven reached 95% on the first seed and one of seven on the second: the losses are a few rigs that hold 011 just outside the 5 degree band from almost any start, two of them in the first seed's 60 rigs and four or five in the second's.
+- **Without the calibration none of eight scored transitions passes** (3 to 54 of 60 with the nominal plan).
+- **Transitions chain.** In random walks of 20 transitions, each from where the last ended, 1,107 of 1,115 succeed (99.3%); 52 of 60 rigs finish all 20, and seven of the eight failures are at 011.
+- **Better hardware is at least as good:** on `lab`, 420 of 420 on seven transitions and 59 of 60 on 000 to 011.
+- **One and two links pass everything on `mid` and `lab`** (835 of 840 and 840 of 840 over all 14 transitions). **On `hobby` the method fails before the motion starts:** one link scores 46 and 43 of 60 and one of twelve two-link transitions passes, because the planner refuses the motion for a fifth of the fitted rigs. Of the 691 `hobby` trials that ran, 690 passed. Which of `hobby`'s figures spoils the fit is not separated.
+- **Encoder resolution is the tightest figure.** Counts of 60 for the swing-up, 101 to 111, the swing-down and 000 to 011: 60, 59, 60 and 56 at 15 bits; 60, 48, 60 and 45 at 14 bits; 58, 19, 54 and 13 at 12 bits. The base has 16.
+- **Delay and motor lag the controller is told about do not limit it:** 15 ms of delay and 30 ms of lag (the base has 2 ms of each) cost nothing on the swing-up or the swing-down; only the hold at 011 wears down (53 and 49).
 - **It does not care how far the parts are from the drawing.** With parts up to 20% off, four times the grade's figure, three transitions score 179 of 180. A fixed encoder offset of 0.5 degrees changes nothing once the calibration reads it at rest.
-- **A heavy cart holds 011; a light, low-friction cart does not, and a bigger motor does not help.** A 5 kg cart under the 1.75 kg of links holds 011 in 59 of 60 with 202.5 N and in 56 with 82.5 N, and with either the 5 kg or the 1 kg cart's bearing friction. A 1 kg cart with light bearings holds it in 19 of 60 with 82.5 N and in 13 with 202.5 N: the cart runs to the track end. The same 1 kg cart with five times the bearing friction holds it in 58 once its motions are tracked, but a 2 kg cart with that friction holds only 30. So this is not a simple mass ratio, and why the cart runs away is not yet established (stage 6, runs 1c and 13).
+- **A heavy cart holds 011; a light, low-friction cart does not, and a bigger motor does not help.** A 5 kg cart under the 1.75 kg of links holds 011 in 59 of 60 with 202.5 N and in 56 with 82.5 N. A 1 kg cart with light bearings holds it in 19 of 60 with 82.5 N and in 13 with 202.5 N: the cart runs to the track end. The same 1 kg cart with five times the bearing friction holds it in 58 once its motions are tracked, but a 2 kg cart with that friction holds only 30. So this is not a simple mass ratio, and why the cart runs away is not established (runs 1c and 13).
 - **It is sensitive to how hard the rig is pushed.** The simulator's random pushes are an invented figure. The swing-up scores 60, 60, 53 and 32 of 60 at half the base size, the base, one and a half times and twice it; 000 to 011 scores 60, 59, 36 and 18. The failures are the links leaving the 5 degree band during the hold, and a heavier cart does not help.
 - **Joint friction has a limit between 3e-4 and 5e-4 N m for these links.** At 3e-4 N m three transitions still score 180 of 180 and 000 to 011 scores 55; at 5e-4 N m the swing-up scores 51 and 000 to 011 scores 38.
 
@@ -61,7 +67,7 @@ The plan, each prediction as written before its run, and every result are in [do
 - A trial succeeds when the links end within 5 degrees of the target and stay there for 10 s without the cart reaching a track end. Stage 6 also records a stricter rule, with the cart at rest near the centre at the end. Figures from before stage 6 use the first rule only.
 - The simulated rigs in every figure above have exactly the form the fitting assumes. On a second, independent simulator with effects the fit has no terms for, the method as built does not hold up: see the next section.
 - The 2 second calibration throws the links right around. On the first rig a real machine would then wait about two minutes for them to settle before it could move; scored trials start from rest.
-- Most results rest on 60 rigs per transition and one or two seeds. The transitions of a seed are scored on the same 60 rigs, so pooled figures are not independent trials: their 95% intervals treat each rig as a cluster (Wilson at the trials divided by the design effect; `scripts/stage6.py`). With as few failures as the base has, the design effect cannot be estimated well, and the rig counts are the honest sample size: 120 rigs, not 840 trials.
+- Most results rest on 60 rigs per transition and one seed; only the stage 6 base rig has two seeds on all 56, and the second seed changed how many transitions into 011 pass from seven to one. The transitions of a seed are scored on the same 60 rigs, so pooled figures are not independent trials: their 95% intervals treat each rig as a cluster (Wilson at the trials divided by the design effect; `scripts/stage6.py`). With as few failures as the base has, the design effect cannot be estimated well, and the rig counts are the honest sample size: 120 rigs, not 840 trials.
 - Another group has run a learned controller on a real triple pendulum (Koo et al., Electronics, 2026) by measuring the machine first and training on the measured model. That recipe has not been tried here; it is written up as a probe.
 
 ## The validation plant: what happens when the rig is not the model
@@ -120,7 +126,7 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 | `src/npend/` | `params`, `dynamics`, `realism`, `env`, `render` (simulator); `planner/`; `control/` (tracker, hold, `identify`); `rl/` (PPO, TQC) |
 | `scripts/` | Planning, scoring, training and demo commands; each file's docstring gives its usage |
 | `data/references*/` | Planned reference libraries and feasibility tables, one folder per rig variant |
-| `docs/reports/stage-6/` | Stage 6 plan, predictions and results |
+| `docs/reports/stage-6/` | Stage 6: the [final report](docs/reports/stage-6/report.md), the plan with each prediction and result, and the table of all points |
 | `docs/reports/method-search/` | The probes, each with its prediction written before the run: 1 to 21 from stages 4 to 5, 22 to 25 on the validation plant |
 | `src/npend/validation/`, `docs/reports/validation/` | The independent MuJoCo plant, and the table of its results |
 | `docs/reference/` | Detail that used to be in this file: [planner](docs/reference/planner.md), [tracker](docs/reference/tracker.md), [learned baselines](docs/reference/learned.md), [simulator checks, limits and conventions](docs/reference/simulator.md), and the [long-form status of 2026-12-10](docs/reference/status-2026-12-10.md) |
@@ -129,7 +135,8 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 ## Open work
 
 - **Making the method survive the validation plant.** The calibration fit now has a filter that ignores a ringing drive (probe 25). Still open, none started: a measurement of each encoder's angle-dependent error and of the motor's position-dependent force (the 2 second calibration cannot give either), a hold with all links up that tolerates a drive below 80 Hz, and why the effects compound at 011. Also owed there: all eight transitions and a second seed.
-- **A second seed for all 56 transitions** on the stage 6 base rig; one seed of 60 rigs is scored so far.
+- **The hold at 011.** It is the weak case on every rig and every axis of stage 6, and about one rig in twenty holds it just outside the band. Nothing has been tried on the hold itself.
+- **Causes stage 6 found and did not separate:** why a coarse encoder sends the cart to the track end, which of `hobby`'s figures spoils its fits, why a light cart runs away holding 011, and why the planner's direct motion from 001 to 011 diverges.
 - **A learned controller trained on the identified model**, the recipe Koo et al. used on hardware. Written up as a probe, not yet run (it needs a GPU and hours of training).
 - **A physical rig**, to check the simulator and the method against real hardware.
 - **Four links.** The hold fails with the last link up for the fourth link tried so far (probe 5).
