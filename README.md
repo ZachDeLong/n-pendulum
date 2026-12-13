@@ -130,7 +130,6 @@ Every script takes `--joint-friction` explicitly; there is no default rig on the
 | `docs/reports/method-search/` | The probes, each with its prediction written before the run: 1 to 21 from stages 4 to 5, 22 to 25 on the validation plant |
 | `src/npend/validation/`, `docs/reports/validation/` | The independent MuJoCo plant, and the table of its results |
 | `docs/reference/` | Detail that used to be in this file: [planner](docs/reference/planner.md), [tracker](docs/reference/tracker.md), [learned baselines](docs/reference/learned.md), [simulator checks, limits and conventions](docs/reference/simulator.md), and the [long-form status of 2026-12-10](docs/reference/status-2026-12-10.md) |
-| `docs/superpowers/` | The original design spec and the stage 1 to 3 build plans, kept as history |
 
 ## Open work
 
