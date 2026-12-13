@@ -232,6 +232,8 @@ def report(args):
             continue
         any_rec = next(iter(recs.values()))[0]
         what = [f"{k}={v:g}" for k, v in any_rec.get("overrides", {}).items()]
+        if any_rec["grade"] != GRADE:
+            what.append(f"grade {any_rec['grade']}")
         if (any_rec["joint_friction"], any_rec.get("link_mass", 1.0)) != (0.2, 10.0):
             what.append(f"joint friction {any_rec['joint_friction']:g}, link weight {any_rec.get('link_mass', 1.0):g}")
         if any_rec.get("cart_mass", 1.0) != 5.0:
