@@ -10,8 +10,8 @@ from npend.control.evaluate import BAND, HOLD_S, _conditions
 from npend.control.tracker import Design
 from npend.env import reset, rollout
 from npend.params import BASE_RIG
-from scripts.score_recovery import (CAL_S, DOWN, align, inside_gate, parse_route, reset_for_replay, same_run,
-                                    score, walk_route)
+from scripts.score_recovery import (CAL_S, DOWN, align, inside_gate, load_checkpoint, parse_route,
+                                    reset_for_replay, same_run, save_checkpoint, score, walk_route)
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -133,3 +133,22 @@ def test_walk_is_the_one_the_chained_scorer_draws():
     assert walk_route(21, 0, 6) == [(0, 0, 0), (0, 1, 1), (1, 1, 0), (0, 1, 0), (1, 0, 1), (0, 1, 1), (1, 0, 1)]
     assert walk_route(21, 7, 4) == [(0, 0, 0), (1, 1, 1), (0, 1, 1), (0, 0, 1), (1, 0, 0)]
     assert all(a != b for a, b in zip(walk_route(3, 5, 50), walk_route(3, 5, 50)[1:]))
+
+
+def test_checkpoint_gives_back_the_same_plant_states(tmp_path):
+    cfg, p, hw = _conditions(3, "mid", **BASE_RIG)
+    _, state, _ = rollout(cfg, p, hw, reset(cfg, jax.random.key(9), DOWN), lambda a, y, t: (a, 20.0), None, 40)
+    path = tmp_path / "07.partial.npz"
+    assert load_checkpoint(path) is None
+    save_checkpoint(path, dict(next=3, row=dict(trial=7, legs=[dict(start="000")])), state, None)
+    meta, back, chain = load_checkpoint(path)
+    assert meta == dict(next=3, row=dict(trial=7, legs=[dict(start="000")])) and chain is None
+    save_checkpoint(path, meta, state, state._replace(x=state.x + 1))
+    _, back, chain = load_checkpoint(path)
+    for name in ("x", "f_applied", "cmd_buf", "push", "push_left", "failed"):
+        np.testing.assert_array_equal(getattr(back, name), getattr(state, name))
+        assert getattr(back, name).dtype == getattr(state, name).dtype
+    np.testing.assert_array_equal(jax.random.key_data(back.key), jax.random.key_data(state.key))
+    np.testing.assert_array_equal(chain.x, state.x + 1)
+    again = rollout(cfg, p, hw, back, lambda a, y, t: (a, 20.0), None, 40)[1]
+    np.testing.assert_array_equal(again.x, rollout(cfg, p, hw, state, lambda a, y, t: (a, 20.0), None, 40)[1].x)

@@ -18,7 +18,10 @@ switched on (30). --route 000 101 111 scores each motion from where the last one
 
 --walk 20 gives every rig the random walk of scripts/score_calibrated_chains.py (001 to 011
 through 000, as there). Its reset arm is that script's chain: from rest at all-down, each
-motion from where the last ended. Each arm stops at its first failure.
+motion from where the last ended. Each arm stops at its first failure. A walk is long, so
+the rig's state is kept in a .partial.npz beside the records after every motion, and a run
+that was stopped, or given --leg-budget N and so stopped itself after N motions, carries on
+from it the next time.
 
 Completed trials in the output directory are skipped. Use a fresh directory after
 changing the protocol. Simulation time excludes computation. The reset arm starts a new
@@ -43,7 +46,7 @@ from npend.params import BASE_RIG, uncertainty, variant_root
 from npend.planner.library import Reference, load
 from npend.planner.model import from_nominal
 from npend.planner.rig import replan
-from npend.realism import observe
+from npend.realism import PlantState, observe
 
 N, GRADE, SEED, TRIALS = 3, "mid", 21, 60
 DOWN, UP = (0,) * N, (1,) * N
@@ -89,6 +92,44 @@ def label(config):
     return "".join(str(c) for c in config)
 
 
+class OutOfBudget(Exception):
+    """The leg budget ran out part-way through a rig; its state is in the checkpoint."""
+
+
+_PLANT = ("x", "f_applied", "cmd_buf", "push", "push_left", "failed")
+
+
+def pack(prefix, state):
+    """A plant state as arrays for np.savez, random key included."""
+    out = {prefix + name: np.asarray(getattr(state, name)) for name in _PLANT}
+    out[prefix + "key"] = np.asarray(jax.random.key_data(state.key))
+    return out
+
+
+def unpack(prefix, stored):
+    return PlantState(*(jnp.asarray(stored[prefix + name]) for name in _PLANT),
+                      key=jax.random.wrap_key_data(jnp.asarray(stored[prefix + "key"])))
+
+
+def save_checkpoint(path, meta, state, chain):
+    arrays = dict(meta=np.asarray(json.dumps(meta)), **pack("state_", state))
+    if chain is not None:
+        arrays.update(pack("chain_", chain))
+    tmp = path.with_suffix(".tmp")
+    with open(tmp, "wb") as fh:
+        np.savez(fh, **arrays)
+    tmp.replace(path)
+
+
+def load_checkpoint(path):
+    """(meta, continuous state, reset chain's state or None) of a rig stopped part-way, or None."""
+    if path is None or not path.exists():
+        return None
+    with np.load(path) as stored:
+        meta = json.loads(str(stored["meta"]))
+        return meta, unpack("state_", stored), unpack("chain_", stored) if "chain_x" in stored else None
+
+
 VIA = {((0, 0, 1), (0, 1, 1)): [DOWN]}  # the walk's 001 to 011 goes through 000, as in Stage 6
 
 
@@ -117,10 +158,13 @@ HOLDS = {(True, True): "stage6", (False, False): "plain", (True, False): "integr
 
 
 def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, rig=None, integral=True,
-               use_offsets=True, catch_only=False, route=(DOWN, UP), gate_deg=SWITCH_DEG, walk=0):
+               use_offsets=True, catch_only=False, route=(DOWN, UP), gate_deg=SWITCH_DEG, walk=0,
+               checkpoint=None, budget=None):
     """trial(i) -> record of one rig. The defaults are the Stage 6 base point. `route` is the
     configurations visited after the catch; each motion starts where the last one ended. With
-    `walk` every rig has its own route of that many motions and the reset arm is a chain too."""
+    `walk` every rig has its own route of that many motions and the reset arm is a chain too.
+    `checkpoint(i)` is where rig i's state is kept when `budget` (a one-element list of motions
+    left to this process) runs out; trial then raises OutOfBudget and the next call resumes."""
     rig = dict(BASE_RIG if rig is None else rig)
     route = tuple(route)
     cfg, p, hw = _conditions(N, grade, **rig)
@@ -167,8 +211,11 @@ def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, ri
         fit = fit_record(record)
         row["fit_wall_s"] = perf_counter() - start
         # A tracker that is not given the offsets has a gate that does not use them either.
-        offsets = fit.offsets if use_offsets else None
         seen = fit.offsets if use_offsets else np.zeros(N)
+        saved = load_checkpoint(checkpoint(i) if checkpoint else None)
+        if saved:  # the fit above is the same one; everything after it is taken from the checkpoint
+            return motions(saved[0]["row"], saved[0]["seconds"], fit, pi, hi, key, legs, many, saved[1], saved[2],
+                           saved[0])
         streak = 0
         for seconds in range(1, MAX_WAIT_S + 1):
             tr, state, prev = wait(pi, hi, state, prev)
@@ -178,6 +225,11 @@ def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, ri
             if streak == WINDOWS:
                 break
         row.update(wait_s=seconds, gate=streak == WINDOWS)
+        return motions(row, seconds, fit, pi, hi, key, legs, many, state, None, None)
+
+    def motions(row, seconds, fit, pi, hi, key, legs, many, state, chain, saved):
+        i = row["trial"]
+        offsets = fit.offsets if use_offsets else None
         opts = dict(hw=hw, p=fit.p, integral=integral, offsets=offsets)
 
         def catch_links(state):
@@ -195,11 +247,15 @@ def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, ri
             return dict(row, phase="catch" if state.failed else "caught", simulated_s=CAL_S + seconds + CATCH_S)
 
         total = 0.0
-        if many:
-            row["legs"] = []
         alive, resting = True, True  # the continuous run, and a reset arm that is a chain of its own
-        chain = None                 # that chain's plant state once it has started
+        first = 0                    # `chain` is that arm's plant state once it has started
+        if saved:
+            total, alive, resting, first = saved["total"], saved["alive"], saved["resting"], saved["next"]
+        elif many:
+            row["legs"] = []
         for k, (a, b) in enumerate(legs):
+            if k < first:
+                continue
             leg = row  # one motion: its figures sit in the record itself
             if many:
                 leg = dict(start=label(a), target=label(b))
@@ -254,14 +310,22 @@ def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, ri
                 state = after
                 total += duration * dt
                 alive = leg["success"]
-                last = leg
             if many:
                 jax.clear_caches()  # a route compiles a rollout for every motion
             if not alive and not (walk and resting):
                 break
+            if walk and checkpoint and k + 1 < len(legs):  # a killed process loses one motion at most
+                save_checkpoint(checkpoint(i), dict(row=row, seconds=seconds, total=total, alive=alive,
+                                                    resting=resting, next=k + 1), state, chain)
+                if budget is not None:
+                    budget[0] -= 1
+                    if budget[0] <= 0:
+                        raise OutOfBudget(i)
+        ran = [n for n, each in enumerate(row["legs"]) if "success" in each] if many else [0]
+        last = row["legs"][ran[-1]] if many else row
         outcome = "passed" if last["success"] else "swing" if last["failed"] else "hold"
         if many and outcome != "passed":
-            outcome = f"leg {row['legs'].index(last) + 1}: {outcome}"
+            outcome = f"leg {ran[-1] + 1}: {outcome}"
         row.update(phase=outcome, simulated_s=CAL_S + seconds + CATCH_S + total)
         return row
 
@@ -296,6 +360,8 @@ def main():
                         help="configurations visited after the catch, 000 first (default: 000 111)")
     parser.add_argument("--walk", type=int, default=0, metavar="LENGTH",
                         help="each rig's own random walk of LENGTH motions in place of --route")
+    parser.add_argument("--leg-budget", type=int, metavar="N",
+                        help="with --walk: stop after N motions, keeping the rig's state for the next run")
     parser.add_argument("--gate-deg", type=float, default=SWITCH_DEG,
                         help="degrees from hanging inside which the hold is switched on (default: 30)")
     parser.add_argument("--catch-only", action="store_true", help="stop after the all-down hold")
@@ -315,6 +381,8 @@ def main():
         parser.error("--catch-only runs no motion to match or to follow")
     if args.walk and (args.walk < 1 or args.matched_reset or args.route != ["000", "111"]):
         parser.error("--walk takes a length of 1 or more, and neither --route nor --matched-reset")
+    if args.leg_budget is not None and (args.leg_budget < 1 or not args.walk):
+        parser.error("--leg-budget is 1 or more and goes with --walk")
     if not 0 < args.gate_deg < 180:
         parser.error("--gate-deg is between 0 and 180")
     integral = not (args.plain_hold or args.no_integral)
@@ -330,7 +398,9 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     trial = experiment(args.matched_reset, grade=args.grade, seed=args.seed, cohort=args.cohort, rig=rig,
                        integral=integral, use_offsets=use_offsets, catch_only=args.catch_only, route=route,
-                       gate_deg=args.gate_deg, walk=args.walk)
+                       gate_deg=args.gate_deg, walk=args.walk,
+                       checkpoint=lambda i: args.out / f"{i:02}.partial.npz",
+                       budget=None if args.leg_budget is None else [args.leg_budget])
     for i in range(args.start, args.stop, args.stride):
         path = args.out / f"{i:02}.json"
         if path.exists():
@@ -342,12 +412,17 @@ def main():
                 parser.error(f"{path} has no matched replay. Use a fresh output directory.")
             continue
         start = perf_counter()
-        row = trial(i)
+        try:
+            row = trial(i)
+        except OutOfBudget:
+            print(i, "paused", flush=True)
+            break
         row["wall_s"] = perf_counter() - start
         jax.clear_caches()  # every rig compiles its own rollouts; left alone they pile up
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(row, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         tmp.replace(path)
+        (args.out / f"{i:02}.partial.npz").unlink(missing_ok=True)
         print(i, row["phase"], "reset", row.get("reset_success"), "wait", row.get("wait_s"),
               "wall", round(row["wall_s"], 1), flush=True)
 
