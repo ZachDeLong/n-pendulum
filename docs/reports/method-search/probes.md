@@ -1127,3 +1127,22 @@ Written 2026-12-14, before the runs. Claude's.
 Reasoning. On the base rig the wider gate raised the cart's peak by about 1.3 times, median and largest alike. The same factor on these arms' largest peaks gives about 0.6 m, inside every track. The base rig's wait halved; the first rig's links lose their swing more slowly, so I expect a little less than half there.
 
 **What each outcome means.** An arm that loses at most 1 rig in the hold, with its swing-up within 2 of its reset count, takes the 45 degree gate. If all three do, 45 degrees is the recommended gate on both rigs and both grades and the wait it gives is the stated cost of having no reset. An arm that does not keeps 30 degrees, and is said to.
+
+**Result (2026-12-14). All three arms take the 45 degree gate; it costs one rig in the hold on the base rig's second seed.** Successes of 60, with the cart judged in brackets; 10 of 12 predicted cells held.
+
+| Arm | Hold failures | Wait | Cart peak in the hold | Continuous | From a reset | Prediction |
+|---|---|---|---|---|---|---|
+| `first_mid_45` | none | 14 to 128 s, median 46 s (105 s at 30 degrees) | 0.27 m median, 0.60 most | 60 (58) | 60 (60) | wait predicted 50 to 70 s |
+| `first_lab_45` | none | 16 to 101 s, median 35 s (88 s) | 0.28 m median, 0.56 most, of 1.0 | 60 (60) | 60 (57) | wait predicted 40 to 60 s |
+| `base_seed22_45` | 1: rig 29 | 18 to 72 s, median 40 s (77 s) | 0.36 m median | 58 (58) | 60 (58) | held |
+
+- **The wait falls by more than half on the first rig**, where I expected a little less than half: by 57 s (median, rig by rig) on `mid` and 50 s on `lab`, against 39 s on the base rig. Every rig waits less than at 30 degrees but two on `lab`.
+- **Rig 29 of the base rig's second seed is lost in the hold.** At 45 degrees its hold is switched on 22 s after the calibration and the cart reaches the track end; at 30 degrees it waited 67 s and the cart peaked at 0.16 m. On the first seed the largest peak at 45 degrees was 0.61 m, so on this rig the 45 degree gate is one rig in 120 from free.
+- **The other continuous failure there is the pushes.** Rig 3 ends at 5.98 degrees; from rest under the same disturbances, run afterwards, 6.00.
+- A rig starts its swing-up 26 to 140 s after the calibration starts on the first rig on `mid` (median 58 s), 28 to 113 s on `lab` (median 47 s) and 30 to 84 s on the base rig's second seed (median 52 s).
+
+**What it means, by the rule written before the runs:** each arm loses at most 1 rig in the hold and its swing-up is within 2 of its reset count (60 and 60, 60 and 60, 58 and 60), so 45 degrees is the recommended gate on both rigs and both grades. With it the cost of having no reset is a wait of 35 to 46 s (median, over four sets of 60 rigs; the longest 128 s) in place of 77 to 105 s, and about one base rig in a hundred lost to the hold where 30 degrees lost none. The script's default stays at 30 degrees so that earlier commands reproduce their results.
+
+One seed for the first rig and for `lab` at this gate, the swing-up only, and no gate between 45 and 60 degrees.
+
+Records: `out/probe29/`, and the rerun of rig 3 in `base_seed22_45_matched`.
