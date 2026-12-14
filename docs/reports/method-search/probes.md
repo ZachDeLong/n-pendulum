@@ -1071,3 +1071,33 @@ From a reset, earlier runs give: 000 to 011 on the base rig 59 of 60 on this see
 Reasoning. Nothing yet has made a motion care how the rig got to its start, so the moves and the chain should sit beside their reset arms, with 011 the place they lose trials. The hold's cart peak grew from 0.3 to 0.5 m between 30 and 45 degrees on two rigs; the worst rig at 30 degrees peaks at 0.47 m, so at 45 I expect the worst few to reach the track end, and most to at 60. So I expect the wait can be cut by about half and not much further without a different hold.
 
 **What each outcome means.** If every move and the second seed are within 3 of their reset counts with no hold failure: the first motion out of the catch is settled for all seven targets on the base rig and for two seeds on each rig. If the chain from the caught state finishes within 5 rigs of the chain from rest: the argument that it is the same chain after its first motion stands, now with a run behind it. For the gate: the widest gate that loses at most 1 rig, with the swing-up after it within 2 of its reset count, becomes the recommended gate and its wait the stated cost; if 45 degrees already loses more than 1, the gate stays at 30 and the wait can only be shortened by a hold built for large swings, which stays open.
+
+**Result (2026-12-14). Every motion out of 000 and the chain of 20 score from the caught state what they score from rest, and the hold can be switched on at 45 degrees, which halves the wait.** Successes of 60, with the cart judged in brackets; 16 of 18 predicted cells held.
+
+| Arm | Hold failures | Continuous | From a reset | Prediction |
+|---|---|---|---|---|
+| `move_001` | none | 60 (60) | 60 (60) | held |
+| `move_010` | none | 60 (60) | 60 (60) | held |
+| `move_011` | none | 59 (58) | 59 (59) | held |
+| `move_100` | none | 60 (60) | 60 (60) | held |
+| `move_110` | none | 60 (60) | 60 (60) | held |
+| `move_101`, added afterwards | none | 60 (60) | 60 (60) | no prediction of its own |
+| `first_mid_seed11` | none; wait 35 to 200 s, median 103 s | 60 (58) | 59 (57) | held |
+| `chain_20` | none | 51 rigs finish; 1,118 of 1,127 steps, 99.2% | 51 rigs finish; 1,110 of 1,119 steps, 99.2% | held |
+| `gate_45` | none; wait 14 to 85 s, median 40 s; cart peak 0.36 m median, 0.61 most | | | cart peak predicted 0.40 to 0.50 m |
+| `gate_60` | 3 (rigs 6, 18, 25); median wait 25 s; cart peak 0.45 m median | | | 5 to 25 failures predicted |
+| `gate_90` | 28; median wait 12 s | | | held |
+| `gate_full`, at 45 degrees | none | 59 (54) | 60 (57) | held |
+
+`move_101` was not in the plan: 000 to 101 had been scored on the first rig in probe 27 and I had counted it as done, which on the base rig it was not. It was run after the other arms were in, with the other moves' prediction as the only one it can be held to. With it, and 000 to 111 from the observation and probe 27, that is all seven motions out of 000 on the base rig.
+
+- **000 to 011.** Rig 0 fails from a reset (5.27 degrees) and passes from the caught state; rig 30 fails from the caught state (6.75) and, run again from rest under the same disturbances, fails there too (6.91). Rig 30 is the rig whose swing-up failed in the observation, under the same stream.
+- **The second seed of the first rig.** Rig 6 fails from a reset (6.97 degrees) and passes continuous.
+- **The chain.** Both arms lose nine steps, seven into 011 and two into 111, all of them the links outside the band in the hold; stage 6's run 19 had 52 rigs, 1,107 of 1,115 steps, seven into 011 and one into 111. No rig fails in both arms: 42 finish both, nine only the chain from the caught state and nine only the chain from rest. All 60 first steps pass from the caught state and 59 from rest. Rigs 0 to 27 ran in the cloud container and 28 to 59 in the virtual machine, both arms of a rig on the same one (25 and 23 of 28 finish in the container, 26 and 28 of 32 in the virtual machine). `MACHINES.md` in the record folders of `chain_20` and `move_110`, which ran in the container whole, says so.
+- **The gate.** At 45 degrees every rig waits less than at 30, by 39 s (median): the wait is 40 s against 78 s, and a rig starts its swing-up 26 to 97 s after the calibration starts (median 52 s) where it was 28 to 143 s (median 90 s). The hold catches all 60 with the cart at most 0.61 m out, of 0.75. I had expected the worst few rigs to reach the track end at 45 degrees and they do not; three do at 60, fewer than I expected, and half do at 90. The swing-up after a 45 degree gate scores 59 against 60 from a reset. Its one failure (rig 17, 6.40 degrees) and its five further rigs that fail the cart rule were run again from rest under the same disturbances, and all six fail the same way there (6.36 degrees; mean cart speeds of 0.10 to 0.11 m/s against the 0.10 limit): the pushes.
+
+**What it means, by the rule written before the runs:** every move and the second seed are within 3 of their reset counts with no hold failure, so the first motion out of the catch is settled for all seven targets on the base rig and for two seeds on each rig. The chain from the caught state finishes on as many rigs as the chain from rest, so the argument that it is the same chain after its first motion now has a run behind it. And 45 degrees is the widest gate tried that loses at most 1 rig, with the swing-up after it within 2 of its reset count, so it is the recommended gate on the base rig (`--gate-deg 45`; the default stays 30 so that earlier commands reproduce their results) and the stated cost of having no reset there is a wait of 40 s (median), 85 s at most.
+
+The limits of these runs: one seed for the moves, the chain and the gate; the gate was tried on the base rig only, in steps of 15 degrees, so where between 45 and 60 it starts to fail, and what the first rig or `lab` allow, are not known. Shortening the wait further takes a hold built for swings of more than 45 degrees.
+
+Records: `out/probe28/`, one folder an arm, and the reruns in `gate_full_matched` and `move_011_matched`.
