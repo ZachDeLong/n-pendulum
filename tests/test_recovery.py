@@ -11,7 +11,7 @@ from npend.control.tracker import Design
 from npend.env import reset, rollout
 from npend.params import BASE_RIG
 from scripts.score_recovery import (CAL_S, DOWN, align, inside_gate, parse_route, reset_for_replay, same_run,
-                                    score)
+                                    score, walk_route)
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -98,11 +98,12 @@ def test_alignment_without_known_offsets():
 
 def test_stored_record_must_belong_to_the_run():
     stored = dict(trial=3, seed=21, trials=60, grade="mid", **BASE_RIG)  # as written before the rig options
-    want = dict(stored, hold="stage6", catch_only=False, route=["000", "111"])
+    want = dict(stored, hold="stage6", catch_only=False, route=["000", "111"], gate_deg=30, walk=0)
     assert same_run(stored, want)
     assert same_run(dict(stored, hold="plain"), dict(want, hold="plain"))
     for other in (dict(hold="plain"), dict(catch_only=True), dict(seed=1), dict(trials=120),
-                  dict(joint_friction=0.02), dict(trial=4), dict(route=["000", "101", "111"])):
+                  dict(joint_friction=0.02), dict(trial=4), dict(route=["000", "101", "111"]), dict(gate_deg=45.0),
+                  dict(walk=20)):
         assert not same_run(dict(stored, **other), want)
 
 
@@ -119,3 +120,16 @@ def test_route_starts_hanging_and_moves_at_every_step():
                 ["000", "abc"]):
         with pytest.raises(ValueError):
             parse_route(bad)
+
+
+def test_gate_width_can_be_set():
+    y = np.array([[0., np.pi + np.radians(40.), 0., 0.]])
+    assert not inside_gate(y, np.zeros(3))
+    assert inside_gate(y, np.zeros(3), 45.)
+
+
+def test_walk_is_the_one_the_chained_scorer_draws():
+    # scripts/score_calibrated_chains.py walk(21, 0, 3, 6) and walk(21, 7, 3, 4), written out
+    assert walk_route(21, 0, 6) == [(0, 0, 0), (0, 1, 1), (1, 1, 0), (0, 1, 0), (1, 0, 1), (0, 1, 1), (1, 0, 1)]
+    assert walk_route(21, 7, 4) == [(0, 0, 0), (1, 1, 1), (0, 1, 1), (0, 0, 1), (1, 0, 0)]
+    assert all(a != b for a, b in zip(walk_route(3, 5, 50), walk_route(3, 5, 50)[1:]))
