@@ -75,22 +75,28 @@ def cart_motion(cfg, hw, seconds: float) -> tuple[np.ndarray, np.ndarray]:
     return x, np.gradient(x, cfg.control_dt)
 
 
-def calibration_run(cfg, p_nom, p_i, hw_i, key, seconds: float) -> Record:
-    """Run the calibration on the rig (p_i, hw_i) from hanging at rest.  `p_nom` only sets the gains
-    of the cart loop (from the nominal total mass)."""
-    n, dt = cfg.n, cfg.control_dt
-    x_ref, v_ref = (jnp.asarray(a) for a in cart_motion(cfg, hw_i, seconds))
+def calibration_policy(cfg, p_nom, hw, seconds: float):
+    """Cart loop and duration in ticks. After the sweep the loop keeps its last setpoint."""
+    dt = cfg.control_dt
+    x_ref, v_ref = (jnp.asarray(a) for a in cart_motion(cfg, hw, seconds))
     K = x_ref.shape[0] - 1
     total = float(p_nom.m_cart + p_nom.m.sum())
     w = 2 * np.pi * LOOP_HZ
-    kp, kd, cap = total * w * w, 1.4 * total * w, FORCE_CAP * hw_i.f_max
+    kp, kd, cap = total * w * w, 1.4 * total * w, FORCE_CAP * hw.f_max
 
     def policy(prev, y, t):
         i = jnp.minimum(t, K)
         speed = (y[0] - prev) / dt
         return y[0], jnp.clip(kp * (x_ref[i] - y[0]) + kd * (v_ref[i] - speed), -cap, cap)
 
-    tr, _, _ = jax.jit(lambda s0: rollout(cfg, p_i, hw_i, s0, policy, jnp.zeros(()), K))(reset(cfg, key, (0,) * n))
+    return policy, K
+
+
+def calibration_run(cfg, p_nom, p_i, hw_i, key, seconds: float) -> Record:
+    """Run the calibration on the rig (p_i, hw_i) from hanging at rest.  `p_nom` only sets the gains
+    of the cart loop (from the nominal total mass)."""
+    policy, K = calibration_policy(cfg, p_nom, hw_i, seconds)
+    tr, _, _ = jax.jit(lambda s0: rollout(cfg, p_i, hw_i, s0, policy, jnp.zeros(()), K))(reset(cfg, key, (0,) * cfg.n))
     return Record(np.asarray(tr.y), np.asarray(tr.cmd), bool(np.asarray(tr.failed).any()))
 
 
