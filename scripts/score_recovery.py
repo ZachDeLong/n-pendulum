@@ -7,8 +7,9 @@
 With no rig options this is the Stage 6 base rig on mid, seed 21, split into 60 keys.
 Another rig, grade, seed or split needs --out:
 
-    bash dev python scripts/score_recovery.py --joint-friction 0.02 --link-mass 1 --cart-mass 1 --seed 1 --cohort 120 --stop 60 --out out/probe26/stage6_hold
-    bash dev python scripts/score_recovery.py (the same rig options) --plain-hold --catch-only --out out/probe26/plain_hold
+    RIG="--joint-friction 0.02 --link-mass 1 --cart-mass 1 --seed 1 --cohort 120 --stop 60"
+    bash dev python scripts/score_recovery.py $RIG --out out/probe26/stage6_hold
+    bash dev python scripts/score_recovery.py $RIG --plain-hold --catch-only --out out/probe26/plain_hold
 
 --plain-hold is the tracker from before Stage 6 (no integral state, encoder offsets not
 removed), which probe 21 used. --catch-only stops after the all-down hold.
