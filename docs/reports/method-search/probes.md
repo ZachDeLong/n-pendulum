@@ -887,3 +887,37 @@ What it shows:
 - **With every effect and an 80 Hz drive the hold at 011 all but collapses (4 plain, 2 filtered)**, where the 80 Hz belt alone gives 20 and 25 and the other effects with a stiffer drive give 12. Twenty-two of the 54 failures are links outside the band, not the cart at a track end. The effects compound at 011 and I did not predict it. The swing-up, oddly, is 30 of 30 on this plant with either fit.
 
 **What it means, by the rule written before the run:** the filtered fit scores 27 on 101 to 111 on the 80 Hz belt and does not lower `parity`, so it is the recommended fit (`--fit lowpass_hz=25`; still off by default so that earlier commands reproduce their results). The drive requirement of probe 23 becomes: 80 Hz or above with the filtered fit, for a rig whose only fault is the drive. It does not rescue the swing-up at 50 Hz, so the true-constants run at 50 Hz is not needed to know that the loop is the limit there. And `all_120` loses half of the fragile transitions with either fit: a stiff drive is necessary and not sufficient. Between this method and the typical rig there are now two named things, the encoders' angle-dependent error and the motor's position-dependent force, and probe 25's scratch work says neither can be had from the 2 s calibration as it is (the encoder error is not pinned down by it; a longer run does not average the force out). Each needs its own measurement: for the encoders, readings at known configurations or a slow full turn of each joint; for the motor, a slow constant-speed pass of the cart. Also open: why the effects compound at 011 on the 80 Hz drive, and a hold at all-up that tolerates a 50 Hz drive. 30 rigs per point, one seed; differences of 3 or 4 are not findings.
+
+## Observation (2026-12-13): the unbroken run on the stage 6 base rig
+
+Not a probe: no prediction was written before the first run. `scripts/score_recovery.py` and that run are GPT-6 Astra's, made in the owner's session; the matched arm on all 60 rigs and this entry are Claude's. It bears on the limit stated in the observation of 2026-12-09 and on probe 21.
+
+**Setup.** The stage 6 base rig on `mid`, seed 21, the 60 rigs of the base point, 000 to 111 only. Each rig, with no reset anywhere: the 2 s calibration from hanging at rest; the calibration's cart loop holds the cart at the centre until every link has stayed within 30 degrees of hanging through two windows of 1 s (the fit's offsets removed from the readings; 600 s allowed); the hold at all-down, designed for the fit with the integral state and the offsets as in stage 6, for 10 s; then the replanned swing-up from that state, scored by the stage 6 rule. Links that went over the top are handled by moving the reference by whole turns, not the plant. Three arms on each rig: continuous (the above), reset (the stage 6 trial: from rest, with the trial's own disturbance stream), and matched (from rest, with the disturbance stream the continuous swing-up had, pushes in progress included). Simulated time does not include the fit or the replan.
+
+**Result.**
+
+| | Astra's run | Claude's run |
+|---|---|---|
+| the links come within 30 degrees | all 60; 16 to 131 s, median 78 s, 11 over 100 s | the same |
+| the hold at all-down, 10 s | no failure; cart peak 0.09 to 0.47 m of 0.75 | the same |
+| 000 to 111, continuous | 59 of 60 (57 with the cart judged) | 59 of 60 (56) |
+| 000 to 111, reset | 60 of 60 (57) | 60 of 60 (57) |
+| 000 to 111, matched | rig 30 only: fails | 59 of 60 (57) |
+
+The reset arm is the stage 6 base point's own figure for this transition, 60 of 60 (57). A rig starts its swing-up 28 to 143 s after the calibration starts (median 90 s). The fit and the replan took 17 s of computing (median; 29 s at most), less than the wait on every rig.
+
+The one continuous failure is rig 30 in both runs, a band failure (5.88 and 5.78 degrees). From rest with the same disturbances it fails as well (5.24 and 5.21); from rest with the trial's own it passes (2.89 and 3.06).
+
+**The matched arm on all 60.** Astra ran it on rig 30. Before running the rest I told the owner what I expected, in the session and not in a commit: continuous 59 and matched 59, both failing on rig 30 only, no rig passing one and failing the other, and a mean difference in hold error between -0.2 and +0.3 degrees. All of it held. Continuous minus matched, hold error over the 60 rigs: mean -0.01 degrees, standard deviation 0.29, median size 0.07, largest 1.19 (rig 53, the continuous run the better one). With the cart judged, rig 2 fails continuous only, on the mean cart speed of the last second (0.104 m/s against the 0.10 limit; 0.096 matched).
+
+**Two machines.** Astra's run was in WSL and mine in a Linux virtual machine on the same computer, with the lock file's versions of JAX, NumPy, SciPy and CasADi, on the CPU. They are not the same to the last bit. The wait and the cart peak in the hold are identical on all 60 rigs; the hold errors after the swing-up are identical on 35 and differ on 25, by up to 1.0 degree continuous and 1.4 reset. No rig changes between pass and fail under the links-only rule; rig 2 does with the cart judged. So a figure this close to a limit can move with the build of the solver, and the two columns above are kept apart.
+
+What it shows:
+
+- **On this rig the reset costs nothing that 60 rigs can show.** With the disturbances held the same, starting from the caught state and starting from rest differ by a hundredth of a degree on average and agree on every rig. The one failure is the pushes.
+- **The hold at all-down catches every rig here.** Probe 21 lost 5 of 60 at this step on the first rig.
+- **The cost is the wait:** about a minute and a half before the first motion, set by how long the links take to settle.
+
+What it does not show: why the hold works here and failed in probe 21. The rig (ten times the joint friction, links ten times heavier, a 5 kg cart), and the hold (the integral state, the offsets removed) changed together between the two. One rig, one seed, one transition, `mid` only.
+
+Records: `out/recovery/base` (Astra), `out/recovery/matched/30.json` (Astra), `out/recovery/matched_claude_vm` (Claude). `scripts/score_recovery.py`, `tests/test_recovery.py`.
