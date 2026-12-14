@@ -10,7 +10,8 @@ from npend.control.evaluate import BAND, HOLD_S, _conditions
 from npend.control.tracker import Design
 from npend.env import reset, rollout
 from npend.params import BASE_RIG
-from scripts.score_recovery import CAL_S, DOWN, align, inside_gate, reset_for_replay, same_run, score
+from scripts.score_recovery import (CAL_S, DOWN, align, inside_gate, parse_route, reset_for_replay, same_run,
+                                    score)
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -97,9 +98,24 @@ def test_alignment_without_known_offsets():
 
 def test_stored_record_must_belong_to_the_run():
     stored = dict(trial=3, seed=21, trials=60, grade="mid", **BASE_RIG)  # as written before the rig options
-    want = dict(stored, hold="integral", catch_only=False)
+    want = dict(stored, hold="stage6", catch_only=False, route=["000", "111"])
     assert same_run(stored, want)
     assert same_run(dict(stored, hold="plain"), dict(want, hold="plain"))
     for other in (dict(hold="plain"), dict(catch_only=True), dict(seed=1), dict(trials=120),
-                  dict(joint_friction=0.02), dict(trial=4)):
+                  dict(joint_friction=0.02), dict(trial=4), dict(route=["000", "101", "111"])):
         assert not same_run(dict(stored, **other), want)
+
+
+def test_replay_can_start_at_any_configuration():
+    cfg, _, _ = _conditions(3, "mid", **BASE_RIG)
+    moving = reset(cfg, jax.random.key(4), DOWN)
+    moving = moving._replace(x=moving.x.at[4].set(0.3))
+    np.testing.assert_array_equal(reset_for_replay(cfg, moving, (1, 0, 1)).x, reset(cfg, moving.key, (1, 0, 1)).x)
+
+
+def test_route_starts_hanging_and_moves_at_every_step():
+    assert parse_route(["000", "101", "111"]) == [(0, 0, 0), (1, 0, 1), (1, 1, 1)]
+    for bad in (["000"], ["101", "111"], ["000", "000"], ["000", "101", "101"], ["000", "11"], ["000", "121"],
+                ["000", "abc"]):
+        with pytest.raises(ValueError):
+            parse_route(bad)

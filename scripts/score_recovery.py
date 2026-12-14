@@ -11,8 +11,9 @@ Another rig, grade, seed or split needs --out:
     bash dev python scripts/score_recovery.py $RIG --out out/probe26/stage6_hold
     bash dev python scripts/score_recovery.py $RIG --plain-hold --catch-only --out out/probe26/plain_hold
 
---plain-hold is the tracker from before Stage 6 (no integral state, encoder offsets not
-removed), which probe 21 used. --catch-only stops after the all-down hold.
+--no-integral and --no-offsets take the hold's two Stage 6 changes away one at a time;
+--plain-hold takes both, which is the tracker probe 21 used. --catch-only stops after the
+all-down hold. --route 000 101 111 scores each motion from where the last one ended.
 
 Completed trials in the output directory are skipped. Use a fresh directory after
 changing the protocol. Simulation time excludes computation. The reset arm starts a new
@@ -74,14 +75,33 @@ def score(tr, goal, dt):
                 end_cart_mean_speed_mps=float(speed))
 
 
-def reset_for_replay(cfg, state):
+def reset_for_replay(cfg, state, config=DOWN):
     """Restart the mechanics at rest but replay jitter and pushes, including any in progress."""
-    return reset(cfg, state.key, DOWN)._replace(push=state.push, push_left=state.push_left)
+    return reset(cfg, state.key, config)._replace(push=state.push, push_left=state.push_left)
 
 
-def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, rig=None, plain_hold=False,
-               catch_only=False):
-    """trial(i) -> record of one rig. The defaults are the Stage 6 base point."""
+def label(config):
+    return "".join(str(c) for c in config)
+
+
+def parse_route(names):
+    """Configurations from strings such as "101". A route starts hanging and moves at every step."""
+    route = [tuple(int(c) for c in name) for name in names]
+    if any(len(c) != N or set(c) - {0, 1} for c in route):
+        raise ValueError(f"a configuration is {N} digits, each 0 or 1")
+    if len(route) < 2 or route[0] != DOWN or any(a == b for a, b in zip(route, route[1:])):
+        raise ValueError("a route starts at 000 and changes configuration at every step")
+    return route
+
+
+HOLDS = {(True, True): "stage6", (False, False): "plain", (True, False): "integral_only",
+         (False, True): "offsets_only"}  # (integral state, offsets removed)
+
+
+def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, rig=None, integral=True,
+               use_offsets=True, catch_only=False, route=(DOWN, UP)):
+    """trial(i) -> record of one rig. The defaults are the Stage 6 base point. `route` is the
+    configurations visited after the catch; each motion starts where the last one ended."""
     rig = dict(BASE_RIG if rig is None else rig)
     cfg, p, hw = _conditions(N, grade, **rig)
     model = from_nominal(N, grade, **rig)
@@ -99,15 +119,18 @@ def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, ri
     rest = np.zeros((2, 2 * N + 2))
     rest[:, 1:N + 1] = np.pi
     down = Reference(DOWN, DOWN, (0,) * N, rest, np.zeros(1), dt)
-    mode = dict(hold="plain") if plain_hold else {}
+    legs = list(zip(route, route[1:]))
+    mode = {} if integral and use_offsets else dict(hold=HOLDS[integral, use_offsets])
     if catch_only:
         mode["catch_only"] = True
+    if len(legs) > 1:
+        mode["route"] = [label(c) for c in route]
 
     def trial(i):
         key = keys[i]
         pi, hi = trial_params("full", key, p, hw, frac)
         row = dict(trial=i, seed=seed, trials=cohort, grade=grade, **rig, **mode)
-        if not catch_only:
+        if not catch_only and len(legs) == 1:
             row.update(success=False, success_cart=False, reset_success=False, reset_success_cart=False)
         s0 = reset(cfg, jax.random.fold_in(key, 1), DOWN)
         tr, state, prev = calibrate(pi, hi, s0)
@@ -117,9 +140,9 @@ def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, ri
         start = perf_counter()
         fit = fit_record(record)
         row["fit_wall_s"] = perf_counter() - start
-        # The plain tracker is not given the offsets, so the gate does not use them either.
-        offsets = None if plain_hold else fit.offsets
-        seen = np.zeros(N) if plain_hold else fit.offsets
+        # A tracker that is not given the offsets has a gate that does not use them either.
+        offsets = fit.offsets if use_offsets else None
+        seen = fit.offsets if use_offsets else np.zeros(N)
         streak = 0
         for seconds in range(1, MAX_WAIT_S + 1):
             tr, state, prev = wait(pi, hi, state, prev)
@@ -129,7 +152,7 @@ def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, ri
             if streak == WINDOWS:
                 break
         row.update(wait_s=seconds, gate=streak == WINDOWS)
-        opts = dict(hw=hw, p=fit.p, integral=not plain_hold, offsets=offsets)
+        opts = dict(hw=hw, p=fit.p, integral=integral, offsets=offsets)
 
         def catch_links(state):
             catch = align(design(N, grade, down, **opts), observe(hi, state.x))
@@ -145,48 +168,64 @@ def experiment(matched_reset=False, *, grade=GRADE, seed=SEED, cohort=TRIALS, ri
             row["catch_peak_m"], state = catch_links(state)
             return dict(row, phase="catch" if state.failed else "caught", simulated_s=CAL_S + seconds + CATCH_S)
 
-        start = perf_counter()
-        ref, status = replan(model, lib, fit.p, [DOWN, UP])
-        row.update(plan_wall_s=perf_counter() - start, plan_status=status)
-        if ref is None:
-            return dict(row, phase="planning")
-        d = design(N, grade, ref, **opts)
-        duration = d.n_ticks + round((SETTLE_S + HOLD_S) / dt)
-        policy = make_policy(N, grade, d, hw=hw, p=fit.p)
+        total = 0.0
+        if len(legs) > 1:
+            row["legs"] = []
+        for k, (a, b) in enumerate(legs):
+            leg = row  # one motion: its figures sit in the record itself
+            if len(legs) > 1:
+                leg = dict(start=label(a), target=label(b))
+                row["legs"].append(leg)
+            start = perf_counter()
+            ref, status = replan(model, lib, fit.p, [a, b])
+            leg.update(plan_wall_s=perf_counter() - start, plan_status=status)
+            if ref is None:
+                return dict(row, phase="planning")
+            d = design(N, grade, ref, **opts)
+            duration = d.n_ticks + round((SETTLE_S + HOLD_S) / dt)
+            policy = make_policy(N, grade, d, hw=hw, p=fit.p)
 
-        # Translate readings to the plan's angle convention once at launch.
-        @jax.jit
-        def swing(s, shift):
-            def track(ps, y, t):
-                return policy(ps, y.at[1:].add(-shift), t)
-            return rollout(cfg, pi, hi, s, track, init_state(d), duration)[0]
+            # Translate readings to the plan's angle convention once at launch.
+            @jax.jit
+            def swing(s, shift):
+                def track(ps, y, t):
+                    return policy(ps, y.at[1:].add(-shift), t)
+                tr, after, _ = rollout(cfg, pi, hi, s, track, init_state(d), duration)
+                return tr, after
 
-        control = swing(reset(cfg, key, DOWN), jnp.zeros(N))
-        row.update({"reset_" + k: v for k, v in score(control, d.z_ref[-1], dt).items()})
-        if not row["gate"]:
-            return dict(row, phase="wait" if state.failed else "timeout")
-
-        row["catch_peak_m"], state = catch_links(state)
-        if state.failed:
-            return dict(row, phase="catch")
-        aligned = align(d, observe(hi, state.x))
-        shift = jnp.diff((aligned.z_ref[0] - d.z_ref[0])[:N + 1])
-        tr = swing(state, shift)
-        row.update(score(tr, aligned.z_ref[-1], dt))
-        if matched_reset:
-            replay = swing(reset_for_replay(cfg, state), jnp.zeros(N))
-            row.update({"matched_" + k: v for k, v in score(replay, d.z_ref[-1], dt).items()})
-        row.update(phase="passed" if row["success"] else "swing" if row["failed"] else "hold",
-                   simulated_s=CAL_S + seconds + CATCH_S + duration * dt)
+            control, _ = swing(reset(cfg, key, a), jnp.zeros(N))
+            leg.update({"reset_" + name: v for name, v in score(control, d.z_ref[-1], dt).items()})
+            if k == 0:
+                if not row["gate"]:
+                    return dict(row, phase="wait" if state.failed else "timeout")
+                row["catch_peak_m"], state = catch_links(state)
+                if state.failed:
+                    return dict(row, phase="catch")
+            aligned = align(d, observe(hi, state.x))
+            shift = jnp.diff((aligned.z_ref[0] - d.z_ref[0])[:N + 1])
+            tr, after = swing(state, shift)
+            leg.update(score(tr, aligned.z_ref[-1], dt))
+            if matched_reset:
+                replay, _ = swing(reset_for_replay(cfg, state, a), jnp.zeros(N))
+                leg.update({"matched_" + name: v for name, v in score(replay, d.z_ref[-1], dt).items()})
+            state = after
+            total += duration * dt
+            if not leg["success"]:
+                break
+        outcome = "passed" if leg["success"] else "swing" if leg["failed"] else "hold"
+        if len(legs) > 1 and outcome != "passed":
+            outcome = f"leg {k + 1}: {outcome}"
+        row.update(phase=outcome, simulated_s=CAL_S + seconds + CATCH_S + total)
         return row
 
     return trial
 
 
 def same_run(existing, want):
-    """Whether a stored record belongs to the run `want` describes. Records from before the rig
-    options existed carry neither "hold" nor "catch_only"."""
-    have = dict(existing, hold=existing.get("hold", "integral"), catch_only=existing.get("catch_only", False))
+    """Whether a stored record belongs to the run `want` describes. A record only carries "hold",
+    "catch_only" and "route" when they are not the Stage 6 hold, the whole sequence and 000 to 111."""
+    have = dict(existing, hold=existing.get("hold", "stage6"), catch_only=existing.get("catch_only", False),
+                route=existing.get("route", ["000", "111"]))
     return all(have.get(k) == v for k, v in want.items())
 
 
@@ -201,8 +240,12 @@ def main():
     parser.add_argument("--joint-friction", type=float, default=BASE_RIG["joint_friction"])
     parser.add_argument("--link-mass", type=float, default=BASE_RIG["link_mass"])
     parser.add_argument("--cart-mass", type=float, default=BASE_RIG["cart_mass"])
+    parser.add_argument("--no-integral", action="store_true", help="the hold without its integral state")
+    parser.add_argument("--no-offsets", action="store_true", help="encoder offsets not removed from the readings")
     parser.add_argument("--plain-hold", action="store_true",
-                        help="the tracker from before Stage 6: no integral state, offsets not removed")
+                        help="the tracker from before Stage 6: --no-integral and --no-offsets together")
+    parser.add_argument("--route", nargs="+", default=["000", "111"], metavar="CONFIG",
+                        help="configurations visited after the catch, 000 first (default: 000 111)")
     parser.add_argument("--catch-only", action="store_true", help="stop after the all-down hold")
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--stop", type=int, help="default: the whole cohort")
@@ -212,25 +255,33 @@ def main():
         args.stop = args.cohort
     if not 0 <= args.start < args.stop <= args.cohort or args.stride < 1:
         parser.error("Invalid trial range")
-    if args.catch_only and args.matched_reset:
-        parser.error("--catch-only runs no swing-up to match")
+    try:
+        route = parse_route(args.route)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.catch_only and (args.matched_reset or args.route != ["000", "111"]):
+        parser.error("--catch-only runs no motion to match or to follow")
+    integral = not (args.plain_hold or args.no_integral)
+    use_offsets = not (args.plain_hold or args.no_offsets)
     rig = dict(joint_friction=args.joint_friction, link_mass=args.link_mass, cart_mass=args.cart_mass)
-    want = dict(seed=args.seed, trials=args.cohort, grade=args.grade, **rig,
-                hold="plain" if args.plain_hold else "integral", catch_only=args.catch_only)
+    want = dict(seed=args.seed, trials=args.cohort, grade=args.grade, **rig, hold=HOLDS[integral, use_offsets],
+                catch_only=args.catch_only, route=[label(c) for c in route])
     if args.out is None:
-        if want != dict(seed=SEED, trials=TRIALS, grade=GRADE, **BASE_RIG, hold="integral", catch_only=False):
+        if want != dict(seed=SEED, trials=TRIALS, grade=GRADE, **BASE_RIG, hold="stage6", catch_only=False,
+                        route=["000", "111"]):
             parser.error("--out is required away from the Stage 6 base point")
         args.out = Path("out/recovery") / ("matched" if args.matched_reset else "base")
     args.out.mkdir(parents=True, exist_ok=True)
     trial = experiment(args.matched_reset, grade=args.grade, seed=args.seed, cohort=args.cohort, rig=rig,
-                       plain_hold=args.plain_hold, catch_only=args.catch_only)
+                       integral=integral, use_offsets=use_offsets, catch_only=args.catch_only, route=route)
     for i in range(args.start, args.stop, args.stride):
         path = args.out / f"{i:02}.json"
         if path.exists():
             existing = json.loads(path.read_text(encoding="utf-8"))
             if not same_run(existing, dict(want, trial=i)):
                 parser.error(f"{path} belongs to another cohort. Use a fresh output directory.")
-            if args.matched_reset and "simulated_s" in existing and "matched_success" not in existing:
+            first = existing["legs"][0] if "legs" in existing else existing
+            if args.matched_reset and "simulated_s" in existing and "matched_success" not in first:
                 parser.error(f"{path} has no matched replay. Use a fresh output directory.")
             continue
         start = perf_counter()
