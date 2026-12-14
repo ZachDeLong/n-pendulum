@@ -887,3 +887,262 @@ What it shows:
 - **With every effect and an 80 Hz drive the hold at 011 all but collapses (4 plain, 2 filtered)**, where the 80 Hz belt alone gives 20 and 25 and the other effects with a stiffer drive give 12. Twenty-two of the 54 failures are links outside the band, not the cart at a track end. The effects compound at 011 and I did not predict it. The swing-up, oddly, is 30 of 30 on this plant with either fit.
 
 **What it means, by the rule written before the run:** the filtered fit scores 27 on 101 to 111 on the 80 Hz belt and does not lower `parity`, so it is the recommended fit (`--fit lowpass_hz=25`; still off by default so that earlier commands reproduce their results). The drive requirement of probe 23 becomes: 80 Hz or above with the filtered fit, for a rig whose only fault is the drive. It does not rescue the swing-up at 50 Hz, so the true-constants run at 50 Hz is not needed to know that the loop is the limit there. And `all_120` loses half of the fragile transitions with either fit: a stiff drive is necessary and not sufficient. Between this method and the typical rig there are now two named things, the encoders' angle-dependent error and the motor's position-dependent force, and probe 25's scratch work says neither can be had from the 2 s calibration as it is (the encoder error is not pinned down by it; a longer run does not average the force out). Each needs its own measurement: for the encoders, readings at known configurations or a slow full turn of each joint; for the motor, a slow constant-speed pass of the cart. Also open: why the effects compound at 011 on the 80 Hz drive, and a hold at all-up that tolerates a 50 Hz drive. 30 rigs per point, one seed; differences of 3 or 4 are not findings.
+
+## Observation (2026-12-13): the unbroken run on the stage 6 base rig
+
+Not a probe: no prediction was written before the first run. `scripts/score_recovery.py` and that run are GPT-6 Astra's, made in the owner's session; the matched arm on all 60 rigs and this entry are Claude's. It bears on the limit stated in the observation of 2026-12-09 and on probe 21.
+
+**Setup.** The stage 6 base rig on `mid`, seed 21, the 60 rigs of the base point, 000 to 111 only. Each rig, with no reset anywhere: the 2 s calibration from hanging at rest; the calibration's cart loop holds the cart at the centre until every link has stayed within 30 degrees of hanging through two windows of 1 s (the fit's offsets removed from the readings; 600 s allowed); the hold at all-down, designed for the fit with the integral state and the offsets as in stage 6, for 10 s; then the replanned swing-up from that state, scored by the stage 6 rule. Links that went over the top are handled by moving the reference by whole turns, not the plant. Three arms on each rig: continuous (the above), reset (the stage 6 trial: from rest, with the trial's own disturbance stream), and matched (from rest, with the disturbance stream the continuous swing-up had, pushes in progress included). Simulated time does not include the fit or the replan.
+
+**Result.**
+
+| | Astra's run | Claude's run |
+|---|---|---|
+| the links come within 30 degrees | all 60; 16 to 131 s, median 78 s, 11 over 100 s | the same |
+| the hold at all-down, 10 s | no failure; cart peak 0.09 to 0.47 m of 0.75 | the same |
+| 000 to 111, continuous | 59 of 60 (57 with the cart judged) | 59 of 60 (56) |
+| 000 to 111, reset | 60 of 60 (57) | 60 of 60 (57) |
+| 000 to 111, matched | rig 30 only: fails | 59 of 60 (57) |
+
+The reset arm is the stage 6 base point's own figure for this transition, 60 of 60 (57). A rig starts its swing-up 28 to 143 s after the calibration starts (median 90 s). The fit and the replan took 17 s of computing (median; 29 s at most), less than the wait on every rig.
+
+The one continuous failure is rig 30 in both runs, a band failure (5.88 and 5.78 degrees). From rest with the same disturbances it fails as well (5.24 and 5.21); from rest with the trial's own it passes (2.89 and 3.06).
+
+**The matched arm on all 60.** Astra ran it on rig 30. Before running the rest I told the owner what I expected, in the session and not in a commit: continuous 59 and matched 59, both failing on rig 30 only, no rig passing one and failing the other, and a mean difference in hold error between -0.2 and +0.3 degrees. All of it held. Continuous minus matched, hold error over the 60 rigs: mean -0.01 degrees, standard deviation 0.29, median size 0.07, largest 1.19 (rig 53, the continuous run the better one). With the cart judged, rig 2 fails continuous only, on the mean cart speed of the last second (0.104 m/s against the 0.10 limit; 0.096 matched).
+
+**Two machines.** Astra's run was in WSL and mine in a Linux virtual machine on the same computer, with the lock file's versions of JAX, NumPy, SciPy and CasADi, on the CPU. They are not the same to the last bit. The wait and the cart peak in the hold are identical on all 60 rigs; the hold errors after the swing-up are identical on 35 and differ on 25, by up to 1.0 degree continuous and 1.4 reset. No rig changes between pass and fail under the links-only rule; rig 2 does with the cart judged. So a figure this close to a limit can move with the build of the solver, and the two columns above are kept apart.
+
+What it shows:
+
+- **On this rig the reset costs nothing that 60 rigs can show.** With the disturbances held the same, starting from the caught state and starting from rest differ by a hundredth of a degree on average and agree on every rig. The one failure is the pushes.
+- **The hold at all-down catches every rig here.** Probe 21 lost 5 of 60 at this step on the first rig.
+- **The cost is the wait:** about a minute and a half before the first motion, set by how long the links take to settle.
+
+What it does not show: why the hold works here and failed in probe 21. The rig (ten times the joint friction, links ten times heavier, a 5 kg cart), and the hold (the integral state, the offsets removed) changed together between the two. One rig, one seed, one transition, `mid` only.
+
+Records: `out/recovery/base` (Astra), `out/recovery/matched/30.json` (Astra), `out/recovery/matched_claude_vm` (Claude). `scripts/score_recovery.py`, `tests/test_recovery.py`.
+
+## Probe 26: is it the rig or the hold that catches the links?
+
+Written 2026-12-13, before the run. Claude's, on the owner's word to take the observation above further.
+
+**The doubt.** Probe 21 lost 5 of 60 rigs to the hold at all-down on the first rig. The observation above lost none on the stage 6 base rig. Two things changed between them: the rig, and the hold, which stage 6 gave the integral of the cart's position error and the encoder offsets read at rest. Which of the two catches the links decides whether a light rig can do the unbroken sequence.
+
+**Setup.** Probe 21's rigs: `mid`, joint friction 0.02, the grade's own links and cart, seed 1 split into 120 keys, the first 60. `scripts/score_recovery.py` with its rig options, the sequence of the observation above; the fit is made from each rig's own 2 s calibration, not read from probe 14's records. Two arms on the same rigs, both in the virtual machine of the observation, three processes:
+
+- plain hold (`--plain-hold --catch-only`): the tracker as probe 21 had it, up to the end of the 10 s hold. `out/probe26/plain_hold`.
+- stage 6 hold: the whole sequence with the swing-up, continuous and from a reset. `out/probe26/stage6_hold`.
+
+**What was seen first.** Rigs 0 and 1 were run in both arms as a check of the options, into a scratch folder. All four were caught. The cart's peak in the hold was 0.53 m on both rigs with the plain hold and 0.26 m on both with the stage 6 hold. Rig 0 repeats probe 21's record (wait 80 s, peak 0.533 m). Rig 1 does not: it waits 99 s here and waited 77 s there (peak 0.53 m against 0.40). Probe 21 ran on another machine, and through a minute of free swinging the last bits matter, so the plain arm repeats probe 21 as a distribution and not rig by rig.
+
+Before that check I expected the stage 6 hold to change little and the failures to stay. The halved cart peak changed my mind, and the prediction below is made knowing it.
+
+**Prediction.** Plain hold: 3 to 8 of 60 fail in the hold (probe 21: 5), not necessarily probe 21's rigs; median wait 90 to 115 s. Stage 6 hold: 0 or 1 fail in the hold, every rig the plain hold loses is caught, and the median cart peak is under 0.35 m. The swing-up then scores 57 or more of 60 continuous and 59 or 60 from a reset.
+
+**What each outcome means.** If the plain hold loses 3 or more and the stage 6 hold at most 1: the hold is what catches the links, the base rig's weight and friction were not needed for it, and the one change to the hand-over that probe 21 left open is the stage 6 hold. The unbroken sequence then works on the first rig on `mid`, at whatever the swing-up scores. If the stage 6 hold loses within 2 of the plain hold: the rig is the reason, and the hand-over on a light rig is still open. If the plain hold loses 1 or none: this script on this machine does not repeat probe 21's failures, and the comparison says nothing about them until the difference is found. Which of the hold's two changes does it, the integral state or the offsets, is not separated. One seed, one transition, `mid` only.
+
+**Result (2026-12-13). The hold is what catches the links. With the stage 6 hold all 60 of probe 21's rigs are caught, and all 60 swing up with no reset.**
+
+| | plain hold | stage 6 hold |
+|---|---|---|
+| wait until the links are within 30 degrees | all 60; 21 to 237 s, median 105 s | the same, but for 1 to 3 s on nine rigs |
+| the hold at all-down, 10 s | drives the cart into a track end on 5 rigs: 29, 40, 50, 52 and 59 | no failure |
+| cart peak in the hold (the track end is at 0.75 m) | median 0.50 m | 0.10 to 0.45 m, median 0.31 m |
+| 000 to 111 from that state | not run | 60 of 60 (57 with the cart judged) |
+| 000 to 111 from a reset | not run | 60 of 60 (60) |
+
+Against the prediction: every figure held. The plain hold lost 5 (3 to 8 predicted) after a median wait of 105 s (90 to 115); the stage 6 hold lost none (0 or 1), caught the five the plain hold loses, and kept the median cart peak at 0.31 m (under 0.35); the swing-up scored 60 continuous (57 or more) and 60 from a reset (59 or 60). Counted as right, with the note above that it was made after seeing two rigs. The caution about the machine was not needed for the failures: the five rigs are probe 21's five, after the same waits. The wait does differ from probe 21's on four other rigs (1, 22, 37 and 46), and the cart peak agrees on 40 of the 60.
+
+What it shows:
+
+- **The hold decides it, not the rig.** On the five rigs the plain hold loses, the stage 6 hold's cart peaks at 0.41 to 0.45 m. The base rig's heavier links and cart and its friction were not what made the observation's hold work.
+- **The swing-up does not care that there was no reset,** as in probe 21 and the observation. Hold error at 111: median 3.0 degrees continuous and 2.8 from a reset, on different disturbance streams.
+- **Three rigs fail the cart rule in the continuous run only** (10, 11 and 27: a mean cart speed of 0.12 m/s over the last second, against the 0.10 limit). Run afterwards, with no prediction, as the observation did for its one failure: from rest under the same disturbances all three fail it the same way (0.11 to 0.12 m/s; `out/probe26/matched_three`). So that is the pushes too.
+- **The wait is still the cost.** A rig starts its swing-up 33 to 249 s after the calibration starts, median 117 s.
+
+**What it means, by the rule written before the run:** the plain hold loses 5 and the stage 6 hold none, so the hold is what catches the links, and the one change to the hand-over that probe 21 left open is the hold stage 6 already has. The unbroken sequence works on the first rig on `mid`: 60 of 60 for the swing-up. Not separated: which of the hold's two changes does it. Not done: probe 21's other two motions (000 to 101, then 101 to 111), `lab`, a second seed, and the chain of 20 from the unbroken start that probe 21 named as its next step. One seed, one transition, `mid` only.
+
+Records: `out/probe26/plain_hold`, `out/probe26/stage6_hold`, `out/probe26/matched_three`.
+
+## Probe 27: what the unbroken run still rested on
+
+Written 2026-12-13, before the runs. Claude's, on the owner's word to finish this line of work.
+
+**The doubt.** The observation above and probe 26 each rest on one seed, one grade and the swing-up alone, and probe 26 left the hold's two changes together. Four questions are left before "scored trials start from rest" can be replaced by a measured wait: does the base rig's result hold on its second seed; does the sequence work on `lab`, the grade of the README's figures; does the motion after the first one care; and which of the hold's two changes catches the links.
+
+**Setup.** `scripts/score_recovery.py`, the sequence of the observation above, the stage 6 hold and tracker unless said, 60 rigs an arm, in the same virtual machine. Records under `out/probe27/`.
+
+| Arm | Rig and rigs | What is run |
+|---|---|---|
+| `base_seed22` | stage 6 base rig, `mid`, seed 22 (the base point's second seed) | 000 to 111, continuous and from a reset |
+| `first_lab` | first rig (joint friction 0.02), `lab`, seed 1 split into 120, the first 60 (probe 17's rigs) | 000 to 111, continuous and from a reset |
+| `first_mid_route` | first rig, `mid`, seed 1 split into 120, the first 60 (the rigs of probes 21 and 26) | 000 to 101, then 101 to 111 from where that ended; each also from a reset |
+| `integral_only` | as `first_mid_route` | the catch alone, hold with the integral state and without the offsets |
+| `offsets_only` | as `first_mid_route` | the catch alone, hold with the offsets and without the integral state |
+
+From a reset, earlier runs give: `base_seed22` 60 of 60 (stage 6); `first_lab` 60 of 60 (probe 17, with the tracker from before stage 6, so the reset arm here is not a repeat of it); 000 to 101 and 101 to 111 on `mid` 60 and 59 of 60 (probe 21, rig 13 failing the second).
+
+**What was seen first.** As a check of the new options, into a scratch folder: rigs 0 and 1 of `first_mid_route` passed both motions in both arms, and rig 0 of `first_lab` passed (wait 37 s, cart peak in the hold 0.16 m).
+
+**Predictions.**
+
+| Arm | Wait, median | Hold failures | Continuous | From a reset |
+|---|---|---|---|---|
+| `base_seed22` | 65 to 90 s | none | 58 to 60 | 59 or 60 |
+| `first_lab` | 30 to 70 s | none | 59 or 60 | 60 |
+| `first_mid_route`, 000 to 101 | 105 s (probe 26's) | none | 59 or 60 | 60 |
+| `first_mid_route`, 101 to 111 | | | 57 or more of those that get there | 58 to 60 |
+| `integral_only` | | 0 or 1; median cart peak under 0.35 m | | |
+| `offsets_only` | | 4 to 6; median cart peak 0.45 to 0.55 m | | |
+
+Reasoning. Nothing so far has shown the swing-up caring how it was started, so the three sequence arms should sit within two of their reset counts. `lab` has the longer track and the finer encoders, and its one rig settled in half the time. The offsets on `mid` are a small fraction of a degree and a hold that is told them should behave as one that is not, so I expect the integral state to be the change that keeps the cart in. If 101 to 111 loses a rig I expect rig 13.
+
+**What each outcome means.** If the three sequence arms have no hold failure and each continuous count is 57 or more and within 3 of its reset count: no reset is needed on either rig or either grade tried, for the first motion or the one after it, and the limit is restated as the wait. If an arm falls short, that arm is the limit and is stated as one. Of the two hold arms, the one with at most 1 failure names the change that catches the links; if both have, either is enough; if neither has, it takes both.
+
+**Not run, and why.** The chain of 20 from the unbroken start, which probe 21 named as its next step. After its first motion such a chain is the chain already scored from a reset (probe 18 and stage 6), each motion starting from the hold the last one ended in. `first_mid_route` tests that hand-on once, directly. Seven of 56 transitions start at 000 and two of them are scored here.
+
+**Result (2026-12-13). No arm needs the reset, and the integral state is what catches the links.** Successes of 60; with the cart judged in brackets; 14 of 16 predicted cells held.
+
+| Arm | Wait | Hold failures | Continuous | From a reset | Prediction |
+|---|---|---|---|---|---|
+| `base_seed22` | 23 to 139 s, median 77 s | none (cart peak 0.25 m median, 0.44 most) | 60 (58) | 60 (58) | held |
+| `first_lab` | 18 to 191 s, median 88 s | none (0.23 m median, 0.44 most, of 1.0) | 58 (57) | 60 (57) | wait predicted 30 to 70 s, continuous 59 or 60 |
+| `first_mid_route`, 000 to 101 | 21 to 237 s, median 105 s | none (0.31 m median, 0.45 most) | 60 (60) | 60 (60) | held |
+| `first_mid_route`, 101 to 111 | | | 58 of 60 (56) | 59 (58) | held |
+| `integral_only` | | none; cart peak 0.26 m median | | | held |
+| `offsets_only` | | 6: rigs 29, 34, 40, 50, 52, 59; cart peak 0.53 m median | | | held |
+
+The reset count of `base_seed22` is stage 6's own for that seed, 60 (58).
+
+The continuous failures, each run again afterwards from rest under the same disturbances, with no prediction, as the observation did:
+
+- `first_lab`, rigs 28 and 35: band failures at 5.56 and 5.47 degrees. From rest with the same disturbances, 5.56 and 5.46: the pushes. From rest with the trial's own, 3.30 and 1.92.
+- 101 to 111, rig 13: the plant fails in both arms, as it did in probe 21.
+- 101 to 111, rig 31: 5.07 degrees, outside the band by less than a tenth. From rest at 101 with the same disturbances, 4.90, inside it by a tenth. The pushes take it to the edge and the start decides the side. Under the links-only rule this is the one trial in all of these runs where the start made the difference.
+
+What it shows:
+
+- **The second seed repeats the first on the base rig.** 60 of 60 either way, no hold failure, the same wait.
+- **`lab` does the sequence too, and I was wrong about its wait.** One rig had settled in 37 s; the 60 take 88 s (median) and 25 of them more than 100 s, no faster than `mid`. On two rigs (waits of 19 and 20 s) the links had settled before the fit and the replan were computed, so there the computer is what the rig waits for.
+- **The motion after the first does not care either.** 101 to 111, starting from the hold that the first motion ended in, scores 58 against 59 from rest.
+- **The integral state alone keeps the cart in; the offsets alone do nothing.** Without the integral state the hold loses six rigs, the plain hold's five and rig 34, which the plain hold kept at 0.7497 m of the 0.75. With it, those six peak at 0.41 to 0.46 m.
+
+**What it means, by the rule written before the runs:** the three sequence arms have no hold failure and their continuous counts (60, 58, 60 and 58) are each 57 or more and within 3 of the reset counts (60, 60, 60 and 59), so no reset is needed on either rig or either grade tried, for the first motion or the one after it. "Scored trials start from rest" is now a measured cost: a wait of one to two minutes for the links to settle (medians 77 to 105 s, the longest 237 s), once per rig, after which the motions score what they score from rest. The integral state has at most 1 failure and the offsets have six, so the integral state is the change that catches the links.
+
+Still one seed an arm, and two of the seven motions that start at 000. Nothing has been tried to shorten the wait.
+
+Records: `out/probe27/base_seed22`, `first_lab`, `first_mid_route`, `integral_only`, `offsets_only`, and the reruns in `lab_matched` and `route_matched_31`.
+
+## Probe 28: the rest of the motions, a second seed, the chain, and a shorter wait
+
+Written 2026-12-13, before the runs. Claude's, to close what probe 27 listed as not run.
+
+**The doubt.** Four things were left: five of the seven motions out of 000 had not been started from the caught state; the first rig had one seed; the chain of 20 from the unbroken start, which probe 21 named, had been argued away and not run; and nothing had been tried on the wait.
+
+**Setup.** `scripts/score_recovery.py`, the stage 6 hold and tracker, 60 rigs an arm. Records under `out/probe28/`.
+
+| Arm | Rig and rigs | What is run |
+|---|---|---|
+| `move_001`, `move_010`, `move_011`, `move_100`, `move_110` | stage 6 base rig, `mid`, seed 21 | 000 to that target from the caught state, and from a reset |
+| `first_mid_seed11` | first rig, `mid`, seed 11 split into 120, the first 60 (probe 16's rigs) | 000 to 111, continuous and from a reset |
+| `chain_20` | base rig, `mid`, seed 21 | each rig's walk of 20 motions (stage 6 run 19's walks, 001 to 011 through 000), once from the caught state and once from rest; each stops at its first failure |
+| `gate_45`, `gate_60`, `gate_90` | base rig, `mid`, seed 21 | the catch alone, with the hold switched on once the links are within 45, 60 or 90 degrees of hanging in place of 30 |
+| `gate_full` | base rig, `mid`, seed 21 | the whole sequence with the swing-up, at the widest of those gates that loses at most 1 rig in the hold |
+
+All in the virtual machine of the earlier runs but `chain_20`, which takes six or seven minutes a rig and runs in a cloud container, a third build; both of its arms come from the same run there.
+
+From a reset, earlier runs give: 000 to 011 on the base rig 59 of 60 on this seed, and the other motions out of 000 57 or more (stage 6); 000 to 111 on probe 16's rigs 59 of 60, with the tracker from before stage 6; the chain 52 of 60 rigs finishing and 1,107 of 1,115 steps passing, seven of the eight failures at 011 (run 19).
+
+**What was seen first.** As a check of the new options, into a scratch folder: rig 0's walk cut to three motions passed all three from the caught state, and its chain from rest failed the first, 000 to 011, at 5.27 degrees; 000 to 011 alone on rig 0 gave the same two results. With the gate at 45 degrees rigs 0 and 1 waited 40 and 14 s (81 and 46 at 30 degrees) and were caught with the cart peaking at 0.52 m on both (0.31 and 0.37 at 30).
+
+**Predictions.**
+
+| Arm | Hold failures | Continuous | From a reset |
+|---|---|---|---|
+| `move_001`, `move_010`, `move_100`, `move_110` | none | each 58 to 60, and within 2 of its reset count | each 58 to 60 |
+| `move_011` | none | 56 to 60 | 57 to 60 |
+| `first_mid_seed11` | none; median wait 90 to 120 s | 58 to 60 | 59 or 60 |
+| `chain_20` | none | 46 to 56 rigs finish, within 5 of the chain from rest; 98.5% of steps or more | 48 to 56 rigs finish; 98.5% of steps or more |
+| `gate_45` | 0 to 4; median wait 30 to 50 s; median cart peak 0.40 to 0.50 m | | |
+| `gate_60` | 5 to 25; median wait 15 to 35 s | | |
+| `gate_90` | 25 or more; median wait under 20 s | | |
+| `gate_full` | as its gate | within 2 of its reset count | 60 |
+
+Reasoning. Nothing yet has made a motion care how the rig got to its start, so the moves and the chain should sit beside their reset arms, with 011 the place they lose trials. The hold's cart peak grew from 0.3 to 0.5 m between 30 and 45 degrees on two rigs; the worst rig at 30 degrees peaks at 0.47 m, so at 45 I expect the worst few to reach the track end, and most to at 60. So I expect the wait can be cut by about half and not much further without a different hold.
+
+**What each outcome means.** If every move and the second seed are within 3 of their reset counts with no hold failure: the first motion out of the catch is settled for all seven targets on the base rig and for two seeds on each rig. If the chain from the caught state finishes within 5 rigs of the chain from rest: the argument that it is the same chain after its first motion stands, now with a run behind it. For the gate: the widest gate that loses at most 1 rig, with the swing-up after it within 2 of its reset count, becomes the recommended gate and its wait the stated cost; if 45 degrees already loses more than 1, the gate stays at 30 and the wait can only be shortened by a hold built for large swings, which stays open.
+
+**Result (2026-12-14). Every motion out of 000 and the chain of 20 score from the caught state what they score from rest, and the hold can be switched on at 45 degrees, which halves the wait.** Successes of 60, with the cart judged in brackets; 16 of 18 predicted cells held.
+
+| Arm | Hold failures | Continuous | From a reset | Prediction |
+|---|---|---|---|---|
+| `move_001` | none | 60 (60) | 60 (60) | held |
+| `move_010` | none | 60 (60) | 60 (60) | held |
+| `move_011` | none | 59 (58) | 59 (59) | held |
+| `move_100` | none | 60 (60) | 60 (60) | held |
+| `move_110` | none | 60 (60) | 60 (60) | held |
+| `move_101`, added afterwards | none | 60 (60) | 60 (60) | no prediction of its own |
+| `first_mid_seed11` | none; wait 35 to 200 s, median 103 s | 60 (58) | 59 (57) | held |
+| `chain_20` | none | 51 rigs finish; 1,118 of 1,127 steps, 99.2% | 51 rigs finish; 1,110 of 1,119 steps, 99.2% | held |
+| `gate_45` | none; wait 14 to 85 s, median 40 s; cart peak 0.36 m median, 0.61 most | | | cart peak predicted 0.40 to 0.50 m |
+| `gate_60` | 3 (rigs 6, 18, 25); median wait 25 s; cart peak 0.45 m median | | | 5 to 25 failures predicted |
+| `gate_90` | 28; median wait 12 s | | | held |
+| `gate_full`, at 45 degrees | none | 59 (54) | 60 (57) | held |
+
+`move_101` was not in the plan: 000 to 101 had been scored on the first rig in probe 27 and I had counted it as done, which on the base rig it was not. It was run after the other arms were in, with the other moves' prediction as the only one it can be held to. With it, and 000 to 111 from the observation and probe 27, that is all seven motions out of 000 on the base rig.
+
+- **000 to 011.** Rig 0 fails from a reset (5.27 degrees) and passes from the caught state; rig 30 fails from the caught state (6.75) and, run again from rest under the same disturbances, fails there too (6.91). Rig 30 is the rig whose swing-up failed in the observation, under the same stream.
+- **The second seed of the first rig.** Rig 6 fails from a reset (6.97 degrees) and passes continuous.
+- **The chain.** Both arms lose nine steps, seven into 011 and two into 111, all of them the links outside the band in the hold; stage 6's run 19 had 52 rigs, 1,107 of 1,115 steps, seven into 011 and one into 111. No rig fails in both arms: 42 finish both, nine only the chain from the caught state and nine only the chain from rest. All 60 first steps pass from the caught state and 59 from rest. Rigs 0 to 27 ran in the cloud container and 28 to 59 in the virtual machine, both arms of a rig on the same one (25 and 23 of 28 finish in the container, 26 and 28 of 32 in the virtual machine). `MACHINES.md` in the record folders of `chain_20` and `move_110`, which ran in the container whole, says so.
+- **The gate.** At 45 degrees every rig waits less than at 30, by 39 s (median): the wait is 40 s against 78 s, and a rig starts its swing-up 26 to 97 s after the calibration starts (median 52 s) where it was 28 to 143 s (median 90 s). The hold catches all 60 with the cart at most 0.61 m out, of 0.75. I had expected the worst few rigs to reach the track end at 45 degrees and they do not; three do at 60, fewer than I expected, and half do at 90. The swing-up after a 45 degree gate scores 59 against 60 from a reset. Its one failure (rig 17, 6.40 degrees) and its five further rigs that fail the cart rule were run again from rest under the same disturbances, and all six fail the same way there (6.36 degrees; mean cart speeds of 0.10 to 0.11 m/s against the 0.10 limit): the pushes.
+
+**What it means, by the rule written before the runs:** every move and the second seed are within 3 of their reset counts with no hold failure, so the first motion out of the catch is settled for all seven targets on the base rig and for two seeds on each rig. The chain from the caught state finishes on as many rigs as the chain from rest, so the argument that it is the same chain after its first motion now has a run behind it. And 45 degrees is the widest gate tried that loses at most 1 rig, with the swing-up after it within 2 of its reset count, so it is the recommended gate on the base rig (`--gate-deg 45`; the default stays 30 so that earlier commands reproduce their results) and the stated cost of having no reset there is a wait of 40 s (median), 85 s at most.
+
+The limits of these runs: one seed for the moves, the chain and the gate; the gate was tried on the base rig only, in steps of 15 degrees, so where between 45 and 60 it starts to fail, and what the first rig or `lab` allow, are not known. Shortening the wait further takes a hold built for swings of more than 45 degrees.
+
+Records: `out/probe28/`, one folder an arm, and the reruns in `gate_full_matched` and `move_011_matched`.
+
+## Probe 29: the 45 degree gate on the other rig, the other grade and the other seed
+
+Written 2026-12-14, before the runs. Claude's.
+
+**The doubt.** Probe 28 found that the hold can be switched on at 45 degrees on the base rig, on one seed. The first rig is lighter and its joints have a tenth of the friction, `lab` has another track and other electronics, and one seed is one seed.
+
+**Setup.** `scripts/score_recovery.py --gate-deg 45`, the whole sequence with the swing-up, continuous and from a reset, 60 rigs an arm, in the virtual machine. Each arm is on the rigs of a run already made at 30 degrees, so the waits compare rig by rig. Records under `out/probe29/`.
+
+| Arm | Rigs | At 30 degrees |
+|---|---|---|
+| `first_mid_45` | first rig, `mid`, seed 1 (probe 26) | median wait 105 s, cart peak 0.31 m median and 0.45 most, 60 continuous and 60 from a reset |
+| `first_lab_45` | first rig, `lab`, seed 1 (probe 27) | 88 s, 0.23 m and 0.44 of 1.0, 58 and 60 |
+| `base_seed22_45` | base rig, `mid`, seed 22 (probe 27) | 77 s, 0.25 m and 0.44, 60 and 60 |
+
+**Predictions.**
+
+| Arm | Hold failures | Wait, median | Continuous | From a reset |
+|---|---|---|---|---|
+| `first_mid_45` | 0 or 1 | 50 to 70 s | 58 to 60 | 60 |
+| `first_lab_45` | none | 40 to 60 s | 57 to 60 | 60 |
+| `base_seed22_45` | 0 or 1 | 35 to 45 s | 58 to 60 | 60 |
+
+Reasoning. On the base rig the wider gate raised the cart's peak by about 1.3 times, median and largest alike. The same factor on these arms' largest peaks gives about 0.6 m, inside every track. The base rig's wait halved; the first rig's links lose their swing more slowly, so I expect a little less than half there.
+
+**What each outcome means.** An arm that loses at most 1 rig in the hold, with its swing-up within 2 of its reset count, takes the 45 degree gate. If all three do, 45 degrees is the recommended gate on both rigs and both grades and the wait it gives is the stated cost of having no reset. An arm that does not keeps 30 degrees, and is said to.
+
+**Result (2026-12-14). All three arms take the 45 degree gate; it costs one rig in the hold on the base rig's second seed.** Successes of 60, with the cart judged in brackets; 10 of 12 predicted cells held.
+
+| Arm | Hold failures | Wait | Cart peak in the hold | Continuous | From a reset | Prediction |
+|---|---|---|---|---|---|---|
+| `first_mid_45` | none | 14 to 128 s, median 46 s (105 s at 30 degrees) | 0.27 m median, 0.60 most | 60 (58) | 60 (60) | wait predicted 50 to 70 s |
+| `first_lab_45` | none | 16 to 101 s, median 35 s (88 s) | 0.28 m median, 0.56 most, of 1.0 | 60 (60) | 60 (57) | wait predicted 40 to 60 s |
+| `base_seed22_45` | 1: rig 29 | 18 to 72 s, median 40 s (77 s) | 0.36 m median | 58 (58) | 60 (58) | held |
+
+- **The wait falls by more than half on the first rig**, where I expected a little less than half: by 57 s (median, rig by rig) on `mid` and 50 s on `lab`, against 39 s on the base rig. Every rig waits less than at 30 degrees but two on `lab`.
+- **Rig 29 of the base rig's second seed is lost in the hold.** At 45 degrees its hold is switched on 22 s after the calibration and the cart reaches the track end; at 30 degrees it waited 67 s and the cart peaked at 0.16 m. On the first seed the largest peak at 45 degrees was 0.61 m, so on this rig the 45 degree gate is one rig in 120 from free.
+- **The other continuous failure there is the pushes.** Rig 3 ends at 5.98 degrees; from rest under the same disturbances, run afterwards, 6.00.
+- A rig starts its swing-up 26 to 140 s after the calibration starts on the first rig on `mid` (median 58 s), 28 to 113 s on `lab` (median 47 s) and 30 to 84 s on the base rig's second seed (median 52 s).
+
+**What it means, by the rule written before the runs:** each arm loses at most 1 rig in the hold and its swing-up is within 2 of its reset count (60 and 60, 60 and 60, 58 and 60), so 45 degrees is the recommended gate on both rigs and both grades. With it the cost of having no reset is a wait of 35 to 46 s (median, over four sets of 60 rigs; the longest 128 s) in place of 77 to 105 s, and about one base rig in a hundred lost to the hold where 30 degrees lost none. The script's default stays at 30 degrees so that earlier commands reproduce their results.
+
+One seed for the first rig and for `lab` at this gate, the swing-up only, and no gate between 45 and 60 degrees.
+
+Records: `out/probe29/`, and the rerun of rig 3 in `base_seed22_45_matched`.

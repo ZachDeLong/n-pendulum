@@ -4,5 +4,11 @@ def test_x64_enabled():
 
 
 def test_gpu_visible():
-    import jax
+    """A machine with an NVIDIA GPU must show it to JAX. One without, or one told to use the CPU, has nothing to check."""
+    import os, shutil
+    import jax, pytest
+    if shutil.which("nvidia-smi") is None:
+        pytest.skip("no NVIDIA GPU on this machine")
+    if os.environ.get("JAX_PLATFORMS", "").strip().lower() == "cpu":
+        pytest.skip("JAX_PLATFORMS=cpu")
     assert jax.devices()[0].platform == "gpu"

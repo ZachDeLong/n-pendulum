@@ -19,7 +19,7 @@ Three links give eight ways to balance, each with seven destinations. A move pas
 
 The one remaining move worked **40/60** times directly and **58/60** times with a detour through the all-down position.
 
-**Simulation only.** These results use one seed and lab-grade parts with very low joint friction. The clock starts from rest after calibration.
+**Simulation only.** These results use one seed and lab-grade parts with very low joint friction. The clock starts from rest after calibration. Run straight through instead, the links need about half a minute to settle enough to be caught (101 seconds at most), and the swing-up then worked on [60 of 60 rigs](docs/reports/method-search/probes.md#probe-29-the-45-degree-gate-on-the-other-rig-the-other-grade-and-the-other-seed).
 
 <details>
 <summary>Watch all five moves on one calibrated rig</summary>
