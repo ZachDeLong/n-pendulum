@@ -963,3 +963,40 @@ What it shows:
 **What it means, by the rule written before the run:** the plain hold loses 5 and the stage 6 hold none, so the hold is what catches the links, and the one change to the hand-over that probe 21 left open is the hold stage 6 already has. The unbroken sequence works on the first rig on `mid`: 60 of 60 for the swing-up. Not separated: which of the hold's two changes does it. Not done: probe 21's other two motions (000 to 101, then 101 to 111), `lab`, a second seed, and the chain of 20 from the unbroken start that probe 21 named as its next step. One seed, one transition, `mid` only.
 
 Records: `out/probe26/plain_hold`, `out/probe26/stage6_hold`, `out/probe26/matched_three`.
+
+## Probe 27: what the unbroken run still rested on
+
+Written 2026-12-13, before the runs. Claude's, on the owner's word to finish this line of work.
+
+**The doubt.** The observation above and probe 26 each rest on one seed, one grade and the swing-up alone, and probe 26 left the hold's two changes together. Four questions are left before "scored trials start from rest" can be replaced by a measured wait: does the base rig's result hold on its second seed; does the sequence work on `lab`, the grade of the README's figures; does the motion after the first one care; and which of the hold's two changes catches the links.
+
+**Setup.** `scripts/score_recovery.py`, the sequence of the observation above, the stage 6 hold and tracker unless said, 60 rigs an arm, in the same virtual machine. Records under `out/probe27/`.
+
+| Arm | Rig and rigs | What is run |
+|---|---|---|
+| `base_seed22` | stage 6 base rig, `mid`, seed 22 (the base point's second seed) | 000 to 111, continuous and from a reset |
+| `first_lab` | first rig (joint friction 0.02), `lab`, seed 1 split into 120, the first 60 (probe 17's rigs) | 000 to 111, continuous and from a reset |
+| `first_mid_route` | first rig, `mid`, seed 1 split into 120, the first 60 (the rigs of probes 21 and 26) | 000 to 101, then 101 to 111 from where that ended; each also from a reset |
+| `integral_only` | as `first_mid_route` | the catch alone, hold with the integral state and without the offsets |
+| `offsets_only` | as `first_mid_route` | the catch alone, hold with the offsets and without the integral state |
+
+From a reset, earlier runs give: `base_seed22` 60 of 60 (stage 6); `first_lab` 60 of 60 (probe 17, with the tracker from before stage 6, so the reset arm here is not a repeat of it); 000 to 101 and 101 to 111 on `mid` 60 and 59 of 60 (probe 21, rig 13 failing the second).
+
+**What was seen first.** As a check of the new options, into a scratch folder: rigs 0 and 1 of `first_mid_route` passed both motions in both arms, and rig 0 of `first_lab` passed (wait 37 s, cart peak in the hold 0.16 m).
+
+**Predictions.**
+
+| Arm | Wait, median | Hold failures | Continuous | From a reset |
+|---|---|---|---|---|
+| `base_seed22` | 65 to 90 s | none | 58 to 60 | 59 or 60 |
+| `first_lab` | 30 to 70 s | none | 59 or 60 | 60 |
+| `first_mid_route`, 000 to 101 | 105 s (probe 26's) | none | 59 or 60 | 60 |
+| `first_mid_route`, 101 to 111 | | | 57 or more of those that get there | 58 to 60 |
+| `integral_only` | | 0 or 1; median cart peak under 0.35 m | | |
+| `offsets_only` | | 4 to 6; median cart peak 0.45 to 0.55 m | | |
+
+Reasoning. Nothing so far has shown the swing-up caring how it was started, so the three sequence arms should sit within two of their reset counts. `lab` has the longer track and the finer encoders, and its one rig settled in half the time. The offsets on `mid` are a small fraction of a degree and a hold that is told them should behave as one that is not, so I expect the integral state to be the change that keeps the cart in. If 101 to 111 loses a rig I expect rig 13.
+
+**What each outcome means.** If the three sequence arms have no hold failure and each continuous count is 57 or more and within 3 of its reset count: no reset is needed on either rig or either grade tried, for the first motion or the one after it, and the limit is restated as the wait. If an arm falls short, that arm is the limit and is stated as one. Of the two hold arms, the one with at most 1 failure names the change that catches the links; if both have, either is enough; if neither has, it takes both.
+
+**Not run, and why.** The chain of 20 from the unbroken start, which probe 21 named as its next step. After its first motion such a chain is the chain already scored from a reset (probe 18 and stage 6), each motion starting from the hold the last one ended in. `first_mid_route` tests that hand-on once, directly. Seven of 56 transitions start at 000 and two of them are scored here.
