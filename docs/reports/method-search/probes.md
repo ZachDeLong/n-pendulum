@@ -1101,3 +1101,29 @@ Reasoning. Nothing yet has made a motion care how the rig got to its start, so t
 The limits of these runs: one seed for the moves, the chain and the gate; the gate was tried on the base rig only, in steps of 15 degrees, so where between 45 and 60 it starts to fail, and what the first rig or `lab` allow, are not known. Shortening the wait further takes a hold built for swings of more than 45 degrees.
 
 Records: `out/probe28/`, one folder an arm, and the reruns in `gate_full_matched` and `move_011_matched`.
+
+## Probe 29: the 45 degree gate on the other rig, the other grade and the other seed
+
+Written 2026-12-14, before the runs. Claude's.
+
+**The doubt.** Probe 28 found that the hold can be switched on at 45 degrees on the base rig, on one seed. The first rig is lighter and its joints have a tenth of the friction, `lab` has another track and other electronics, and one seed is one seed.
+
+**Setup.** `scripts/score_recovery.py --gate-deg 45`, the whole sequence with the swing-up, continuous and from a reset, 60 rigs an arm, in the virtual machine. Each arm is on the rigs of a run already made at 30 degrees, so the waits compare rig by rig. Records under `out/probe29/`.
+
+| Arm | Rigs | At 30 degrees |
+|---|---|---|
+| `first_mid_45` | first rig, `mid`, seed 1 (probe 26) | median wait 105 s, cart peak 0.31 m median and 0.45 most, 60 continuous and 60 from a reset |
+| `first_lab_45` | first rig, `lab`, seed 1 (probe 27) | 88 s, 0.23 m and 0.44 of 1.0, 58 and 60 |
+| `base_seed22_45` | base rig, `mid`, seed 22 (probe 27) | 77 s, 0.25 m and 0.44, 60 and 60 |
+
+**Predictions.**
+
+| Arm | Hold failures | Wait, median | Continuous | From a reset |
+|---|---|---|---|---|
+| `first_mid_45` | 0 or 1 | 50 to 70 s | 58 to 60 | 60 |
+| `first_lab_45` | none | 40 to 60 s | 57 to 60 | 60 |
+| `base_seed22_45` | 0 or 1 | 35 to 45 s | 58 to 60 | 60 |
+
+Reasoning. On the base rig the wider gate raised the cart's peak by about 1.3 times, median and largest alike. The same factor on these arms' largest peaks gives about 0.6 m, inside every track. The base rig's wait halved; the first rig's links lose their swing more slowly, so I expect a little less than half there.
+
+**What each outcome means.** An arm that loses at most 1 rig in the hold, with its swing-up within 2 of its reset count, takes the 45 degree gate. If all three do, 45 degrees is the recommended gate on both rigs and both grades and the wait it gives is the stated cost of having no reset. An arm that does not keeps 30 degrees, and is said to.
