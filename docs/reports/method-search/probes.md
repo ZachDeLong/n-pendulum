@@ -1032,3 +1032,42 @@ What it shows:
 Still one seed an arm, and two of the seven motions that start at 000. Nothing has been tried to shorten the wait.
 
 Records: `out/probe27/base_seed22`, `first_lab`, `first_mid_route`, `integral_only`, `offsets_only`, and the reruns in `lab_matched` and `route_matched_31`.
+
+## Probe 28: the rest of the motions, a second seed, the chain, and a shorter wait
+
+Written 2026-12-13, before the runs. Claude's, to close what probe 27 listed as not run.
+
+**The doubt.** Four things were left: five of the seven motions out of 000 had not been started from the caught state; the first rig had one seed; the chain of 20 from the unbroken start, which probe 21 named, had been argued away and not run; and nothing had been tried on the wait.
+
+**Setup.** `scripts/score_recovery.py`, the stage 6 hold and tracker, 60 rigs an arm. Records under `out/probe28/`.
+
+| Arm | Rig and rigs | What is run |
+|---|---|---|
+| `move_001`, `move_010`, `move_011`, `move_100`, `move_110` | stage 6 base rig, `mid`, seed 21 | 000 to that target from the caught state, and from a reset |
+| `first_mid_seed11` | first rig, `mid`, seed 11 split into 120, the first 60 (probe 16's rigs) | 000 to 111, continuous and from a reset |
+| `chain_20` | base rig, `mid`, seed 21 | each rig's walk of 20 motions (stage 6 run 19's walks, 001 to 011 through 000), once from the caught state and once from rest; each stops at its first failure |
+| `gate_45`, `gate_60`, `gate_90` | base rig, `mid`, seed 21 | the catch alone, with the hold switched on once the links are within 45, 60 or 90 degrees of hanging in place of 30 |
+| `gate_full` | base rig, `mid`, seed 21 | the whole sequence with the swing-up, at the widest of those gates that loses at most 1 rig in the hold |
+
+All in the virtual machine of the earlier runs but `chain_20`, which takes six or seven minutes a rig and runs in a cloud container, a third build; both of its arms come from the same run there.
+
+From a reset, earlier runs give: 000 to 011 on the base rig 59 of 60 on this seed, and the other motions out of 000 57 or more (stage 6); 000 to 111 on probe 16's rigs 59 of 60, with the tracker from before stage 6; the chain 52 of 60 rigs finishing and 1,107 of 1,115 steps passing, seven of the eight failures at 011 (run 19).
+
+**What was seen first.** As a check of the new options, into a scratch folder: rig 0's walk cut to three motions passed all three from the caught state, and its chain from rest failed the first, 000 to 011, at 5.27 degrees; 000 to 011 alone on rig 0 gave the same two results. With the gate at 45 degrees rigs 0 and 1 waited 40 and 14 s (81 and 46 at 30 degrees) and were caught with the cart peaking at 0.52 m on both (0.31 and 0.37 at 30).
+
+**Predictions.**
+
+| Arm | Hold failures | Continuous | From a reset |
+|---|---|---|---|
+| `move_001`, `move_010`, `move_100`, `move_110` | none | each 58 to 60, and within 2 of its reset count | each 58 to 60 |
+| `move_011` | none | 56 to 60 | 57 to 60 |
+| `first_mid_seed11` | none; median wait 90 to 120 s | 58 to 60 | 59 or 60 |
+| `chain_20` | none | 46 to 56 rigs finish, within 5 of the chain from rest; 98.5% of steps or more | 48 to 56 rigs finish; 98.5% of steps or more |
+| `gate_45` | 0 to 4; median wait 30 to 50 s; median cart peak 0.40 to 0.50 m | | |
+| `gate_60` | 5 to 25; median wait 15 to 35 s | | |
+| `gate_90` | 25 or more; median wait under 20 s | | |
+| `gate_full` | as its gate | within 2 of its reset count | 60 |
+
+Reasoning. Nothing yet has made a motion care how the rig got to its start, so the moves and the chain should sit beside their reset arms, with 011 the place they lose trials. The hold's cart peak grew from 0.3 to 0.5 m between 30 and 45 degrees on two rigs; the worst rig at 30 degrees peaks at 0.47 m, so at 45 I expect the worst few to reach the track end, and most to at 60. So I expect the wait can be cut by about half and not much further without a different hold.
+
+**What each outcome means.** If every move and the second seed are within 3 of their reset counts with no hold failure: the first motion out of the catch is settled for all seven targets on the base rig and for two seeds on each rig. If the chain from the caught state finishes within 5 rigs of the chain from rest: the argument that it is the same chain after its first motion stands, now with a run behind it. For the gate: the widest gate that loses at most 1 rig, with the swing-up after it within 2 of its reset count, becomes the recommended gate and its wait the stated cost; if 45 degrees already loses more than 1, the gate stays at 30 and the wait can only be shortened by a hold built for large swings, which stays open.
