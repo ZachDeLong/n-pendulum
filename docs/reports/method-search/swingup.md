@@ -60,6 +60,6 @@ score --route 001 000 011 --fits-from "$d/000_111.jsonl" --out "$d/route.jsonl"
 
 ## Where the simulation stops
 
-Two seconds measures data collection alone. The scored trials reset the links to rest. In a [separate test without that reset](probes.md#probe-21-the-whole-sequence-as-one-unbroken-run) on mid-grade rigs, the median wait before engaging the hold was 104 seconds. Five of 60 rigs hit a track end during the catch.
+Two seconds measures data collection alone. The scored trials reset the links to rest. In a [separate test without that reset](probes.md#probe-21-the-whole-sequence-as-one-unbroken-run) on mid-grade rigs, the median wait before engaging the hold was 104 seconds. Five of 60 rigs hit a track end during the catch. With the hold used from stage 6 on, [none of the same 60 did and all 60 swung up](probes.md#probe-26-is-it-the-rig-or-the-hold-that-catches-the-links).
 
 The model assumes joint friction at 2% of the initial value. No physical measurements validate that assumption. A useful first hardware test would be to record a single real link swinging freely, fit friction on one release and compare predicted and measured angles on a second release. That would test the assumption before committing to a three-link build.

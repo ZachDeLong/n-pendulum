@@ -940,3 +940,26 @@ Before that check I expected the stage 6 hold to change little and the failures 
 **Prediction.** Plain hold: 3 to 8 of 60 fail in the hold (probe 21: 5), not necessarily probe 21's rigs; median wait 90 to 115 s. Stage 6 hold: 0 or 1 fail in the hold, every rig the plain hold loses is caught, and the median cart peak is under 0.35 m. The swing-up then scores 57 or more of 60 continuous and 59 or 60 from a reset.
 
 **What each outcome means.** If the plain hold loses 3 or more and the stage 6 hold at most 1: the hold is what catches the links, the base rig's weight and friction were not needed for it, and the one change to the hand-over that probe 21 left open is the stage 6 hold. The unbroken sequence then works on the first rig on `mid`, at whatever the swing-up scores. If the stage 6 hold loses within 2 of the plain hold: the rig is the reason, and the hand-over on a light rig is still open. If the plain hold loses 1 or none: this script on this machine does not repeat probe 21's failures, and the comparison says nothing about them until the difference is found. Which of the hold's two changes does it, the integral state or the offsets, is not separated. One seed, one transition, `mid` only.
+
+**Result (2026-12-13). The hold is what catches the links. With the stage 6 hold all 60 of probe 21's rigs are caught, and all 60 swing up with no reset.**
+
+| | plain hold | stage 6 hold |
+|---|---|---|
+| wait until the links are within 30 degrees | all 60; 21 to 237 s, median 105 s | the same, but for 1 to 3 s on nine rigs |
+| the hold at all-down, 10 s | drives the cart into a track end on 5 rigs: 29, 40, 50, 52 and 59 | no failure |
+| cart peak in the hold (the track end is at 0.75 m) | median 0.50 m | 0.10 to 0.45 m, median 0.31 m |
+| 000 to 111 from that state | not run | 60 of 60 (57 with the cart judged) |
+| 000 to 111 from a reset | not run | 60 of 60 (60) |
+
+Against the prediction: every figure held. The plain hold lost 5 (3 to 8 predicted) after a median wait of 105 s (90 to 115); the stage 6 hold lost none (0 or 1), caught the five the plain hold loses, and kept the median cart peak at 0.31 m (under 0.35); the swing-up scored 60 continuous (57 or more) and 60 from a reset (59 or 60). Counted as right, with the note above that it was made after seeing two rigs. The caution about the machine was not needed for the failures: the five rigs are probe 21's five, after the same waits. The wait does differ from probe 21's on four other rigs (1, 22, 37 and 46), and the cart peak agrees on 40 of the 60.
+
+What it shows:
+
+- **The hold decides it, not the rig.** On the five rigs the plain hold loses, the stage 6 hold's cart peaks at 0.41 to 0.45 m. The base rig's heavier links and cart and its friction were not what made the observation's hold work.
+- **The swing-up does not care that there was no reset,** as in probe 21 and the observation. Hold error at 111: median 3.0 degrees continuous and 2.8 from a reset, on different disturbance streams.
+- **Three rigs fail the cart rule in the continuous run only** (10, 11 and 27: a mean cart speed of 0.12 m/s over the last second, against the 0.10 limit). Run afterwards, with no prediction, as the observation did for its one failure: from rest under the same disturbances all three fail it the same way (0.11 to 0.12 m/s; `out/probe26/matched_three`). So that is the pushes too.
+- **The wait is still the cost.** A rig starts its swing-up 33 to 249 s after the calibration starts, median 117 s.
+
+**What it means, by the rule written before the run:** the plain hold loses 5 and the stage 6 hold none, so the hold is what catches the links, and the one change to the hand-over that probe 21 left open is the hold stage 6 already has. The unbroken sequence works on the first rig on `mid`: 60 of 60 for the swing-up. Not separated: which of the hold's two changes does it. Not done: probe 21's other two motions (000 to 101, then 101 to 111), `lab`, a second seed, and the chain of 20 from the unbroken start that probe 21 named as its next step. One seed, one transition, `mid` only.
+
+Records: `out/probe26/plain_hold`, `out/probe26/stage6_hold`, `out/probe26/matched_three`.
