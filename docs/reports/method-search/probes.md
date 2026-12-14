@@ -1000,3 +1000,35 @@ Reasoning. Nothing so far has shown the swing-up caring how it was started, so t
 **What each outcome means.** If the three sequence arms have no hold failure and each continuous count is 57 or more and within 3 of its reset count: no reset is needed on either rig or either grade tried, for the first motion or the one after it, and the limit is restated as the wait. If an arm falls short, that arm is the limit and is stated as one. Of the two hold arms, the one with at most 1 failure names the change that catches the links; if both have, either is enough; if neither has, it takes both.
 
 **Not run, and why.** The chain of 20 from the unbroken start, which probe 21 named as its next step. After its first motion such a chain is the chain already scored from a reset (probe 18 and stage 6), each motion starting from the hold the last one ended in. `first_mid_route` tests that hand-on once, directly. Seven of 56 transitions start at 000 and two of them are scored here.
+
+**Result (2026-12-13). No arm needs the reset, and the integral state is what catches the links.** Successes of 60; with the cart judged in brackets; 14 of 16 predicted cells held.
+
+| Arm | Wait | Hold failures | Continuous | From a reset | Prediction |
+|---|---|---|---|---|---|
+| `base_seed22` | 23 to 139 s, median 77 s | none (cart peak 0.25 m median, 0.44 most) | 60 (58) | 60 (58) | held |
+| `first_lab` | 18 to 191 s, median 88 s | none (0.23 m median, 0.44 most, of 1.0) | 58 (57) | 60 (57) | wait predicted 30 to 70 s, continuous 59 or 60 |
+| `first_mid_route`, 000 to 101 | 21 to 237 s, median 105 s | none (0.31 m median, 0.45 most) | 60 (60) | 60 (60) | held |
+| `first_mid_route`, 101 to 111 | | | 58 of 60 (56) | 59 (58) | held |
+| `integral_only` | | none; cart peak 0.26 m median | | | held |
+| `offsets_only` | | 6: rigs 29, 34, 40, 50, 52, 59; cart peak 0.53 m median | | | held |
+
+The reset count of `base_seed22` is stage 6's own for that seed, 60 (58).
+
+The continuous failures, each run again afterwards from rest under the same disturbances, with no prediction, as the observation did:
+
+- `first_lab`, rigs 28 and 35: band failures at 5.56 and 5.47 degrees. From rest with the same disturbances, 5.56 and 5.46: the pushes. From rest with the trial's own, 3.30 and 1.92.
+- 101 to 111, rig 13: the plant fails in both arms, as it did in probe 21.
+- 101 to 111, rig 31: 5.07 degrees, outside the band by less than a tenth. From rest at 101 with the same disturbances, 4.90, inside it by a tenth. The pushes take it to the edge and the start decides the side. Under the links-only rule this is the one trial in all of these runs where the start made the difference.
+
+What it shows:
+
+- **The second seed repeats the first on the base rig.** 60 of 60 either way, no hold failure, the same wait.
+- **`lab` does the sequence too, and I was wrong about its wait.** One rig had settled in 37 s; the 60 take 88 s (median) and 25 of them more than 100 s, no faster than `mid`. On two rigs (waits of 19 and 20 s) the links had settled before the fit and the replan were computed, so there the computer is what the rig waits for.
+- **The motion after the first does not care either.** 101 to 111, starting from the hold that the first motion ended in, scores 58 against 59 from rest.
+- **The integral state alone keeps the cart in; the offsets alone do nothing.** Without the integral state the hold loses six rigs, the plain hold's five and rig 34, which the plain hold kept at 0.7497 m of the 0.75. With it, those six peak at 0.41 to 0.46 m.
+
+**What it means, by the rule written before the runs:** the three sequence arms have no hold failure and their continuous counts (60, 58, 60 and 58) are each 57 or more and within 3 of the reset counts (60, 60, 60 and 59), so no reset is needed on either rig or either grade tried, for the first motion or the one after it. "Scored trials start from rest" is now a measured cost: a wait of one to two minutes for the links to settle (medians 77 to 105 s, the longest 237 s), once per rig, after which the motions score what they score from rest. The integral state has at most 1 failure and the offsets have six, so the integral state is the change that catches the links.
+
+Still one seed an arm, and two of the seven motions that start at 000. Nothing has been tried to shorten the wait.
+
+Records: `out/probe27/base_seed22`, `first_lab`, `first_mid_route`, `integral_only`, `offsets_only`, and the reruns in `lab_matched` and `route_matched_31`.
