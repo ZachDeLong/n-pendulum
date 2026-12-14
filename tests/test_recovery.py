@@ -10,7 +10,7 @@ from npend.control.evaluate import BAND, HOLD_S, _conditions
 from npend.control.tracker import Design
 from npend.env import reset, rollout
 from npend.params import BASE_RIG
-from scripts.score_recovery import CAL_S, DOWN, align, inside_gate, reset_for_replay, score
+from scripts.score_recovery import CAL_S, DOWN, align, inside_gate, reset_for_replay, same_run, score
 
 pytestmark = pytest.mark.usefixtures("on_cpu")
 
@@ -86,3 +86,20 @@ def test_split_calibration_matches_uninterrupted_cart_loop():
     np.testing.assert_allclose(split.cmd_buf, whole.cmd_buf)
     np.testing.assert_allclose(split.push, whole.push)
     assert split.push_left == whole.push_left
+
+
+def test_alignment_without_known_offsets():
+    z = jnp.zeros((2, 9)).at[:, 1:4].set(np.pi)
+    d = Design(z, None, None, None, 1, 0)
+    aligned = align(d, np.array([0., 3 * np.pi, 0., -2 * np.pi]))
+    np.testing.assert_allclose(aligned.z_ref[0, 1:4], [3 * np.pi, 3 * np.pi, np.pi])
+
+
+def test_stored_record_must_belong_to_the_run():
+    stored = dict(trial=3, seed=21, trials=60, grade="mid", **BASE_RIG)  # as written before the rig options
+    want = dict(stored, hold="integral", catch_only=False)
+    assert same_run(stored, want)
+    assert same_run(dict(stored, hold="plain"), dict(want, hold="plain"))
+    for other in (dict(hold="plain"), dict(catch_only=True), dict(seed=1), dict(trials=120),
+                  dict(joint_friction=0.02), dict(trial=4)):
+        assert not same_run(dict(stored, **other), want)
