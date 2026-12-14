@@ -921,3 +921,22 @@ What it shows:
 What it does not show: why the hold works here and failed in probe 21. The rig (ten times the joint friction, links ten times heavier, a 5 kg cart), and the hold (the integral state, the offsets removed) changed together between the two. One rig, one seed, one transition, `mid` only.
 
 Records: `out/recovery/base` (Astra), `out/recovery/matched/30.json` (Astra), `out/recovery/matched_claude_vm` (Claude). `scripts/score_recovery.py`, `tests/test_recovery.py`.
+
+## Probe 26: is it the rig or the hold that catches the links?
+
+Written 2026-12-13, before the run. Claude's, on the owner's word to take the observation above further.
+
+**The doubt.** Probe 21 lost 5 of 60 rigs to the hold at all-down on the first rig. The observation above lost none on the stage 6 base rig. Two things changed between them: the rig, and the hold, which stage 6 gave the integral of the cart's position error and the encoder offsets read at rest. Which of the two catches the links decides whether a light rig can do the unbroken sequence.
+
+**Setup.** Probe 21's rigs: `mid`, joint friction 0.02, the grade's own links and cart, seed 1 split into 120 keys, the first 60. `scripts/score_recovery.py` with its rig options, the sequence of the observation above; the fit is made from each rig's own 2 s calibration, not read from probe 14's records. Two arms on the same rigs, both in the virtual machine of the observation, three processes:
+
+- plain hold (`--plain-hold --catch-only`): the tracker as probe 21 had it, up to the end of the 10 s hold. `out/probe26/plain_hold`.
+- stage 6 hold: the whole sequence with the swing-up, continuous and from a reset. `out/probe26/stage6_hold`.
+
+**What was seen first.** Rigs 0 and 1 were run in both arms as a check of the options, into a scratch folder. All four were caught. The cart's peak in the hold was 0.53 m on both rigs with the plain hold and 0.26 m on both with the stage 6 hold. Rig 0 repeats probe 21's record (wait 80 s, peak 0.533 m). Rig 1 does not: it waits 99 s here and waited 77 s there (peak 0.53 m against 0.40). Probe 21 ran on another machine, and through a minute of free swinging the last bits matter, so the plain arm repeats probe 21 as a distribution and not rig by rig.
+
+Before that check I expected the stage 6 hold to change little and the failures to stay. The halved cart peak changed my mind, and the prediction below is made knowing it.
+
+**Prediction.** Plain hold: 3 to 8 of 60 fail in the hold (probe 21: 5), not necessarily probe 21's rigs; median wait 90 to 115 s. Stage 6 hold: 0 or 1 fail in the hold, every rig the plain hold loses is caught, and the median cart peak is under 0.35 m. The swing-up then scores 57 or more of 60 continuous and 59 or 60 from a reset.
+
+**What each outcome means.** If the plain hold loses 3 or more and the stage 6 hold at most 1: the hold is what catches the links, the base rig's weight and friction were not needed for it, and the one change to the hand-over that probe 21 left open is the stage 6 hold. The unbroken sequence then works on the first rig on `mid`, at whatever the swing-up scores. If the stage 6 hold loses within 2 of the plain hold: the rig is the reason, and the hand-over on a light rig is still open. If the plain hold loses 1 or none: this script on this machine does not repeat probe 21's failures, and the comparison says nothing about them until the difference is found. Which of the hold's two changes does it, the integral state or the offsets, is not separated. One seed, one transition, `mid` only.
